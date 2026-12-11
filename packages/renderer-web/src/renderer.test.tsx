@@ -137,3 +137,26 @@ describe("lists with mock data", () => {
     expect(container.querySelectorAll("ul li")).toHaveLength(1);
   });
 });
+
+describe("typography, spacing and elevation tokens", () => {
+  it("publishes them as CSS variables on the screen", () => {
+    const d = structuredClone(fitly);
+    Object.assign(d.theme.tokens, {
+      fontFamily: "mono",
+      textScale: "1.2",
+      spacing: "1.5",
+      elevation: "4",
+    });
+    const { container } = render(<ScreenView screen={d.screens[0]!} doc={d} ctx={{}} />);
+    const root = container.querySelector("[data-node-id]")!.parentElement as HTMLElement;
+    expect(root.style.getPropertyValue("--ppm-spacing")).toBe("1.5");
+    expect(root.style.getPropertyValue("--ppm-text-scale")).toBe("1.2");
+    expect(root.style.getPropertyValue("--ppm-elevation")).toBe("4");
+    expect(root.style.getPropertyValue("--ppm-font")).toContain("monospace");
+  });
+  it("leaves the font variable unset for the system font", () => {
+    const { container } = render(<ScreenView screen={fitly.screens[0]!} doc={fitly} ctx={{}} />);
+    const root = container.querySelector("[data-node-id]")!.parentElement as HTMLElement;
+    expect(root.style.getPropertyValue("--ppm-font")).toBe("");
+  });
+});

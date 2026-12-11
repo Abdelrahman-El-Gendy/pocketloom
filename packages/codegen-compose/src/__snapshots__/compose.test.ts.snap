@@ -290,3 +290,74 @@ fun StatsScreen(navigator: Navigator, vm: StatsViewModel = remember { StatsViewM
 }
 "
 `;
+
+exports[`typography, spacing and elevation > gives cards the elevation and emits a typography with the chosen family 1`] = `
+"package com.example.fitly
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+
+private val LightColors = lightColorScheme(
+    primary = Color(0xFF4F46E5),
+    onPrimary = Color(0xFFFFFFFF),
+    background = Color(0xFFFFFFFF),
+    onBackground = Color(0xFF111827),
+    surface = Color(0xFFF3F4F6),
+    onSurface = Color(0xFF111827),
+    outline = Color(0xFFC9CDD6),
+    error = Color(0xFFB91C1C),
+)
+
+private val DarkColors = darkColorScheme(
+    primary = Color(0xFFA3A9FB),
+    onPrimary = Color(0xFF0F1030),
+    background = Color(0xFF0F1115),
+    onBackground = Color(0xFFE5E7EB),
+    surface = Color(0xFF1A1D24),
+    onSurface = Color(0xFFE5E7EB),
+    outline = Color(0xFF3A3F4B),
+    error = Color(0xFFF87171),
+)
+
+private val AppShapes = Shapes(
+    small = RoundedCornerShape(6.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+)
+
+private val AppTypography = Typography().let { t ->
+    t.copy(
+        displayLarge = t.displayLarge.copy(fontFamily = FontFamily.Serif),
+        displayMedium = t.displayMedium.copy(fontFamily = FontFamily.Serif),
+        displaySmall = t.displaySmall.copy(fontFamily = FontFamily.Serif),
+        headlineLarge = t.headlineLarge.copy(fontFamily = FontFamily.Serif),
+        headlineMedium = t.headlineMedium.copy(fontFamily = FontFamily.Serif),
+        headlineSmall = t.headlineSmall.copy(fontFamily = FontFamily.Serif),
+        titleLarge = t.titleLarge.copy(fontFamily = FontFamily.Serif),
+        titleMedium = t.titleMedium.copy(fontFamily = FontFamily.Serif),
+        titleSmall = t.titleSmall.copy(fontFamily = FontFamily.Serif),
+        bodyLarge = t.bodyLarge.copy(fontFamily = FontFamily.Serif),
+        bodyMedium = t.bodyMedium.copy(fontFamily = FontFamily.Serif),
+        bodySmall = t.bodySmall.copy(fontFamily = FontFamily.Serif),
+        labelLarge = t.labelLarge.copy(fontFamily = FontFamily.Serif),
+        labelMedium = t.labelMedium.copy(fontFamily = FontFamily.Serif),
+        labelSmall = t.labelSmall.copy(fontFamily = FontFamily.Serif),
+    )
+}
+
+@Composable
+fun AppTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,
+        shapes = AppShapes,
+        typography = AppTypography,
+        content = content,
+    )
+}
+"
+`;

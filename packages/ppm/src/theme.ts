@@ -38,6 +38,20 @@ export const CONTRAST_PAIRS: { fg: ColorRole; bg: ColorRole }[] = [
 ];
 
 export const DEFAULT_RADIUS = 12;
+
+/** Typography, spacing and elevation tokens. Each is optional; the defaults reproduce the unthemed look. */
+export const FONT_FAMILIES = ["system", "serif", "mono"] as const;
+export type FontFamily = (typeof FONT_FAMILIES)[number];
+export const FONT_LABELS: Record<FontFamily, string> = {
+  system: "System",
+  serif: "Serif",
+  mono: "Monospace",
+};
+/** `textScale` multiplies every Text size, `spacing` every gap and padding. */
+export const TEXT_SCALE_RANGE = { min: 0.8, max: 1.4, step: 0.05, default: 1 } as const;
+export const SPACING_RANGE = { min: 0.5, max: 2, step: 0.25, default: 1 } as const;
+/** Card elevation in dp. */
+export const ELEVATION_RANGE = { min: 0, max: 12, default: 0 } as const;
 export const RADIUS_RANGE = { min: 0, max: 28 } as const;
 
 const LIGHT_DEFAULTS: Record<ColorRole, string> = {
@@ -82,10 +96,37 @@ export function resolveRadius(tokens: Tokens): number {
   return Math.min(RADIUS_RANGE.max, Math.max(RADIUS_RANGE.min, Math.round(n)));
 }
 
+export function resolveFontFamily(tokens: Tokens): FontFamily {
+  return (FONT_FAMILIES as readonly string[]).includes(tokens.fontFamily as string)
+    ? (tokens.fontFamily as FontFamily)
+    : "system";
+}
+
+const clampTo = (
+  raw: unknown,
+  r: { min: number; max: number; default: number },
+  decimals: number,
+): number => {
+  const n = Number(raw);
+  if (raw === undefined || raw === "" || !Number.isFinite(n)) return r.default;
+  const k = 10 ** decimals;
+  return Math.round(Math.min(r.max, Math.max(r.min, n)) * k) / k;
+};
+export const resolveTextScale = (t: Tokens) => clampTo(t.textScale, TEXT_SCALE_RANGE, 2);
+export const resolveSpacing = (t: Tokens) => clampTo(t.spacing, SPACING_RANGE, 2);
+export const resolveElevation = (t: Tokens) => clampTo(t.elevation, ELEVATION_RANGE, 0);
+
 export function resolveTheme(tokens: Tokens, mode: ThemeMode) {
   const colors = {} as Record<ColorRole, string>;
   for (const r of COLOR_ROLES) colors[r] = resolveColor(tokens, r, mode);
-  return { colors, radius: resolveRadius(tokens) };
+  return {
+    colors,
+    radius: resolveRadius(tokens),
+    fontFamily: resolveFontFamily(tokens),
+    textScale: resolveTextScale(tokens),
+    spacing: resolveSpacing(tokens),
+    elevation: resolveElevation(tokens),
+  };
 }
 
 const channel = (v: number) => {

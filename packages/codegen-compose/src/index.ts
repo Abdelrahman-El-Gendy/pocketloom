@@ -77,7 +77,10 @@ function node(n: PpmNode, ind: string, ctx: Ctx, isRoot = false): string[] {
   const p = n.props;
   const i2 = `${ind}    `;
   const kids = () => n.children.flatMap((c) => node(c, i2, ctx));
-  const pad = asNum(p.padding);
+  const theme = resolveTheme(ctx.doc.theme.tokens, "light");
+  /** Sizes are baked in with the theme's spacing and text scale, so generated code needs no runtime theme lookup. */
+  const sp = (v: number) => Math.round(v * theme.spacing * 100) / 100;
+  const pad = sp(asNum(p.padding));
   // Edge-to-edge: the root consumes system insets once. A leading M3 TopAppBar already pads the top.
   const rootInsets = !isRoot
     ? ""
@@ -86,7 +89,7 @@ function node(n: PpmNode, ind: string, ctx: Ctx, isRoot = false): string[] {
       : ".windowInsetsPadding(WindowInsets.safeDrawing)";
   const mod = (extra = "") =>
     `Modifier${isRoot ? `.fillMaxSize()${rootInsets}` : ""}${extra}${pad ? `.padding(${pad}.dp)` : ""}`;
-  const gap = asNum(p.gap, 8);
+  const gap = sp(asNum(p.gap, 8));
   switch (n.type) {
     case "Column":
     case "Row":
@@ -98,7 +101,7 @@ function node(n: PpmNode, ind: string, ctx: Ctx, isRoot = false): string[] {
     case "Box":
     case "Card":
       return [
-        `${ind}${spec.compose.fn}(modifier = ${mod()}${n.type === "Card" && n.events.onClick ? "" : ""}) {`,
+        `${ind}${spec.compose.fn}(modifier = ${mod()}${n.type === "Card" && theme.elevation > 0 ? `, elevation = CardDefaults.cardElevation(defaultElevation = ${theme.elevation}.dp)` : ""}) {`,
         ...kids(),
         `${ind}}`,
       ];
@@ -131,7 +134,7 @@ function node(n: PpmNode, ind: string, ctx: Ctx, isRoot = false): string[] {
     }
     case "Text":
       return [
-        `${ind}Text(text = ${stringProp(p.text, ctx.doc)}, fontSize = ${asNum(p.size, 16)}.sp)`,
+        `${ind}Text(text = ${stringProp(p.text, ctx.doc)}, fontSize = ${Math.round(asNum(p.size, 16) * theme.textScale * 100) / 100}.sp)`,
       ];
     case "Button": {
       const comp =
@@ -159,7 +162,7 @@ function node(n: PpmNode, ind: string, ctx: Ctx, isRoot = false): string[] {
     case "TopAppBar":
       return [`${ind}TopAppBar(title = { Text(${stringProp(p.title, ctx.doc)}) })`];
     case "Spacer":
-      return [`${ind}Spacer(modifier = Modifier.size(${asNum(p.size, 8)}.dp))`];
+      return [`${ind}Spacer(modifier = Modifier.size(${sp(asNum(p.size, 8))}.dp))`];
     case "Divider":
       return [`${ind}HorizontalDivider()`];
     case "Icon":
@@ -561,6 +564,26 @@ export const composeTarget: CodegenTarget = {
         `    error = ${argb(t.colors.error)},`,
         ")",
       ].join("\n");
+    const family = { serif: "FontFamily.Serif", mono: "FontFamily.Monospace" }[
+      light.fontFamily as "serif" | "mono"
+    ];
+    const STYLES = [
+      "displayLarge",
+      "displayMedium",
+      "displaySmall",
+      "headlineLarge",
+      "headlineMedium",
+      "headlineSmall",
+      "titleLarge",
+      "titleMedium",
+      "titleSmall",
+      "bodyLarge",
+      "bodyMedium",
+      "bodySmall",
+      "labelLarge",
+      "labelMedium",
+      "labelSmall",
+    ];
     out.set(
       `${base}/Theme.kt`,
       [
@@ -571,6 +594,7 @@ export const composeTarget: CodegenTarget = {
         "import androidx.compose.material3.*",
         "import androidx.compose.runtime.Composable",
         "import androidx.compose.ui.graphics.Color",
+        ...(family ? ["import androidx.compose.ui.text.font.FontFamily"] : []),
         "import androidx.compose.ui.unit.dp",
         "",
         scheme("lightColorScheme", light),
@@ -583,11 +607,22 @@ export const composeTarget: CodegenTarget = {
         `    large = RoundedCornerShape(${Math.round((light.radius * 4) / 3)}.dp),`,
         ")",
         "",
+        ...(family
+          ? [
+              "private val AppTypography = Typography().let { t ->",
+              "    t.copy(",
+              ...STYLES.map((st) => `        ${st} = t.${st}.copy(fontFamily = ${family}),`),
+              "    )",
+              "}",
+              "",
+            ]
+          : []),
         "@Composable",
         "fun AppTheme(content: @Composable () -> Unit) {",
         "    MaterialTheme(",
         "        colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,",
         "        shapes = AppShapes,",
+        ...(family ? ["        typography = AppTypography,"] : []),
         "        content = content,",
         "    )",
         "}",

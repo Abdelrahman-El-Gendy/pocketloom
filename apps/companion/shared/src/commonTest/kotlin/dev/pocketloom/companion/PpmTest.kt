@@ -112,4 +112,14 @@ class PpmTest {
         assertIs<PreviewMessage.Snapshot>(m)
         assertEquals(emptyList(), m.doc.collections)
     }
+
+    @Test fun themeScaleTokensAreClampedAndDefaultToTheUnthemedLook() {
+        fun docWith(tokens: Map<String, String>) = PpmDoc("T", "s", emptyList(), tokens)
+        val plain = docWith(emptyMap())
+        assertEquals(listOf(1.0, 1.0, 0.0, "system"), listOf(plain.spacing, plain.textScale, plain.elevation, plain.fontFamily))
+        val themed = docWith(mapOf("spacing" to "9", "textScale" to "1.25", "elevation" to "-4", "fontFamily" to "serif"))
+        assertEquals(listOf(2.0, 1.25, 0.0, "serif"), listOf(themed.spacing, themed.textScale, themed.elevation, themed.fontFamily))
+        val junk = docWith(mapOf("spacing" to "abc", "fontFamily" to "Comic"))
+        assertEquals(listOf(1.0, "system"), listOf(junk.spacing, junk.fontFamily))
+    }
 }

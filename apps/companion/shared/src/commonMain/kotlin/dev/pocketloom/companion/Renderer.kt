@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -25,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,7 +56,15 @@ private fun PpmNodeBody(
 ) {
     val item = LocalItem.current
     val env = rt.env() + item.mapKeys { "item.${it.key}" }
-    val pad = node.number("padding").toInt().dp
+    val spacing = rt.doc.spacing
+    val pad = (node.number("padding") * spacing).dp
+    val gap = (node.number("gap", 8.0) * spacing).dp
+    val family =
+        when (rt.doc.fontFamily) {
+            "serif" -> FontFamily.Serif
+            "mono" -> FontFamily.Monospace
+            else -> FontFamily.Default
+        }
     when (node.type) {
         "List" -> {
             val rows =
@@ -66,29 +76,34 @@ private fun PpmNodeBody(
             val template = node.children.firstOrNull()
             if (rows != null && template != null) {
                 // The first child is the row template, drawn once per row with that row's values.
-                Column(Modifier.padding(pad), verticalArrangement = Arrangement.spacedBy(node.number("gap", 8.0).dp)) {
+                Column(Modifier.padding(pad), verticalArrangement = Arrangement.spacedBy(gap)) {
                     rows.forEach { row -> CompositionLocalProvider(LocalItem provides row) { PpmNodeView(template, rt) } }
                 }
             } else {
-                Column(Modifier.padding(pad), verticalArrangement = Arrangement.spacedBy(node.number("gap", 8.0).dp)) {
+                Column(Modifier.padding(pad), verticalArrangement = Arrangement.spacedBy(gap)) {
                     node.children.forEach { PpmNodeView(it, rt) }
                 }
             }
         }
         "Column" ->
-            Column(Modifier.padding(pad), verticalArrangement = Arrangement.spacedBy(node.number("gap", 8.0).dp)) {
+            Column(Modifier.padding(pad), verticalArrangement = Arrangement.spacedBy(gap)) {
                 node.children.forEach { PpmNodeView(it, rt) }
             }
         "Row" ->
-            Row(Modifier.padding(pad), horizontalArrangement = Arrangement.spacedBy(node.number("gap", 8.0).dp)) {
+            Row(Modifier.padding(pad), horizontalArrangement = Arrangement.spacedBy(gap)) {
                 node.children.forEach { PpmNodeView(it, rt) }
             }
         "Box" -> Box(Modifier.padding(pad)) { node.children.forEach { PpmNodeView(it, rt) } }
         "Card" ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(pad.coerceAtLeast(12.dp))) { node.children.forEach { PpmNodeView(it, rt) } }
+            Card(Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(defaultElevation = rt.doc.elevation.dp)) {
+                Column(Modifier.padding(pad.coerceAtLeast(12.dp * spacing.toFloat()))) { node.children.forEach { PpmNodeView(it, rt) } }
             }
-        "Text" -> Text(Expr.text(node.string("text"), env), fontSize = node.number("size", 16.0).sp)
+        "Text" ->
+            Text(
+                Expr.text(node.string("text"), env),
+                fontSize = (node.number("size", 16.0) * rt.doc.textScale).sp,
+                fontFamily = family,
+            )
         "TopAppBar" ->
             Text(
                 Expr.text(node.string("title"), env),
@@ -113,7 +128,7 @@ private fun PpmNodeBody(
             var on by remember(node.id) { mutableStateOf(node.bool("checked")) }
             Switch(checked = on, onCheckedChange = { on = it })
         }
-        "Spacer" -> Spacer(Modifier.size(node.number("size", 8.0).dp))
+        "Spacer" -> Spacer(Modifier.size((node.number("size", 8.0) * spacing).dp))
         "Divider" -> HorizontalDivider()
         else -> Text("[${node.type}]", color = MaterialTheme.colorScheme.outline)
     }

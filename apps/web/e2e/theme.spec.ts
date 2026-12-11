@@ -71,3 +71,46 @@ test("theme: edit a colour, undo, presets, dark preview, contrast warning", asyn
   await onPrimary.press("Enter");
   await expect(panel.getByTestId("contrast-issues")).toContainText("On primary on primary (light)");
 });
+
+test("theme: typography, spacing and elevation change the canvas and the generated code", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Theme" }).click();
+  const panel = page.getByTestId("theme-panel");
+  const greeting = frame(page).getByText("Welcome back!");
+  const size = () => greeting.evaluate((e) => getComputedStyle(e).fontSize);
+  const family = () => greeting.evaluate((e) => getComputedStyle(e).fontFamily);
+  const before = await size();
+
+  // Typography: pick the serif font and scale the text up by 25%.
+  await panel.getByLabel("Font").selectOption("serif");
+  expect(await family()).toContain("Georgia");
+  await panel.getByLabel("Text size").fill("1.25");
+  await expect(panel.getByText("Text size: 125%")).toBeVisible();
+  expect(Number.parseFloat(await size())).toBeCloseTo(Number.parseFloat(before) * 1.25, 1);
+
+  // Spacing doubles the root gap.
+  const gapBefore = await frame(page)
+    .locator('[data-node-type="Column"]')
+    .first()
+    .evaluate((e) => Number.parseFloat(getComputedStyle(e).rowGap));
+  await panel.getByLabel("Spacing").fill("2");
+  const gapAfter = await frame(page)
+    .locator('[data-node-type="Column"]')
+    .first()
+    .evaluate((e) => Number.parseFloat(getComputedStyle(e).rowGap));
+  expect(gapAfter).toBeCloseTo(gapBefore * 2, 1);
+
+  // Generated Kotlin follows.
+  await page.getByLabel("Generated file").selectOption({ label: "fitly/Theme.kt" });
+  await expect(page.getByTestId("code-view")).toContainText("fontFamily = FontFamily.Serif");
+  await page.getByLabel("Generated file").selectOption({ label: "screens/HomeScreen.kt" });
+  await expect(page.getByTestId("code-view")).toContainText("fontSize = 20.sp");
+
+  // Undo steps back through the changes.
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  expect(await family()).not.toContain("Georgia");
+});

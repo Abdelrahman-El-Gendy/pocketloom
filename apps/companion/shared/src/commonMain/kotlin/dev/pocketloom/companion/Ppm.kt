@@ -96,6 +96,19 @@ internal data class PpmDoc(
 ) {
     fun screen(id: String): PpmScreen? = screens.firstOrNull { it.id == id }
 
+    /** Theme scale tokens, clamped to the same ranges as the editor (`resolveTheme` in `@pocketloom/ppm`). */
+    val spacing: Double get() = scaleToken("spacing", 0.5, 2.0, 1.0)
+    val textScale: Double get() = scaleToken("textScale", 0.8, 1.4, 1.0)
+    val elevation: Double get() = scaleToken("elevation", 0.0, 12.0, 0.0)
+    val fontFamily: String get() = tokens["fontFamily"]?.takeIf { it == "serif" || it == "mono" } ?: "system"
+
+    private fun scaleToken(
+        key: String,
+        min: Double,
+        max: Double,
+        default: Double,
+    ): Double = tokens[key]?.toDoubleOrNull()?.takeIf { it.isFinite() }?.coerceIn(min, max) ?: default
+
     fun collection(name: String): PpmCollection? = collections.firstOrNull { it.name == name }
 }
 

@@ -13,6 +13,14 @@ import { memo } from "react";
 
 export type PlatformStyle = "material" | "cupertino" | "neutral";
 /** Platform fonts for the user's app (design system: never the chrome's fonts). */
+/** A length scaled by the theme's spacing token (set as a CSS variable on the screen). */
+const sp = (px: number) => `calc(${px}px * var(--ppm-spacing, 1))`;
+
+const FONT_STACKS = {
+  serif: 'Georgia, "Times New Roman", serif',
+  mono: 'ui-monospace, "SF Mono", Menlo, Consolas, monospace',
+} as const;
+
 export const PLATFORM_FONT =
   '-apple-system, "SF Pro Text", Roboto, "Segoe UI", system-ui, sans-serif';
 export const DEVICE = { width: 390, height: 844, safeTop: 47, safeBottom: 34 } as const;
@@ -117,7 +125,7 @@ const NodeView = memo(function NodeView({
           ? "1px dashed var(--bd-strong, #bdbdc9)"
           : undefined,
     outlineOffset: -2,
-    padding: n(p.padding) || undefined,
+    padding: n(p.padding) ? sp(n(p.padding)) : undefined,
     ...(dropHere ? { background: "var(--drop, rgba(79,70,229,.10))" } : {}),
     ...(emptyContainer ? { minHeight: 36 } : {}),
   };
@@ -155,7 +163,7 @@ const NodeView = memo(function NodeView({
       return (
         <div
           {...common}
-          style={{ ...base, display: "flex", flexDirection: "column", gap: n(p.gap, 8) }}
+          style={{ ...base, display: "flex", flexDirection: "column", gap: sp(n(p.gap, 8)) }}
         >
           {kids}
         </div>
@@ -168,7 +176,7 @@ const NodeView = memo(function NodeView({
             ...base,
             display: "flex",
             flexDirection: "row",
-            gap: n(p.gap, 8),
+            gap: sp(n(p.gap, 8)),
             alignItems: "center",
           }}
         >
@@ -187,8 +195,10 @@ const NodeView = memo(function NodeView({
           {...common}
           style={{
             ...base,
-            padding: n(p.padding, 12),
+            padding: sp(n(p.padding, 12)),
             borderRadius: "var(--ppm-radius, 12px)",
+            boxShadow:
+              "0 calc(var(--ppm-elevation, 0) * 1px) calc(var(--ppm-elevation, 0) * 2px) rgba(0,0,0,.22)",
             background: "var(--ppm-surface,#f3f4f6)",
             color: "var(--ppm-on-surface,#111827)",
             border: "1px solid var(--ppm-outline, transparent)",
@@ -207,7 +217,7 @@ const NodeView = memo(function NodeView({
             margin: 0,
             display: "flex",
             flexDirection: "column",
-            gap: n(p.gap, 8),
+            gap: sp(n(p.gap, 8)),
           }}
         >
           {withLine(listItems(node, ctx))}
@@ -217,7 +227,11 @@ const NodeView = memo(function NodeView({
       return (
         <span
           {...common}
-          style={{ ...base, fontSize: n(p.size, 16), color: "var(--ppm-on-background,#111827)" }}
+          style={{
+            ...base,
+            fontSize: `calc(${n(p.size, 16)}px * var(--ppm-text-scale, 1))`,
+            color: "var(--ppm-on-background,#111827)",
+          }}
         >
           {txt(p.text)}
         </span>
@@ -319,8 +333,17 @@ const NodeView = memo(function NodeView({
 });
 
 export function themeVars(doc: Pick<Project, "theme">, mode: ThemeMode = "light"): CSSProperties {
-  const { colors, radius } = resolveTheme(doc.theme.tokens, mode);
-  const v: Record<string, string> = { "--ppm-radius": `${radius}px` };
+  const { colors, radius, spacing, textScale, elevation, fontFamily } = resolveTheme(
+    doc.theme.tokens,
+    mode,
+  );
+  const v: Record<string, string> = {
+    "--ppm-radius": `${radius}px`,
+    "--ppm-spacing": String(spacing),
+    "--ppm-text-scale": String(textScale),
+    "--ppm-elevation": String(elevation),
+  };
+  if (fontFamily !== "system") v["--ppm-font"] = FONT_STACKS[fontFamily];
   // Only an explicit radius overrides the platform style's default corner.
   if (doc.theme.tokens.radius !== undefined) v["--ppm-radius-set"] = `${radius}px`;
   for (const [k, val] of Object.entries(colors))
@@ -425,7 +448,7 @@ export function ScreenView({
           background: "var(--ppm-background,#fff)",
           // Layer B isolation: the user's app never inherits the editor chrome's colour or font.
           color: "var(--ppm-on-background,#111827)",
-          fontFamily: PLATFORM_FONT,
+          fontFamily: `var(--ppm-font, ${PLATFORM_FONT})`,
         }}
       >
         <NodeView node={screen.root} ctx={full} isRoot />

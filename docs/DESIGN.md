@@ -532,7 +532,7 @@ WS     /v1/preview/{code}                 IR patches ↔ companion
 | Item | State |
 |---|---|
 | Flow builder (stack and tabs), route params, flow lint | Done (Flow view, `$route.<param>`, tabs in generated Compose and in the companion preview) |
-| Theme and tokens, dark mode | Done (typography, spacing and elevation tokens not yet) |
+| Theme and tokens, dark mode | Done (colours, radius, font family, text scale, spacing, card elevation) |
 | State variables, basic actions | Done |
 | Mock data (collections, List `source`, `$item`) | Done: Data tab, canvas and simulator, generated `MockData.kt`, companion app (see ADR 0014) |
 | Capabilities (Camera, Location, Push) with permission wizard | Done (Access tab; Android manifest and runtime flow; iOS usage strings and requests) |

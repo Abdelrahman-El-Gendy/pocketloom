@@ -51,3 +51,27 @@ describe("contrast", () => {
     }
   });
 });
+
+describe("typography, spacing and elevation tokens", () => {
+  it("default to the unthemed look when absent", () => {
+    const t = resolveTheme({}, "light");
+    expect([t.fontFamily, t.textScale, t.spacing, t.elevation]).toEqual(["system", 1, 1, 0]);
+  });
+  it("read explicit values, clamp them and ignore garbage", () => {
+    const t = resolveTheme(
+      { fontFamily: "serif", textScale: "1.15", spacing: "9", elevation: "-3" },
+      "dark",
+    );
+    expect([t.fontFamily, t.textScale, t.spacing, t.elevation]).toEqual(["serif", 1.15, 2, 0]);
+    const bad = resolveTheme(
+      { fontFamily: "Comic", textScale: "abc", spacing: "", elevation: "x" },
+      "light",
+    );
+    expect([bad.fontFamily, bad.textScale, bad.spacing, bad.elevation]).toEqual([
+      "system",
+      1,
+      1,
+      0,
+    ]);
+  });
+});

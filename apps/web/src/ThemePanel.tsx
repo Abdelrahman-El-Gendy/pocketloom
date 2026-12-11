@@ -3,11 +3,20 @@ import {
   type ColorRole,
   contrastIssues,
   darkKey,
+  ELEVATION_RANGE,
+  FONT_FAMILIES,
+  FONT_LABELS,
   isHex,
   RADIUS_RANGE,
   ROLE_LABELS,
   resolveColor,
+  resolveElevation,
+  resolveFontFamily,
   resolveRadius,
+  resolveSpacing,
+  resolveTextScale,
+  SPACING_RANGE,
+  TEXT_SCALE_RANGE,
   THEME_PRESETS,
 } from "@pocketloom/ppm";
 import { Button, InspectorSection, Select } from "@pocketloom/ui";
@@ -90,6 +99,10 @@ export function ThemePanel() {
   const replaceTheme = (theme: typeof doc.theme) =>
     run({ type: "restore", doc: { ...doc, theme } });
   const radius = resolveRadius(tokens);
+  const fontFamily = resolveFontFamily(tokens);
+  const textScale = resolveTextScale(tokens);
+  const spacing = resolveSpacing(tokens);
+  const elevation = resolveElevation(tokens);
   return (
     <div data-testid="theme-panel">
       <InspectorSection title="Theme">
@@ -145,6 +158,59 @@ export function ThemePanel() {
             value={radius}
             aria-label="Corner radius"
             onChange={(e) => setToken("radius", e.target.value)}
+          />
+        </label>
+      </InspectorSection>
+      <InspectorSection title="Typography">
+        <label className="field">
+          Font
+          <select
+            className="pl-input"
+            value={fontFamily}
+            onChange={(e) => setToken("fontFamily", e.target.value)}
+          >
+            {FONT_FAMILIES.map((f) => (
+              <option key={f} value={f}>
+                {FONT_LABELS[f]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          Text size: {Math.round(textScale * 100)}%
+          <input
+            type="range"
+            min={TEXT_SCALE_RANGE.min}
+            max={TEXT_SCALE_RANGE.max}
+            step={TEXT_SCALE_RANGE.step}
+            value={textScale}
+            aria-label="Text size"
+            onChange={(e) => setToken("textScale", e.target.value)}
+          />
+        </label>
+      </InspectorSection>
+      <InspectorSection title="Spacing and depth">
+        <label className="field">
+          Spacing: {Math.round(spacing * 100)}%
+          <input
+            type="range"
+            min={SPACING_RANGE.min}
+            max={SPACING_RANGE.max}
+            step={SPACING_RANGE.step}
+            value={spacing}
+            aria-label="Spacing"
+            onChange={(e) => setToken("spacing", e.target.value)}
+          />
+        </label>
+        <label className="field">
+          Card elevation: {elevation}dp
+          <input
+            type="range"
+            min={ELEVATION_RANGE.min}
+            max={ELEVATION_RANGE.max}
+            value={elevation}
+            aria-label="Card elevation"
+            onChange={(e) => setToken("elevation", e.target.value)}
           />
         </label>
       </InspectorSection>

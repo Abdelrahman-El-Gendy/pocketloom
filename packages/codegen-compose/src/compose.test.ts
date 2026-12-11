@@ -288,3 +288,46 @@ describe("mock data", () => {
     expect([...RESERVED].sort()).toEqual([...RESERVED_NAMES].sort());
   });
 });
+
+describe("typography, spacing and elevation", () => {
+  const themed = () => {
+    const d = structuredClone(fitly);
+    Object.assign(d.theme.tokens, {
+      fontFamily: "serif",
+      textScale: "1.25",
+      spacing: "2",
+      elevation: "6",
+    });
+    d.screens[0]!.root.children.push({
+      id: "nd_card",
+      type: "Card",
+      name: "C",
+      props: { padding: 12 },
+      events: {},
+      children: [],
+    });
+    return d;
+  };
+  const get = (d: typeof fitly, name: string) =>
+    [...generate(composeTarget, d)].find(([k]) => k.endsWith(name))![1];
+  it("scales gaps, padding and text sizes into the generated code", () => {
+    const home = get(themed(), "HomeScreen.kt");
+    expect(home).toContain("fontSize = 20.sp"); // 16 * 1.25
+    expect(home).toContain("Arrangement.spacedBy(16.dp)"); // 8 * 2
+    expect(home).toContain(".padding(24.dp)"); // 12 * 2
+  });
+  it("gives cards the elevation and emits a typography with the chosen family", () => {
+    const d = themed();
+    expect(get(d, "HomeScreen.kt")).toContain(
+      "CardDefaults.cardElevation(defaultElevation = 6.dp)",
+    );
+    const theme = get(d, "Theme.kt");
+    expect(theme).toContain("fontFamily = FontFamily.Serif");
+    expect(theme).toContain("typography = AppTypography");
+    expect(theme).toMatchSnapshot();
+  });
+  it("an unthemed project emits no typography or elevation", () => {
+    expect(get(fitly, "Theme.kt")).not.toContain("Typography");
+    expect(get(fitly, "HomeScreen.kt")).not.toContain("cardElevation");
+  });
+});

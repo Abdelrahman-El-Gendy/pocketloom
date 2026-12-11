@@ -9,3 +9,4 @@ build
 .DS_Store
 local.properties
 .sample
+.claude/settings.local.json

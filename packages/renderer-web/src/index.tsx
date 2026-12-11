@@ -1,6 +1,7 @@
 import { getSpec } from "@pocketloom/component-specs";
-import { displayText, routeVars, type StateVar } from "@pocketloom/expression";
+import { displayText, isItemVar, itemVars, routeVars, type StateVar } from "@pocketloom/expression";
 import {
+  type Collection,
   type PpmNode,
   type Project,
   resolveTheme,
@@ -19,18 +20,24 @@ export const DEVICE = { width: 390, height: 844, safeTop: 47, safeBottom: 34 } a
 const s = (v: unknown, d = ""): string => (typeof v === "string" ? v : v == null ? d : String(v));
 const n = (v: unknown, d = 0): number => (typeof v === "number" ? v : d);
 
+export type ItemValues = Record<string, string | number | boolean | null>;
+
 export interface RenderCtx {
   platform: PlatformStyle;
   selectedId?: string | null;
   onSelect?: (id: string) => void;
   /** Run mode: tapping a node with actions reports `(nodeId, event)` instead of selecting it. */
-  onEvent?: (id: string, event: string) => void;
+  onEvent?: (id: string, event: string, item?: ItemValues) => void;
+  /** Inside a repeated list row: that row's values, passed along with events so actions can read `$item`. */
+  item?: ItemValues;
   /** Editor mode: nodes are draggable and empty containers show a drop area. */
   editing?: boolean;
   /** Declared state, so `=expression` props show their value for the initial state. */
   vars?: readonly StateVar[];
   /** Which half of the user theme to render (default light). */
   mode?: ThemeMode;
+  /** Mock data sets: a `List` whose `source` names one repeats its first child once per row. */
+  collections?: readonly Collection[];
   /** Where a drag would land: highlights the container and shows an insertion line. */
   drop?: { parentId: string; index: number } | null;
 }
@@ -48,6 +55,44 @@ const DropLine = ({ row }: { row: boolean }) => (
     }}
   />
 );
+
+/** Context for repeated rows after the first: read-only, so one template is not editable many times. */
+const frozen = (ctx: RenderCtx): RenderCtx => {
+  const { onSelect: _s, onEvent: _e, editing: _d, ...rest } = ctx;
+  return { ...rest, selectedId: null, drop: null };
+};
+
+/**
+ * Children of a `List`. With a known `source` the first child is the row template, drawn once per
+ * row with `$item.<field>` readable; in the editor an empty collection still shows one sample row.
+ */
+function listItems(node: PpmNode, ctx: RenderCtx): ReactNode[] {
+  const source = typeof node.props.source === "string" ? node.props.source : "";
+  const col = source ? ctx.collections?.find((c) => c.name === source) : undefined;
+  if (!col)
+    return node.children.map((c) => (
+      <li key={c.id}>
+        <NodeView node={c} ctx={ctx} />
+      </li>
+    ));
+  const tpl = node.children[0];
+  if (!tpl) return [];
+  const outer = (ctx.vars ?? []).filter((v) => !isItemVar(v.name));
+  const rows = col.rows.length ? col.rows : ctx.editing ? [{}] : [];
+  return rows.map((row, i) => (
+    // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity of their own
+    <li key={i}>
+      <NodeView
+        node={tpl}
+        ctx={{
+          ...(i === 0 || !ctx.editing ? ctx : frozen(ctx)),
+          item: row,
+          vars: [...outer, ...itemVars(col.fields, row)],
+        }}
+      />
+    </li>
+  ));
+}
 
 const NodeView = memo(function NodeView({
   node,
@@ -95,7 +140,7 @@ const NodeView = memo(function NodeView({
         // Run mode: only nodes with actions react; others let the tap reach a parent that does.
         if (node.events.onClick?.length) {
           e.stopPropagation();
-          ctx.onEvent(node.id, "onClick");
+          ctx.onEvent(node.id, "onClick", ctx.item);
         }
         return;
       }
@@ -165,13 +210,7 @@ const NodeView = memo(function NodeView({
             gap: n(p.gap, 8),
           }}
         >
-          {withLine(
-            node.children.map((c) => (
-              <li key={c.id}>
-                <NodeView node={c} ctx={ctx} />
-              </li>
-            )),
-          )}
+          {withLine(listItems(node, ctx))}
         </ul>
       );
     case "Text":
@@ -358,7 +397,7 @@ export function ScreenView({
   footer,
 }: {
   screen: Screen;
-  doc: Pick<Project, "theme"> & Partial<Pick<Project, "state">>;
+  doc: Pick<Project, "theme"> & Partial<Pick<Project, "state" | "collections">>;
   ctx: Partial<RenderCtx>;
   footer?: ReactNode;
 }) {
@@ -369,6 +408,7 @@ export function ScreenView({
     ...(ctx.onEvent ? { onEvent: ctx.onEvent } : {}),
     ...(ctx.editing ? { editing: true } : {}),
     drop: ctx.drop ?? null,
+    collections: ctx.collections ?? doc.collections ?? [],
     vars: ctx.vars ?? [...(doc.state ?? []), ...routeVars(screen.route)],
   };
   return (

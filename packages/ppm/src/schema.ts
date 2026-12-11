@@ -89,6 +89,21 @@ export const Theme = z.object({
   tokens: z.record(z.string(), z.string()),
 });
 
+const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
+export const CollectionField = z.object({
+  name: z.string().regex(IDENT),
+  type: z.enum(["string", "number", "boolean"]),
+});
+export type CollectionField = z.infer<typeof CollectionField>;
+/** A named table of sample rows. A `List` with `source` set to its name renders one item per row. */
+export const Collection = z.object({
+  id,
+  name: z.string().regex(IDENT),
+  fields: z.array(CollectionField),
+  rows: z.array(z.record(z.string(), PropValue)),
+});
+export type Collection = z.infer<typeof Collection>;
+
 export const Project = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
   id,
@@ -106,6 +121,8 @@ export const Project = z.object({
   navigation: Navigation,
   capabilities: z.array(Capability),
   dataSources: z.array(z.object({ id, name: z.string(), baseUrl: z.string() })),
+  /** Mock data sets for lists. Older documents have none. */
+  collections: z.array(Collection).default([]),
 });
 export type Project = z.infer<typeof Project>;
 

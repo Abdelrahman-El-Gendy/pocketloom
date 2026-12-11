@@ -62,10 +62,16 @@ function lex(src: string): Tok[] {
       while (/[A-Za-z0-9_.]/.test(src[j] ?? "")) j++;
       const name = src.slice(i, j);
       const route = name.startsWith("$route.") && name.length > 7;
-      if (!route && (!name.startsWith("$state.") || name.length <= 7))
-        throw new ExprError("Expected $state.<name> or $route.<param>", pos);
-      // Route parameters share the state node under a "route." prefix (no variable name can contain a dot).
-      out.push({ t: "state", v: route ? `route.${name.slice(7)}` : name.slice(7), pos });
+      const item = name.startsWith("$item.") && name.length > 6;
+      if (!route && !item && (!name.startsWith("$state.") || name.length <= 7))
+        throw new ExprError("Expected $state.<name>, $route.<param> or $item.<field>", pos);
+      // Route parameters and list-item fields share the state node under a "route." / "item."
+      // prefix (no variable name can contain a dot).
+      out.push({
+        t: "state",
+        v: route ? `route.${name.slice(7)}` : item ? `item.${name.slice(6)}` : name.slice(7),
+        pos,
+      });
       i = j;
       continue;
     }
@@ -370,6 +376,26 @@ export const routeParams = (route: string): string[] =>
 export const routeVars = (route: string): StateVar[] =>
   routeParams(route).map((p) => ({ name: `route.${p}`, type: "string", initial: "" }));
 export const isRouteVar = (name: string): boolean => name.startsWith("route.");
+
+/** A collection field as seen inside a list item: `$item.<field>`. */
+export interface ItemField {
+  name: string;
+  type: StateVar["type"];
+}
+/** The fields of one list row as pseudo variables (`item.<field>`), initial values taken from `row`. */
+export const itemVars = (
+  fields: readonly ItemField[],
+  row: Readonly<Record<string, string | number | boolean | null | undefined>> = {},
+): StateVar[] =>
+  fields.map((f) => {
+    const v = row[f.name];
+    return {
+      name: `item.${f.name}`,
+      type: f.type,
+      initial: typeof v === f.type ? (v as never) : null,
+    };
+  });
+export const isItemVar = (name: string): boolean => name.startsWith("item.");
 
 export const typesOf = (vars: readonly StateVar[]): Record<string, Type> =>
   Object.fromEntries(vars.map((v) => [v.name, v.type]));

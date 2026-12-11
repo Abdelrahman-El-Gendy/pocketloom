@@ -63,6 +63,9 @@ export function liveVars(doc: Project, sim: Sim): StateVar[] {
   return [...state, ...route];
 }
 
+/** Values of the list row an event came from, keyed by field name. */
+export type ItemValues = Record<string, string | number | boolean | null>;
+
 const envOf = (vars: readonly StateVar[]) => initialEnv(vars);
 
 function findNode(doc: Project, id: string): PpmNode | undefined {
@@ -89,8 +92,20 @@ function evalExpr(
   }
 }
 
-function run(doc: Project, sim: Sim, a: Action, where: string): Sim {
-  const vars = liveVars(doc, sim);
+function run(doc: Project, sim: Sim, a: Action, where: string, item: ItemValues = {}): Sim {
+  // Inside a list row, the row's fields are readable as $item.<field>.
+  const vars = [
+    ...liveVars(doc, sim),
+    ...Object.entries(item).map(([k, v]) => ({
+      name: `item.${k}`,
+      type: (typeof v === "number"
+        ? "number"
+        : typeof v === "boolean"
+          ? "boolean"
+          : "string") as StateVar["type"],
+      initial: v,
+    })),
+  ];
   switch (a.type) {
     case "setState": {
       const v = doc.state.find((x) => x.name === a.variable);
@@ -134,7 +149,13 @@ function run(doc: Project, sim: Sim, a: Action, where: string): Sim {
 }
 
 /** Runs the actions of `event` on a node, in order. Does nothing while a permission dialog is open. */
-export function dispatch(doc: Project, sim: Sim, nodeId: string, event = "onClick"): Sim {
+export function dispatch(
+  doc: Project,
+  sim: Sim,
+  nodeId: string,
+  event = "onClick",
+  item: ItemValues = {},
+): Sim {
   if (sim.prompt) return sim;
   const node = findNode(doc, nodeId);
   if (!node) return sim;
@@ -142,7 +163,7 @@ export function dispatch(doc: Project, sim: Sim, nodeId: string, event = "onClic
   for (const a of node.events[event] ?? []) {
     // A permission dialog blocks the rest: the remaining actions run after it is answered.
     if (next.prompt) break;
-    next = run(doc, next, a, `${node.name}.${event}`);
+    next = run(doc, next, a, `${node.name}.${event}`, item);
   }
   return next;
 }

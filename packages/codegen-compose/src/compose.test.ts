@@ -1,5 +1,13 @@
 import { generate } from "@pocketloom/codegen-core";
-import { fitly, fitlyFlow, fitlyStateful, THEME_PRESETS } from "@pocketloom/ppm";
+import { RESERVED_NAMES } from "@pocketloom/expression";
+import {
+  fitly,
+  fitlyData,
+  fitlyFlow,
+  fitlyStateful,
+  RESERVED,
+  THEME_PRESETS,
+} from "@pocketloom/ppm";
 import { describe, expect, it } from "vitest";
 import { composeTarget } from "./index";
 
@@ -240,5 +248,43 @@ describe("iOS host", () => {
   it("the shared iOS entry point installs the permission handler", () => {
     expect(f("MainViewController.kt")).toContain("installIosPermissions()");
     expect(f("IosPermissions.kt")).toMatchSnapshot();
+  });
+});
+
+describe("mock data", () => {
+  const all = () => generate(composeTarget, fitlyData);
+  const f = (name: string) => [...all()].find(([k]) => k.endsWith(name))![1];
+  it("emits typed rows and sample data", () => expect(f("MockData.kt")).toMatchSnapshot());
+  it("repeats the list template per row with the item's fields", () => {
+    const stats = f("StatsScreen.kt");
+    expect(stats).toContain("items(MockData.workouts) { item ->");
+    expect(stats).toContain("item.title");
+    expect(stats).toContain('"id" to (fmt(item.id))');
+    expect(stats).toContain("import com.example.fitly.MockData");
+    expect(stats).toMatchSnapshot();
+  });
+  it("types number fields as Double and keeps row values", () => {
+    const m = f("MockData.kt");
+    expect(m).toContain("val minutes: Double,");
+    expect(m).toContain('WorkoutsRow(id = 1.0, title = "Upper body", minutes = 45.0, done = true)');
+  });
+  it("is deterministic and has no secrets or Pocketloom dependency", () => {
+    expect([...all()]).toEqual([...all()]);
+    expect(f("MockData.kt").toLowerCase()).not.toContain("pocketloom");
+  });
+  it("documents without collections get no MockData file or import", () => {
+    const k = [...generate(composeTarget, fitly)];
+    expect(k.some(([n]) => n.endsWith("MockData.kt"))).toBe(false);
+    expect(k.find(([n]) => n.endsWith("HomeScreen.kt"))![1]).not.toContain("MockData");
+  });
+  it("a list with an unknown source still renders its children", () => {
+    const d = structuredClone(fitlyData);
+    d.screens.find((s) => s.id === "scr_stats")!.root.children.at(-1)!.props.source = "nope";
+    const stats = [...generate(composeTarget, d)].find(([k]) => k.endsWith("StatsScreen.kt"))![1];
+    expect(stats).not.toContain("items(MockData");
+    expect(stats).toContain("item {");
+  });
+  it("shares the reserved-word list with the expression package", () => {
+    expect([...RESERVED].sort()).toEqual([...RESERVED_NAMES].sort());
   });
 });

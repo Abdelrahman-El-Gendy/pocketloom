@@ -59,6 +59,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.lazy.items
 import com.example.fitly.AppState
 import com.example.fitly.Permissions
 import com.example.fitly.fmt
@@ -107,6 +108,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.lazy.items
 import com.example.fitly.AppState
 import com.example.fitly.Permissions
 import com.example.fitly.fmt
@@ -227,6 +229,62 @@ fun installIosPermissions() {
             "push", "notifications" -> UNUserNotificationCenter.currentNotificationCenter()
                 .requestAuthorizationWithOptions(UNAuthorizationOptionAlert or UNAuthorizationOptionBadge or UNAuthorizationOptionSound) { _, _ -> }
             else -> {}
+        }
+    }
+}
+"
+`;
+
+exports[`mock data > emits typed rows and sample data 1`] = `
+"package com.example.fitly
+
+/** Sample data entered in the editor. Lists read it through \`MockData.<name>\`. */
+data class WorkoutsRow(
+    val id: Double,
+    val title: String,
+    val minutes: Double,
+    val done: Boolean,
+)
+
+object MockData {
+    val workouts: List<WorkoutsRow> = listOf(
+        WorkoutsRow(id = 1.0, title = "Upper body", minutes = 45.0, done = true),
+        WorkoutsRow(id = 2.0, title = "Lower body", minutes = 50.0, done = true),
+        WorkoutsRow(id = 3.0, title = "Core and mobility", minutes = 20.0, done = false),
+        WorkoutsRow(id = 4.0, title = "Easy run", minutes = 30.0, done = false),
+    )
+}
+"
+`;
+
+exports[`mock data > repeats the list template per row with the item's fields 1`] = `
+"package com.example.fitly.screens
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.lazy.items
+import com.example.fitly.AppState
+import com.example.fitly.MockData
+import com.example.fitly.Permissions
+import com.example.fitly.fmt
+import com.example.fitly.Navigator
+import com.example.fitly.viewmodel.StatsViewModel
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StatsScreen(navigator: Navigator, vm: StatsViewModel = remember { StatsViewModel() }) {
+    Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        TopAppBar(title = { Text("Stats") })
+        Text(text = "This week: 4 workouts", fontSize = 16.sp)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(MockData.workouts) { item ->
+                OutlinedButton(onClick = { navigator.navigate("/workout/:id", mapOf("id" to (fmt(item.id)))) }) { Text((item.title + " · " + fmt(item.minutes) + " min")) }
+            }
         }
     }
 }

@@ -1,4 +1,4 @@
-import { fitly, fitlyFlow, fitlyStateful } from "@pocketloom/ppm";
+import { fitly, fitlyData, fitlyFlow, fitlyStateful } from "@pocketloom/ppm";
 import { describe, expect, it } from "vitest";
 import {
   answerPrompt,
@@ -106,5 +106,26 @@ describe("simulator", () => {
     const copy = structuredClone(s);
     dispatch(fitlyStateful, s, START_BTN);
     expect(s).toEqual(copy);
+  });
+});
+
+describe("lists", () => {
+  it("a tapped row passes its own values to the action", () => {
+    let s = selectTab(fitlyData, createSim(fitlyData), "scr_stats");
+    s = dispatch(fitlyData, s, "nd_stats_row", "onClick", {
+      id: 3,
+      title: "Core",
+      minutes: 20,
+      done: false,
+    });
+    expect(currentFrame(s)?.screenId).toBe("scr_detail");
+    expect(currentFrame(s)?.args).toEqual({ id: "3" });
+  });
+  it("without a row, $item is unknown and the failure is logged, not thrown", () => {
+    let s = selectTab(fitlyData, createSim(fitlyData), "scr_stats");
+    s = dispatch(fitlyData, s, "nd_stats_row", "onClick");
+    // Same as any bad argument: the navigation still happens, the argument stays empty, the log says why.
+    expect(currentFrame(s)?.args).toEqual({});
+    expect(s.log.some((l) => l.includes("argument id"))).toBe(true);
   });
 });

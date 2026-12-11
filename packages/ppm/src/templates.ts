@@ -93,6 +93,7 @@ const blank = (name: string): Project => {
     navigation: { type: "stack", startScreen: scr, edges: [], tabs: [] },
     capabilities: [],
     dataSources: [],
+    collections: [],
   };
 };
 

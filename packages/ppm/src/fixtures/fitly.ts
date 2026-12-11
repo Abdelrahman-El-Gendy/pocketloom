@@ -249,4 +249,5 @@ export const fitly: Project = {
     },
   ],
   dataSources: [],
+  collections: [],
 } as Project;

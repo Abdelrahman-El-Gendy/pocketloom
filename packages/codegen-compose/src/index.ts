@@ -7,7 +7,7 @@ import {
   type VFS,
 } from "@pocketloom/codegen-core";
 import { getSpec } from "@pocketloom/component-specs";
-import { routeParams, routeVars } from "@pocketloom/expression";
+import { isItemVar, itemVars, routeParams, routeVars } from "@pocketloom/expression";
 import {
   type Action,
   capabilityInfo,
@@ -102,12 +102,33 @@ function node(n: PpmNode, ind: string, ctx: Ctx, isRoot = false): string[] {
         ...kids(),
         `${ind}}`,
       ];
-    case "List":
+    case "List": {
+      const source = typeof p.source === "string" ? p.source : "";
+      const col = source ? ctx.doc.collections.find((c) => c.name === source) : undefined;
+      const tpl = n.children[0];
+      if (col && tpl) {
+        // One item per mock row; inside the template `$item.<field>` is the lambda's `item`.
+        const inner: Ctx = {
+          ...ctx,
+          doc: {
+            ...ctx.doc,
+            state: [...ctx.doc.state.filter((v) => !isItemVar(v.name)), ...itemVars(col.fields)],
+          },
+        };
+        return [
+          `${ind}LazyColumn(verticalArrangement = Arrangement.spacedBy(${gap}.dp)) {`,
+          `${i2}items(MockData.${col.name}) { item ->`,
+          ...node(tpl, `${i2}    `, inner),
+          `${i2}}`,
+          `${ind}}`,
+        ];
+      }
       return [
         `${ind}LazyColumn(verticalArrangement = Arrangement.spacedBy(${gap}.dp)) {`,
         ...n.children.flatMap((c) => [`${i2}item {`, ...node(c, `${i2}    `, ctx), `${i2}}`]),
         `${ind}}`,
       ];
+    }
     case "Text":
       return [
         `${ind}Text(text = ${stringProp(p.text, ctx.doc)}, fontSize = ${asNum(p.size, 16)}.sp)`,
@@ -158,6 +179,7 @@ const IMPORTS = [
   "androidx.compose.ui.Modifier",
   "androidx.compose.ui.unit.dp",
   "androidx.compose.ui.unit.sp",
+  "androidx.compose.foundation.lazy.items",
 ];
 
 function screenFiles(doc: Project, s: Screen, name: string, ctx0: Ctx, out: VFS, base: string) {
@@ -185,6 +207,7 @@ function screenFiles(doc: Project, s: Screen, name: string, ctx0: Ctx, out: VFS,
       "",
       ...IMPORTS.map((i) => `import ${i}`),
       `import ${pkg}.AppState`,
+      ...(doc.collections.length ? [`import ${pkg}.MockData`] : []),
       `import ${pkg}.Permissions`,
       `import ${pkg}.fmt`,
       `import ${pkg}.Navigator`,
@@ -197,6 +220,40 @@ function screenFiles(doc: Project, s: Screen, name: string, ctx0: Ctx, out: VFS,
       "}",
     ].join("\n"),
   );
+}
+
+const kotlinType = (t: "string" | "number" | "boolean") =>
+  t === "string" ? "String" : t === "number" ? "Double" : "Boolean";
+
+/** Mock collections as typed rows plus the sample data itself. Replace `MockData` with a real source later. */
+function mockData(doc: Project, pkg: string): string {
+  const value = (t: "string" | "number" | "boolean", v: unknown) =>
+    t === "string"
+      ? kotlinString(typeof v === "string" ? v : "")
+      : t === "number"
+        ? kotlinDouble(typeof v === "number" ? v : 0)
+        : String(v === true);
+  return [
+    `package ${pkg}`,
+    "",
+    "/** Sample data entered in the editor. Lists read it through `MockData.<name>`. */",
+    ...doc.collections.flatMap((c) => [
+      `data class ${pascal(c.name)}Row(`,
+      ...c.fields.map((f) => `    val ${f.name}: ${kotlinType(f.type)},`),
+      ")",
+      "",
+    ]),
+    "object MockData {",
+    ...doc.collections.flatMap((c) => [
+      `    val ${c.name}: List<${pascal(c.name)}Row> = listOf(`,
+      ...c.rows.map(
+        (r) =>
+          `        ${pascal(c.name)}Row(${c.fields.map((f) => `${f.name} = ${value(f.type, r[f.name])}`).join(", ")}),`,
+      ),
+      "    )",
+    ]),
+    "}",
+  ].join("\n");
 }
 
 /** Text for an iOS usage-description key: the capability's reason, or a plain fallback. */
@@ -395,6 +452,7 @@ export const composeTarget: CodegenTarget = {
         "}",
       ].join("\n"),
     );
+    if (doc.collections.length) out.set(`${base}/MockData.kt`, mockData(doc, pkg));
     out.set(
       `${base}/AppState.kt`,
       [

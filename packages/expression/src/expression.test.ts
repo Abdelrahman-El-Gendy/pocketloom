@@ -35,6 +35,8 @@ import {
   displayText,
   initialEnv,
   isBinding,
+  isItemVar,
+  itemVars,
   literalText,
   routeParams,
   routeVars,
@@ -89,5 +91,51 @@ describe("route parameters", () => {
   it("rejects a bare $route and unknown namespaces", () => {
     expect(check("$route.", []).ok).toBe(false);
     expect(check("$other.x", []).ok).toBe(false);
+  });
+});
+
+describe("list item fields", () => {
+  const fields = [
+    { name: "title", type: "string" as const },
+    { name: "reps", type: "number" as const },
+    { name: "done", type: "boolean" as const },
+  ];
+  it("exposes fields as item.<name> with the row's values", () => {
+    const vars = itemVars(fields, { title: "Squat", reps: 5, done: true });
+    expect(vars.map((v) => v.name)).toEqual(["item.title", "item.reps", "item.done"]);
+    expect(vars.every((v) => isItemVar(v.name))).toBe(true);
+    expect(initialEnv(vars)).toEqual({ "item.title": "Squat", "item.reps": 5, "item.done": true });
+  });
+  it("falls back to the type's zero for a missing or mismatched value", () => {
+    expect(initialEnv(itemVars(fields, { title: 3 as never }))).toEqual({
+      "item.title": "",
+      "item.reps": 0,
+      "item.done": false,
+    });
+  });
+  it("type-checks and evaluates $item.<field>, inside templates too", () => {
+    const vars = itemVars(fields, { title: "Squat", reps: 5, done: false });
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: expression templates, not JS
+    expect(check("`${$item.title} x${$item.reps}`", vars)).toMatchObject({
+      ok: true,
+      type: "string",
+    });
+    expect(check("$item.reps * 2", vars)).toMatchObject({ ok: true, type: "number" });
+    expect(check("$item.reps + $item.title", vars)).toMatchObject({ ok: true, type: "string" });
+    expect(check("$item.nope", vars)).toMatchObject({ ok: false });
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: expression templates, not JS
+    expect(displayText("=`${$item.title} x${$item.reps}`", vars)).toBe("Squat x5");
+  });
+  it("can be mixed with state and route variables", () => {
+    const vars = [
+      { name: "count", type: "number" as const, initial: 2 },
+      ...routeVars("/w/:id"),
+      ...itemVars(fields, { reps: 3 }),
+    ];
+    expect(check("$state.count + $item.reps", vars)).toMatchObject({ ok: true, type: "number" });
+  });
+  it("rejects a bare $item", () => {
+    expect(check("$item.", [])).toMatchObject({ ok: false });
+    expect(check("$item", [])).toMatchObject({ ok: false });
   });
 });

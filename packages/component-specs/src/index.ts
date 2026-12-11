@@ -126,7 +126,11 @@ export const specs: Record<NodeType, ComponentSpec> = {
     type: "List",
     label: "List",
     container: true,
-    props: [{ key: "gap", label: "Gap", control: "number", default: 8 }],
+    props: [
+      { key: "gap", label: "Gap", control: "number", default: 8 },
+      // Name of a collection (mock data). Empty: the children render once, as a plain stack.
+      { key: "source", label: "Data source", control: "text", default: "" },
+    ],
     events: [],
     a11y: { role: "list" },
     compose: { fn: "LazyColumn", imports: ["androidx.compose.foundation.lazy.LazyColumn"] },

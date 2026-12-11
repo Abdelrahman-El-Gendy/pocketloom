@@ -217,3 +217,98 @@ describe("capability reasons", () => {
     expect(apply(r.doc, r.inverse).doc).toEqual(base);
   });
 });
+
+describe("collections", () => {
+  const workouts = {
+    id: "col_1",
+    name: "workouts",
+    fields: [
+      { name: "title", type: "string" as const },
+      { name: "reps", type: "number" as const },
+    ],
+    rows: [{ title: "Squat", reps: 5 }],
+  };
+  const withList = (d: Project, source: string): Project => {
+    const c = structuredClone(d);
+    c.screens[0]!.root.children.push({
+      id: "nd_list",
+      type: "List",
+      name: "Workouts",
+      props: { gap: 8, source },
+      events: {},
+      children: [],
+    });
+    return c;
+  };
+  it("adds a collection, undoably, and rejects bad names and duplicates", () => {
+    const r = apply(fitly, { type: "addCollection", collection: workouts });
+    expect(r.doc.collections).toHaveLength(1);
+    expect(Project.safeParse(r.doc).success).toBe(true);
+    expect(apply(r.doc, r.inverse).doc).toEqual(fitly);
+    expect(() =>
+      apply(r.doc, { type: "addCollection", collection: { ...workouts, id: "col_2" } }),
+    ).toThrow(/already exists/);
+    expect(() =>
+      apply(fitly, { type: "addCollection", collection: { ...workouts, name: "class" } }),
+    ).toThrow(/reserved/);
+    expect(() =>
+      apply(fitly, { type: "addCollection", collection: { ...workouts, name: "1x" } }),
+    ).toThrow();
+    expect(() =>
+      apply(fitly, {
+        type: "addCollection",
+        collection: { ...workouts, fields: [workouts.fields[0]!, workouts.fields[0]!] },
+      }),
+    ).toThrow(/already exists/);
+    expect(() =>
+      apply(fitly, { type: "addCollection", collection: { ...workouts, rows: [{ title: 3 }] } }),
+    ).toThrow(/should be a string/);
+  });
+  it("updates fields and rows; rows always follow the fields", () => {
+    const base = apply(fitly, { type: "addCollection", collection: workouts }).doc;
+    const r = apply(base, {
+      type: "updateCollection",
+      collectionId: "col_1",
+      fields: [
+        { name: "title", type: "string" },
+        { name: "done", type: "boolean" },
+      ],
+    });
+    expect(r.doc.collections[0]?.rows).toEqual([{ title: "Squat", done: false }]);
+    expect(apply(r.doc, r.inverse).doc).toEqual(base);
+    const grown = apply(base, {
+      type: "updateCollection",
+      collectionId: "col_1",
+      rows: [...workouts.rows, { title: "Press", reps: 8 }],
+    });
+    expect(grown.doc.collections[0]?.rows).toHaveLength(2);
+  });
+  it("renaming a collection renames the lists that read it", () => {
+    const base = apply(withList(fitly, "workouts"), {
+      type: "addCollection",
+      collection: workouts,
+    }).doc;
+    const r = apply(base, { type: "updateCollection", collectionId: "col_1", name: "sessions" });
+    expect(findNode(r.doc, "nd_list")?.node.props.source).toBe("sessions");
+    expect(() =>
+      apply(base, { type: "updateCollection", collectionId: "col_1", name: "bad name" }),
+    ).toThrow();
+  });
+  it("removing a collection clears the sources that pointed at it", () => {
+    const base = apply(withList(fitly, "workouts"), {
+      type: "addCollection",
+      collection: workouts,
+    }).doc;
+    const r = apply(base, { type: "removeCollection", collectionId: "col_1" });
+    expect(r.doc.collections).toEqual([]);
+    expect(findNode(r.doc, "nd_list")?.node.props.source).toBe("");
+    expect(apply(r.doc, r.inverse).doc).toEqual(base);
+    expect(() => apply(base, { type: "removeCollection", collectionId: "nope" })).toThrow(
+      /No collection/,
+    );
+  });
+  it("older documents without collections still load", () => {
+    const { collections: _c, ...old } = fitly;
+    expect(Project.parse(old).collections).toEqual([]);
+  });
+});

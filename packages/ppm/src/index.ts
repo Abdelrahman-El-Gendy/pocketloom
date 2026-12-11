@@ -1,9 +1,12 @@
 export * from "./capabilities";
+export * from "./collections";
 export * from "./fixtures/fitly";
+export * from "./fixtures/fitlyData";
 export * from "./fixtures/fitlyFlow";
 export * from "./fixtures/fitlyStateful";
 export * from "./ids";
 export * from "./migrate";
+export { RESERVED } from "./reserved";
 export * from "./schema";
 export * from "./templates";
 export * from "./theme";

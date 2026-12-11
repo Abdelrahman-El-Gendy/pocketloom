@@ -1,11 +1,14 @@
-import type {
-  Action,
-  Capability,
-  Edge,
-  PpmNode,
-  Project,
-  PropValue,
-  Screen,
+import {
+  type Action,
+  type Capability,
+  type Collection,
+  collectionProblem,
+  type Edge,
+  normalizeRows,
+  type PpmNode,
+  type Project,
+  type PropValue,
+  type Screen,
 } from "@pocketloom/ppm";
 
 export type Command =
@@ -35,6 +38,15 @@ export type Command =
   | { type: "toggleCapability"; capability: Capability["id"]; enabled: boolean }
   | { type: "setCapabilityReason"; capability: Capability["id"]; reason: string }
   | { type: "setEventActions"; nodeId: string; event: string; actions: Action[] }
+  | { type: "addCollection"; collection: Collection }
+  | { type: "removeCollection"; collectionId: string }
+  | {
+      type: "updateCollection";
+      collectionId: string;
+      name?: string;
+      fields?: Collection["fields"];
+      rows?: Collection["rows"];
+    }
   // internal: exact snapshot restore, used as the inverse of structural edits
   | { type: "restore"; doc: Project };
 
@@ -52,6 +64,15 @@ export interface Result {
 export class CommandError extends Error {}
 
 const clone = <T>(v: T): T => structuredClone(v);
+
+/** Visits every node of every screen. */
+function eachNode(doc: Project, fn: (n: PpmNode) => void): void {
+  const walk = (n: PpmNode) => {
+    fn(n);
+    for (const c of n.children) walk(c);
+  };
+  for (const s of doc.screens) walk(s.root);
+}
 
 export function findNode(
   doc: Project,
@@ -270,6 +291,38 @@ function mutate(doc: Project, cmd: Command): Project {
         if (reason) c.reason = reason;
         else delete c.reason;
       } else if (reason) d.capabilities.push({ id: cmd.capability, enabled: false, reason });
+      return d;
+    }
+    case "addCollection": {
+      const problem = collectionProblem(cmd.collection, d.collections);
+      if (problem) throw new CommandError(problem);
+      d.collections.push(clone(cmd.collection));
+      return d;
+    }
+    case "removeCollection": {
+      const c = d.collections.find((x) => x.id === cmd.collectionId);
+      if (!c) throw new CommandError(`No collection ${cmd.collectionId}`);
+      d.collections = d.collections.filter((x) => x !== c);
+      // Lists that read it fall back to no source instead of pointing at nothing.
+      eachNode(d, (n) => {
+        if (n.type === "List" && n.props.source === c.name) n.props.source = "";
+      });
+      return d;
+    }
+    case "updateCollection": {
+      const c = d.collections.find((x) => x.id === cmd.collectionId);
+      if (!c) throw new CommandError(`No collection ${cmd.collectionId}`);
+      const oldName = c.name;
+      if (cmd.name !== undefined) c.name = cmd.name;
+      if (cmd.fields) c.fields = clone(cmd.fields);
+      // Rows always follow the declared fields: dropped fields lose their column, new ones start at zero.
+      c.rows = normalizeRows(c.fields, clone(cmd.rows ?? c.rows));
+      const problem = collectionProblem(c, d.collections);
+      if (problem) throw new CommandError(problem);
+      if (c.name !== oldName)
+        eachNode(d, (n) => {
+          if (n.type === "List" && n.props.source === oldName) n.props.source = c.name;
+        });
       return d;
     }
     case "setEventActions": {

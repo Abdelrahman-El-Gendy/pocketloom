@@ -1,6 +1,6 @@
 import { fitly, fitlyStateful } from "@pocketloom/ppm";
 import { render, screen } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { ScreenView } from "./index";
 
 it("renders the Home screen with text and button", () => {
@@ -58,4 +58,82 @@ it("shows bound text for the initial state and falls back to the raw source on e
   bad.screens[0]!.root.children.find((n) => n.id === "nd_home_t")!.props.text = "=$state.nope";
   rerender(<ScreenView screen={bad.screens[0]!} doc={bad} ctx={{}} />);
   expect(container.textContent).toContain("=$state.nope");
+});
+
+describe("lists with mock data", () => {
+  const doc = (() => {
+    const d = structuredClone(fitly);
+    d.collections = [
+      {
+        id: "col_1",
+        name: "workouts",
+        fields: [
+          { name: "title", type: "string" },
+          { name: "reps", type: "number" },
+        ],
+        rows: [
+          { title: "Squat", reps: 5 },
+          { title: "Press", reps: 8 },
+          { title: "Row", reps: 10 },
+        ],
+      },
+    ];
+    d.screens[0]!.root.children.push({
+      id: "nd_list",
+      type: "List",
+      name: "Workouts",
+      props: { gap: 8, source: "workouts" },
+      events: {},
+      children: [
+        {
+          id: "nd_row",
+          type: "Text",
+          name: "Row",
+          props: {
+            // biome-ignore lint/suspicious/noTemplateCurlyInString: expression template, not a JS template
+            text: "=`${$item.title} x${$item.reps}`",
+          },
+          events: {},
+          children: [],
+        },
+      ],
+    });
+    return d;
+  })();
+
+  it("repeats the template once per row with each row's values", () => {
+    render(<ScreenView screen={doc.screens[0]!} doc={doc} ctx={{}} />);
+    expect(screen.getByText("Squat x5")).toBeInTheDocument();
+    expect(screen.getByText("Press x8")).toBeInTheDocument();
+    expect(screen.getByText("Row x10")).toBeInTheDocument();
+  });
+  it("in the editor only the first row is selectable", () => {
+    let picked = 0;
+    render(
+      <ScreenView
+        screen={doc.screens[0]!}
+        doc={doc}
+        ctx={{ editing: true, onSelect: () => picked++ }}
+      />,
+    );
+    screen.getByText("Squat x5").click();
+    screen.getByText("Press x8").click();
+    expect(picked).toBe(1);
+  });
+  it("an empty collection shows one sample row in the editor and nothing when running", () => {
+    const empty = structuredClone(doc);
+    empty.collections[0]!.rows = [];
+    const { container, rerender } = render(
+      <ScreenView screen={empty.screens[0]!} doc={empty} ctx={{ editing: true }} />,
+    );
+    expect(container.querySelectorAll("ul li")).toHaveLength(1);
+    rerender(<ScreenView screen={empty.screens[0]!} doc={empty} ctx={{}} />);
+    expect(container.querySelectorAll("ul li")).toHaveLength(0);
+  });
+  it("a source that matches nothing falls back to a plain stack", () => {
+    const d = structuredClone(doc);
+    d.screens[0]!.root.children.at(-1)!.props.source = "nope";
+    const { container } = render(<ScreenView screen={d.screens[0]!} doc={d} ctx={{}} />);
+    expect(container.querySelectorAll("ul li")).toHaveLength(1);
+  });
 });

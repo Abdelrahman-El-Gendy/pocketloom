@@ -2,13 +2,21 @@ import {
   bindingSource,
   check,
   isBinding,
+  itemVars,
   RESERVED_NAMES,
   routeParams,
   routeVars,
   typesOf,
   VAR_NAME,
 } from "@pocketloom/expression";
-import { type Action, capabilityInfo, type PpmNode, type Project } from "@pocketloom/ppm";
+import {
+  type Action,
+  type Collection,
+  capabilityInfo,
+  collectionProblem,
+  type PpmNode,
+  type Project,
+} from "@pocketloom/ppm";
 
 export type Issue = {
   rule: string;
@@ -22,6 +30,35 @@ export type Issue = {
 function walk(n: PpmNode, f: (n: PpmNode) => void) {
   f(n);
   for (const c of n.children) walk(c, f);
+}
+
+type Scope = Parameters<typeof check>[1];
+/**
+ * Like `walk`, but tracks which variables are readable: inside the template (first child) of a
+ * `List` with a known source, the row's fields are readable as `$item.<field>`.
+ */
+function walkScoped(
+  n: PpmNode,
+  scope: Scope,
+  collections: readonly Collection[],
+  f: (n: PpmNode, scope: Scope) => void,
+) {
+  f(n, scope);
+  const source = n.type === "List" && typeof n.props.source === "string" ? n.props.source : "";
+  const col = source ? collections.find((c) => c.name === source) : undefined;
+  n.children.forEach((c, i) => {
+    walkScoped(
+      c,
+      col && i === 0
+        ? [
+            ...scope.filter((v) => !v.name.startsWith("item.")),
+            ...itemVars(col.fields, col.rows[0]),
+          ]
+        : scope,
+      collections,
+      f,
+    );
+  });
 }
 function navTargets(n: PpmNode): string[] {
   const t: string[] = [];
@@ -67,7 +104,7 @@ function lintState(doc: Project, issues: Issue[]) {
   for (const s of doc.screens) {
     // Inside a screen, its route parameters are readable as $route.<name>.
     const scope = [...doc.state, ...routeVars(s.route)];
-    walk(s.root, (n) => {
+    walkScoped(s.root, scope, doc.collections, (n, scope) => {
       const at = { screenId: s.id, nodeId: n.id };
       for (const [key, val] of Object.entries(n.props)) {
         if (!isBinding(val)) continue;
@@ -176,9 +213,51 @@ function setsVariable(n: PpmNode, name: string): boolean {
   return n.children.some((c) => setsVariable(c, name));
 }
 
+/** Mock data: valid collections, and every List pointing at one that exists, with a template to repeat. */
+function lintCollections(doc: Project, issues: Issue[]) {
+  for (const c of doc.collections) {
+    const problem = collectionProblem(c, doc.collections);
+    if (problem)
+      issues.push({
+        rule: "invalid-collection",
+        severity: "error",
+        message: `${c.name}: ${problem}`,
+      });
+  }
+  for (const s of doc.screens)
+    walk(s.root, (n) => {
+      if (n.type !== "List" || typeof n.props.source !== "string" || !n.props.source) return;
+      const at = { screenId: s.id, nodeId: n.id };
+      if (!doc.collections.some((c) => c.name === n.props.source)) {
+        issues.push({
+          rule: "unknown-collection",
+          severity: "error",
+          message: `${n.name} reads ${String(n.props.source)}, which is not a collection`,
+          ...at,
+        });
+        return;
+      }
+      if (n.children.length === 0)
+        issues.push({
+          rule: "list-no-template",
+          severity: "warning",
+          message: `${n.name} has a source but nothing to repeat: add a component inside it`,
+          ...at,
+        });
+      if (n.children.length > 1)
+        issues.push({
+          rule: "list-extra-children",
+          severity: "warning",
+          message: `${n.name} repeats only its first child; the others are ignored`,
+          ...at,
+        });
+    });
+}
+
 export function lint(doc: Project): Issue[] {
   const issues: Issue[] = [];
   lintState(doc, issues);
+  lintCollections(doc, issues);
   const ids = new Set(doc.screens.map((s) => s.id));
   const out = new Map<string, Set<string>>();
   const exits = new Set<string>(); // screens that can leave (navigate or goBack)

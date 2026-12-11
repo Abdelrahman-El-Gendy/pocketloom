@@ -176,3 +176,82 @@ describe("flow-lint: capabilities", () => {
     expect(rules(d)).not.toContain("capability-never-requested");
   });
 });
+
+describe("mock data", () => {
+  const withList = (source: string, tpl?: object) => {
+    const d = structuredClone(fitly);
+    d.collections = [
+      {
+        id: "col_1",
+        name: "workouts",
+        fields: [
+          { name: "title", type: "string" },
+          { name: "reps", type: "number" },
+        ],
+        rows: [{ title: "Squat", reps: 5 }],
+      },
+    ];
+    d.screens[0]!.root.children.push({
+      id: "nd_l",
+      type: "List",
+      name: "Workouts",
+      props: { gap: 8, source },
+      events: {},
+      children: tpl
+        ? [
+            {
+              id: "nd_t",
+              type: "Text",
+              name: "Row",
+              props: {},
+              events: {},
+              children: [],
+              ...tpl,
+            } as never,
+          ]
+        : [],
+    });
+    return d;
+  };
+  const row = (text: string) => ({ props: { text } });
+
+  it("item fields are readable inside the list template", () => {
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: expression syntax
+    const d = withList("workouts", row("=`${$item.title} x${$item.reps}`"));
+    expect(lint(d).filter((i) => i.severity === "error")).toEqual([]);
+  });
+  it("item fields are an error outside a list, and unknown fields are caught inside", () => {
+    const outside = structuredClone(fitly);
+    outside.screens[0]!.root.children[0]!.props.title = "=$item.title";
+    expect(rules(outside)).toContain("binding-error");
+    const d = withList("workouts", row("=$item.missing"));
+    expect(rules(d)).toContain("binding-error");
+  });
+  it("a number field binds on its own without a type error", () => {
+    const d = withList("workouts", row("=$item.reps"));
+    expect(lint(d).filter((i) => i.rule === "binding-error")).toEqual([]);
+  });
+  it("flags an unknown source, a missing template and extra children", () => {
+    expect(rules(withList("nope", row("x")))).toContain("unknown-collection");
+    expect(rules(withList("workouts"))).toContain("list-no-template");
+    const d = withList("workouts", row("x"));
+    d.screens[0]!.root.children.at(-1)!.children.push({
+      id: "nd_t2",
+      type: "Text",
+      name: "Second",
+      props: {},
+      events: {},
+      children: [],
+    });
+    expect(rules(d)).toContain("list-extra-children");
+  });
+  it("a list without a source is untouched", () => {
+    expect(rules(withList(""))).not.toContain("unknown-collection");
+    expect(rules(withList(""))).not.toContain("list-no-template");
+  });
+  it("reports an invalid collection", () => {
+    const d = withList("workouts", row("x"));
+    d.collections[0]!.fields.push({ name: "title", type: "string" });
+    expect(rules(d)).toContain("invalid-collection");
+  });
+});

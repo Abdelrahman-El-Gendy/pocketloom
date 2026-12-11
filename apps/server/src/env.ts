@@ -1,0 +1,15 @@
+import { z } from "zod";
+
+const Env = z.object({
+  PORT: z.coerce.number().default(8081),
+  HOST: z.string().default("0.0.0.0"),
+  DATABASE_URL: z.string().url(),
+  REDIS_URL: z.string().url(),
+  SESSION_SECRET: z.string().min(32),
+  CORS_ORIGINS: z.string().default("http://localhost:5173"),
+  PUBLIC_WS_URL: z.string().default("ws://localhost:8081"),
+  DEV_RETURN_MAGIC_LINK: z.enum(["true", "false"]).default("false"),
+  NODE_ENV: z.string().default("development"),
+});
+export type Env = z.infer<typeof Env>;
+export const parseEnv = (src: Record<string, string | undefined> = process.env): Env => Env.parse(src);

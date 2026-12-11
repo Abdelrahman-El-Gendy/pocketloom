@@ -1,0 +1,189 @@
+import type { Action, Capability, Edge, PpmNode, Project, PropValue, Screen } from "@pocketloom/ppm";
+
+export type Command =
+  | { type: "addScreen"; screen: Screen; index?: number }
+  | { type: "removeScreen"; screenId: string }
+  | { type: "addNode"; screenId: string; parentId: string; node: PpmNode; index?: number }
+  | { type: "removeNode"; nodeId: string }
+  | { type: "moveNode"; nodeId: string; parentId: string; index: number }
+  | { type: "setProp"; nodeId: string; key: string; value: PropValue | undefined }
+  | { type: "setLayout"; nodeId: string; layout: Record<string, PropValue> }
+  | { type: "renameNode"; nodeId: string; name: string }
+  | { type: "setThemeToken"; key: string; value: string | undefined }
+  | { type: "addEdge"; edge: Edge }
+  | { type: "removeEdge"; edgeId: string }
+  | { type: "toggleCapability"; capability: Capability["id"]; enabled: boolean }
+  | { type: "setEventActions"; nodeId: string; event: string; actions: Action[] }
+  // internal: exact snapshot restore, used as the inverse of structural edits
+  | { type: "restore"; doc: Project };
+
+export interface JsonPatchOp { op: "add" | "remove" | "replace"; path: string; value?: unknown }
+export interface Result { doc: Project; inverse: Command; patch: JsonPatchOp[] }
+
+export class CommandError extends Error {}
+
+const clone = <T>(v: T): T => structuredClone(v);
+
+export function findNode(doc: Project, id: string): { node: PpmNode; parent: PpmNode | null; screen: Screen; index: number } | null {
+  for (const screen of doc.screens) {
+    const walk = (n: PpmNode, parent: PpmNode | null, index: number): ReturnType<typeof findNode> => {
+      if (n.id === id) return { node: n, parent, screen, index };
+      for (let i = 0; i < n.children.length; i++) {
+        const r = walk(n.children[i] as PpmNode, n, i);
+        if (r) return r;
+      }
+      return null;
+    };
+    const r = walk(screen.root, null, 0);
+    if (r) return r;
+  }
+  return null;
+}
+
+function need(doc: Project, id: string) {
+  const f = findNode(doc, id);
+  if (!f) throw new CommandError(`Node not found: ${id}`);
+  return f;
+}
+
+/** Minimal JSON Patch: top-level-path granular diff (replace changed top-level keys / array items). */
+export function diffPatch(a: unknown, b: unknown, path = "", depth = 0): JsonPatchOp[] {
+  if (JSON.stringify(a) === JSON.stringify(b)) return [];
+  const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+  if (depth < 4 && isObj(a) && isObj(b)) {
+    const ops: JsonPatchOp[] = [];
+    for (const k of Object.keys(a)) {
+      const p = `${path}/${k.replace(/~/g, "~0").replace(/\//g, "~1")}`;
+      if (!(k in b)) ops.push({ op: "remove", path: p });
+      else ops.push(...diffPatch(a[k], b[k], p, depth + 1));
+    }
+    for (const k of Object.keys(b)) {
+      if (!(k in a)) ops.push({ op: "add", path: `${path}/${k.replace(/~/g, "~0").replace(/\//g, "~1")}`, value: b[k] });
+    }
+    return ops;
+  }
+  return [{ op: "replace", path: path || "/", value: b }];
+}
+
+function mutate(doc: Project, cmd: Command): Project {
+  const d = clone(doc);
+  switch (cmd.type) {
+    case "restore": return clone(cmd.doc);
+    case "addScreen": {
+      if (d.screens.some((s) => s.id === cmd.screen.id)) throw new CommandError("Duplicate screen id");
+      d.screens.splice(cmd.index ?? d.screens.length, 0, clone(cmd.screen));
+      return d;
+    }
+    case "removeScreen": {
+      const i = d.screens.findIndex((s) => s.id === cmd.screenId);
+      if (i < 0) throw new CommandError("Screen not found");
+      d.screens.splice(i, 1);
+      d.navigation.edges = d.navigation.edges.filter((e) => e.from !== cmd.screenId && e.to !== cmd.screenId);
+      return d;
+    }
+    case "addNode": {
+      const p = need(d, cmd.parentId);
+      if (p.screen.id !== cmd.screenId) throw new CommandError("Parent not in screen");
+      if (findNode(d, cmd.node.id)) throw new CommandError("Duplicate node id");
+      p.node.children.splice(cmd.index ?? p.node.children.length, 0, clone(cmd.node));
+      return d;
+    }
+    case "removeNode": {
+      const f = need(d, cmd.nodeId);
+      if (!f.parent) throw new CommandError("Cannot remove screen root");
+      f.parent.children.splice(f.index, 1);
+      return d;
+    }
+    case "moveNode": {
+      const f = need(d, cmd.nodeId);
+      if (!f.parent) throw new CommandError("Cannot move root");
+      const target = need(d, cmd.parentId);
+      if (findNode({ ...d, screens: [{ ...f.screen, root: f.node }] } as Project, cmd.parentId))
+        throw new CommandError("Cannot move node into itself");
+      const [n] = f.parent.children.splice(f.index, 1);
+      target.node.children.splice(Math.min(cmd.index, target.node.children.length), 0, n as PpmNode);
+      return d;
+    }
+    case "setProp": {
+      const n = need(d, cmd.nodeId).node;
+      if (cmd.value === undefined) delete n.props[cmd.key];
+      else n.props[cmd.key] = cmd.value;
+      return d;
+    }
+    case "setLayout": {
+      const n = need(d, cmd.nodeId).node;
+      Object.assign(n.props, cmd.layout);
+      return d;
+    }
+    case "renameNode": {
+      if (!cmd.name) throw new CommandError("Empty name");
+      need(d, cmd.nodeId).node.name = cmd.name;
+      return d;
+    }
+    case "setThemeToken": {
+      if (cmd.value === undefined) delete d.theme.tokens[cmd.key];
+      else d.theme.tokens[cmd.key] = cmd.value;
+      return d;
+    }
+    case "addEdge": {
+      if (d.navigation.edges.some((e) => e.id === cmd.edge.id)) throw new CommandError("Duplicate edge");
+      d.navigation.edges.push(clone(cmd.edge));
+      return d;
+    }
+    case "removeEdge": {
+      const i = d.navigation.edges.findIndex((e) => e.id === cmd.edgeId);
+      if (i < 0) throw new CommandError("Edge not found");
+      d.navigation.edges.splice(i, 1);
+      return d;
+    }
+    case "toggleCapability": {
+      const c = d.capabilities.find((x) => x.id === cmd.capability);
+      if (c) c.enabled = cmd.enabled;
+      else d.capabilities.push({ id: cmd.capability, enabled: cmd.enabled });
+      return d;
+    }
+    case "setEventActions": {
+      const n = need(d, cmd.nodeId).node;
+      if (cmd.actions.length === 0) delete n.events[cmd.event];
+      else n.events[cmd.event] = clone(cmd.actions);
+      return d;
+    }
+  }
+}
+
+/** Apply a command. Inverse is an exact restore of the prior document, so undo is lossless by construction. */
+export function apply(doc: Project, cmd: Command): Result {
+  const next = mutate(doc, cmd);
+  return { doc: next, inverse: { type: "restore", doc: clone(doc) }, patch: diffPatch(doc, next) };
+}
+
+export class History {
+  private undoStack: Command[] = [];
+  private redoStack: Command[] = [];
+  constructor(public doc: Project) {}
+  run(cmd: Command): Result {
+    const r = apply(this.doc, cmd);
+    this.undoStack.push(r.inverse);
+    this.redoStack = [];
+    this.doc = r.doc;
+    return r;
+  }
+  undo(): boolean {
+    const inv = this.undoStack.pop();
+    if (!inv) return false;
+    const r = apply(this.doc, inv);
+    this.redoStack.push(r.inverse);
+    this.doc = r.doc;
+    return true;
+  }
+  redo(): boolean {
+    const c = this.redoStack.pop();
+    if (!c) return false;
+    const r = apply(this.doc, c);
+    this.undoStack.push(r.inverse);
+    this.doc = r.doc;
+    return true;
+  }
+  get canUndo() { return this.undoStack.length > 0; }
+  get canRedo() { return this.redoStack.length > 0; }
+}

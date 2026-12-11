@@ -1,0 +1,4 @@
+{ "name": "@pocketloom/ppm", "version": "0.0.0", "private": true, "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p .", "test": "vitest run --passWithNoTests", "build": "tsc -p ." },
+  "dependencies": { "zod": "4.6.7" } }

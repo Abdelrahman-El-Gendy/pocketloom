@@ -1,0 +1,4 @@
+{ "name": "@pocketloom/codegen-compose", "version": "0.0.0", "private": true, "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p .", "test": "vitest run --passWithNoTests", "build": "tsc -p ." },
+  "dependencies": { "@pocketloom/ppm": "workspace:*", "@pocketloom/component-specs": "workspace:*", "@pocketloom/codegen-core": "workspace:*" } }

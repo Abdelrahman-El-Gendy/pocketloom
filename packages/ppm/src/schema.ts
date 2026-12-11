@@ -1,0 +1,86 @@
+import { z } from "zod";
+
+export const SCHEMA_VERSION = 1 as const;
+
+const id = z.string().min(1);
+export const PropValue = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+export type PropValue = z.infer<typeof PropValue>;
+
+export const Action = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("navigate"), to: id }),
+  z.object({ type: z.literal("goBack") }),
+  z.object({ type: z.literal("setState"), variable: z.string(), value: z.string() }),
+  z.object({ type: z.literal("requestPermission"), capability: z.string() }),
+]);
+export type Action = z.infer<typeof Action>;
+
+export const NodeType = z.enum([
+  "Column", "Row", "Box", "Text", "Image", "Icon", "Button", "TextField",
+  "Card", "List", "TopAppBar", "BottomNav", "Switch", "Spacer", "Divider",
+]);
+export type NodeType = z.infer<typeof NodeType>;
+
+export interface PpmNode {
+  id: string;
+  type: NodeType;
+  name: string;
+  props: Record<string, PropValue>;
+  events: Record<string, Action[]>;
+  children: PpmNode[];
+}
+export const PpmNodeSchema: z.ZodType<PpmNode> = z.lazy(() =>
+  z.object({
+    id,
+    type: NodeType,
+    name: z.string().min(1),
+    props: z.record(z.string(), PropValue),
+    events: z.record(z.string(), z.array(Action)),
+    children: z.array(PpmNodeSchema),
+  }),
+);
+
+export const Screen = z.object({
+  id,
+  name: z.string().min(1),
+  route: z.string().startsWith("/"),
+  root: PpmNodeSchema,
+});
+export type Screen = z.infer<typeof Screen>;
+
+export const Edge = z.object({ id, from: id, to: id, trigger: z.string().optional() });
+export type Edge = z.infer<typeof Edge>;
+
+export const Navigation = z.object({
+  type: z.enum(["stack", "tabs"]),
+  startScreen: id,
+  edges: z.array(Edge),
+  tabs: z.array(z.object({ screenId: id, label: z.string().optional(), icon: z.string().optional() })).default([]),
+});
+
+export const Capability = z.object({
+  id: z.enum(["camera", "location", "push", "notifications", "biometrics"]),
+  enabled: z.boolean(),
+  reason: z.string().optional(),
+});
+export type Capability = z.infer<typeof Capability>;
+
+export const Theme = z.object({
+  platformStyle: z.enum(["material", "cupertino", "neutral"]),
+  tokens: z.record(z.string(), z.string()),
+});
+
+export const Project = z.object({
+  schemaVersion: z.literal(SCHEMA_VERSION),
+  id,
+  name: z.string().min(1),
+  appId: z.string().regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/),
+  theme: Theme,
+  state: z.array(z.object({ name: z.string(), type: z.enum(["string", "number", "boolean"]), initial: PropValue })),
+  screens: z.array(Screen),
+  navigation: Navigation,
+  capabilities: z.array(Capability),
+  dataSources: z.array(z.object({ id, name: z.string(), baseUrl: z.string() })),
+});
+export type Project = z.infer<typeof Project>;
+
+export const projectJsonSchema = (): unknown => z.toJSONSchema(Project, { unrepresentable: "any" });

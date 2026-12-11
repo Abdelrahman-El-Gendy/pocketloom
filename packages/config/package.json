@@ -1,1 +1,5 @@
-{"name":"@pocketloom/config","version":"0.0.0","private":true}
+{
+  "name": "@pocketloom/config",
+  "version": "0.0.0",
+  "private": true
+}

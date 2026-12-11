@@ -14,10 +14,15 @@ describe("codegen-compose", () => {
     }
   });
   it("has no Pocketloom runtime dependency and no secrets", () => {
-    for (const [k, c] of files()) { if (k === "README.md") continue; expect(c.toLowerCase()).not.toContain("pocketloom"); expect(c).not.toMatch(/api[_-]?key|secret|password/i); }
+    for (const [k, c] of files()) {
+      if (k === "README.md") continue;
+      expect(c.toLowerCase()).not.toContain("pocketloom");
+      expect(c).not.toMatch(/api[_-]?key|secret|password/i);
+    }
   });
   it("escapes strings", () => {
-    const d = structuredClone(fitly); d.screens[0]!.root.children[1]!.props.text = 'x"$y';
+    const d = structuredClone(fitly);
+    d.screens[0]!.root.children[1]!.props.text = 'x"$y';
     const home = [...generate(composeTarget, d)].find(([k]) => k.endsWith("HomeScreen.kt"))![1];
     expect(home).toContain('"x\\"\\$y"');
   });

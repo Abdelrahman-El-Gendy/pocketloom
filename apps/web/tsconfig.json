@@ -1,1 +1,9 @@
-{ "extends": "../../packages/config/tsconfig.base.json", "compilerOptions": { "jsx": "react-jsx", "lib": ["ES2023","DOM","DOM.Iterable"], "types": ["vite/client","vitest/globals"] }, "include": ["src", "vite.config.ts"] }
+{
+  "extends": "../../packages/config/tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["vite/client", "vitest/globals"]
+  },
+  "include": ["src", "vite.config.ts"]
+}

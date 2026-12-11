@@ -15,8 +15,21 @@ export const Action = z.discriminatedUnion("type", [
 export type Action = z.infer<typeof Action>;
 
 export const NodeType = z.enum([
-  "Column", "Row", "Box", "Text", "Image", "Icon", "Button", "TextField",
-  "Card", "List", "TopAppBar", "BottomNav", "Switch", "Spacer", "Divider",
+  "Column",
+  "Row",
+  "Box",
+  "Text",
+  "Image",
+  "Icon",
+  "Button",
+  "TextField",
+  "Card",
+  "List",
+  "TopAppBar",
+  "BottomNav",
+  "Switch",
+  "Spacer",
+  "Divider",
 ]);
 export type NodeType = z.infer<typeof NodeType>;
 
@@ -54,7 +67,9 @@ export const Navigation = z.object({
   type: z.enum(["stack", "tabs"]),
   startScreen: id,
   edges: z.array(Edge),
-  tabs: z.array(z.object({ screenId: id, label: z.string().optional(), icon: z.string().optional() })).default([]),
+  tabs: z
+    .array(z.object({ screenId: id, label: z.string().optional(), icon: z.string().optional() }))
+    .default([]),
 });
 
 export const Capability = z.object({
@@ -75,7 +90,13 @@ export const Project = z.object({
   name: z.string().min(1),
   appId: z.string().regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/),
   theme: Theme,
-  state: z.array(z.object({ name: z.string(), type: z.enum(["string", "number", "boolean"]), initial: PropValue })),
+  state: z.array(
+    z.object({
+      name: z.string(),
+      type: z.enum(["string", "number", "boolean"]),
+      initial: PropValue,
+    }),
+  ),
   screens: z.array(Screen),
   navigation: Navigation,
   capabilities: z.array(Capability),

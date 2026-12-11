@@ -14,7 +14,9 @@ export const magicLinks = pgTable("magic_links", {
 });
 export const projects = pgTable("projects", {
   id: uuid("id").primaryKey().defaultRandom(),
-  ownerId: uuid("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  ownerId: uuid("owner_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   doc: jsonb("doc").$type<Project>().notNull(),
   rev: integer("rev").notNull().default(1),
@@ -22,7 +24,9 @@ export const projects = pgTable("projects", {
 });
 export const projectVersions = pgTable("project_versions", {
   id: uuid("id").primaryKey().defaultRandom(),
-  projectId: uuid("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+  projectId: uuid("project_id")
+    .notNull()
+    .references(() => projects.id, { onDelete: "cascade" }),
   rev: integer("rev").notNull(),
   doc: jsonb("doc").$type<Project>().notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

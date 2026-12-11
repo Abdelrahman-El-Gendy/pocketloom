@@ -10,17 +10,30 @@ export function useSync() {
   const engine = useRef<SyncEngine | null>(null);
   useEffect(() => {
     if (!projectId) return;
-    let off: (() => void) | undefined; let dead = false;
+    let off: (() => void) | undefined;
+    let dead = false;
     void (async () => {
       try {
         const p = await api.getProject(projectId);
         if (dead) return;
         resetEditor(p.doc);
-        const e = new SyncEngine({ api, projectId, rev: p.rev, setState: (s) => useEditor.getState().setSaveState(s), reload: (d) => resetEditor(d) });
+        const e = new SyncEngine({
+          api,
+          projectId,
+          rev: p.rev,
+          setState: (s) => useEditor.getState().setSaveState(s),
+          reload: (d) => resetEditor(d),
+        });
         engine.current = e;
         off = onPatch((ops) => e.push(ops));
-      } catch { useEditor.getState().setSaveState("error"); }
+      } catch {
+        useEditor.getState().setSaveState("error");
+      }
     })();
-    return () => { dead = true; off?.(); engine.current?.stop(); };
+    return () => {
+      dead = true;
+      off?.();
+      engine.current?.stop();
+    };
   }, [projectId]);
 }

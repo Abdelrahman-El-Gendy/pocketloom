@@ -503,7 +503,19 @@ WS     /v1/preview/{code}                 IR patches ↔ companion
 - Editor shell, device frames, drag and drop, inspector, undo/redo
 - Project persistence and auth
 
-**Exit criteria:** design a 3-screen app and see it in the browser simulator.
+**Status (Phase 0 tracker).**
+
+| Item | State |
+|---|---|
+| PPM schema v1, JSON Schema, migrations | Done (`packages/ppm`) |
+| Component Spec format, 15 core components | Done (`packages/component-specs`) |
+| Editor shell, device frames, pan/zoom, inspector, undo/redo | Done, except drag and drop (not started) |
+| Project persistence and auth | Done (magic link in dev mode, autosave, offline retry queue) |
+| Compose codegen thin slice (builds for Android and iOS) | Done |
+| Preview relay and companion app (Android + iOS) | Done (enter code; QR scan not started) |
+| Phase 1 rails: flow lint, expression language, boundary checks | Done |
+
+**Exit criteria:** design a 3-screen app and see it in the browser simulator. (Browser simulator is Phase 1; the in-editor device-frame canvas and handset preview exist.)
 
 ### Phase 1: MVP (8 to 10 weeks)
 - Flow builder (stack and tabs), route params, flow lint

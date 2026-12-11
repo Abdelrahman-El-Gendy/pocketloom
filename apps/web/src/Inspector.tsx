@@ -8,25 +8,74 @@ export function Inspector() {
   const selectedId = useEditor((s) => s.selectedId);
   const run = useEditor((s) => s.run);
   const found = selectedId ? findNode(doc, selectedId) : null;
-  if (!found) return <aside className="inspector" aria-label="Inspector"><p className="muted pad">Select a node to edit its properties.</p></aside>;
+  if (!found)
+    return (
+      <aside className="inspector" aria-label="Inspector">
+        <p className="muted pad">Select a node to edit its properties.</p>
+      </aside>
+    );
   const { node } = found;
   const spec = getSpec(node.type);
-  const set = (key: string, value: string | number | boolean) => run({ type: "setProp", nodeId: node.id, key, value });
+  const set = (key: string, value: string | number | boolean) =>
+    run({ type: "setProp", nodeId: node.id, key, value });
   return (
     <aside className="inspector" aria-label="Inspector" data-testid="inspector">
       <InspectorSection title={`${spec.label}`}>
-        <label className="field">Name
-          <input className="pl-input" value={node.name} onChange={(e) => e.target.value && run({ type: "renameNode", nodeId: node.id, name: e.target.value })} />
+        <label className="field">
+          Name
+          <input
+            className="pl-input"
+            value={node.name}
+            onChange={(e) =>
+              e.target.value && run({ type: "renameNode", nodeId: node.id, name: e.target.value })
+            }
+          />
         </label>
       </InspectorSection>
       <InspectorSection title="Properties">
         {spec.props.map((p) => {
           const v = node.props[p.key];
-          if (p.control === "number") return <NumberField key={p.key} label={p.label} value={typeof v === "number" ? v : Number(p.default ?? 0)} onChange={(n) => set(p.key, n)} min={0} />;
-          if (p.control === "boolean") return <label key={p.key} className="field row"><input type="checkbox" checked={v === true} onChange={(e) => set(p.key, e.target.checked)} />{p.label}</label>;
-          if (p.control === "select") return <Select key={p.key} label={p.label} value={String(v ?? p.default ?? "")} options={p.options ?? []} onChange={(x) => set(p.key, x)} />;
-          return <label key={p.key} className="field">{p.label}
-            <input className="pl-input" value={typeof v === "string" ? v : ""} onChange={(e) => set(p.key, e.target.value)} /></label>;
+          if (p.control === "number")
+            return (
+              <NumberField
+                key={p.key}
+                label={p.label}
+                value={typeof v === "number" ? v : Number(p.default ?? 0)}
+                onChange={(n) => set(p.key, n)}
+                min={0}
+              />
+            );
+          if (p.control === "boolean")
+            return (
+              <label key={p.key} className="field row">
+                <input
+                  type="checkbox"
+                  checked={v === true}
+                  onChange={(e) => set(p.key, e.target.checked)}
+                />
+                {p.label}
+              </label>
+            );
+          if (p.control === "select")
+            return (
+              <Select
+                key={p.key}
+                label={p.label}
+                value={String(v ?? p.default ?? "")}
+                options={p.options ?? []}
+                onChange={(x) => set(p.key, x)}
+              />
+            );
+          return (
+            <label key={p.key} className="field">
+              {p.label}
+              <input
+                className="pl-input"
+                value={typeof v === "string" ? v : ""}
+                onChange={(e) => set(p.key, e.target.value)}
+              />
+            </label>
+          );
         })}
         {spec.props.length === 0 && <span className="muted">No properties.</span>}
       </InspectorSection>

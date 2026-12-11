@@ -12,16 +12,20 @@
     "test": "turbo run test",
     "e2e": "turbo run e2e",
     "boundaries": "depcruise packages apps --config .dependency-cruiser.cjs",
-    "sample": "tsx tooling/write-sample.ts"
+    "sample": "tsx tooling/write-sample.ts",
+    "changeset": "changeset"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
+    "@changesets/cli": "^3.1.0",
     "@pocketloom/codegen-compose": "workspace:*",
     "@pocketloom/codegen-core": "workspace:*",
     "@pocketloom/ppm": "workspace:*",
+    "@swc/core": "^1.16.30",
     "@types/node": "^26.6.12",
     "dependency-cruiser": "latest",
     "fast-check": "4.11.0",
+    "lefthook": "^2.3.2",
     "tsx": "latest",
     "turbo": "2.11.14",
     "typescript": "7.0.2",

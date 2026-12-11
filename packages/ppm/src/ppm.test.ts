@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Project, fitly, migrate, projectJsonSchema } from "./index";
+import { fitly, migrate, Project, projectJsonSchema } from "./index";
 
 describe("ppm", () => {
   it("validates the Fitly fixture with 5 screens", () => {

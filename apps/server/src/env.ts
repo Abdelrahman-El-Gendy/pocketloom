@@ -12,4 +12,5 @@ const Env = z.object({
   NODE_ENV: z.string().default("development"),
 });
 export type Env = z.infer<typeof Env>;
-export const parseEnv = (src: Record<string, string | undefined> = process.env): Env => Env.parse(src);
+export const parseEnv = (src: Record<string, string | undefined> = process.env): Env =>
+  Env.parse(src);

@@ -1,4 +1,12 @@
-import type { Action, Capability, Edge, PpmNode, Project, PropValue, Screen } from "@pocketloom/ppm";
+import type {
+  Action,
+  Capability,
+  Edge,
+  PpmNode,
+  Project,
+  PropValue,
+  Screen,
+} from "@pocketloom/ppm";
 
 export type Command =
   | { type: "addScreen"; screen: Screen; index?: number }
@@ -17,16 +25,31 @@ export type Command =
   // internal: exact snapshot restore, used as the inverse of structural edits
   | { type: "restore"; doc: Project };
 
-export interface JsonPatchOp { op: "add" | "remove" | "replace"; path: string; value?: unknown }
-export interface Result { doc: Project; inverse: Command; patch: JsonPatchOp[] }
+export interface JsonPatchOp {
+  op: "add" | "remove" | "replace";
+  path: string;
+  value?: unknown;
+}
+export interface Result {
+  doc: Project;
+  inverse: Command;
+  patch: JsonPatchOp[];
+}
 
 export class CommandError extends Error {}
 
 const clone = <T>(v: T): T => structuredClone(v);
 
-export function findNode(doc: Project, id: string): { node: PpmNode; parent: PpmNode | null; screen: Screen; index: number } | null {
+export function findNode(
+  doc: Project,
+  id: string,
+): { node: PpmNode; parent: PpmNode | null; screen: Screen; index: number } | null {
   for (const screen of doc.screens) {
-    const walk = (n: PpmNode, parent: PpmNode | null, index: number): ReturnType<typeof findNode> => {
+    const walk = (
+      n: PpmNode,
+      parent: PpmNode | null,
+      index: number,
+    ): ReturnType<typeof findNode> => {
       if (n.id === id) return { node: n, parent, screen, index };
       for (let i = 0; i < n.children.length; i++) {
         const r = walk(n.children[i] as PpmNode, n, i);
@@ -49,7 +72,8 @@ function need(doc: Project, id: string) {
 /** Minimal JSON Patch: top-level-path granular diff (replace changed top-level keys / array items). */
 export function diffPatch(a: unknown, b: unknown, path = "", depth = 0): JsonPatchOp[] {
   if (JSON.stringify(a) === JSON.stringify(b)) return [];
-  const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+  const isObj = (v: unknown): v is Record<string, unknown> =>
+    typeof v === "object" && v !== null && !Array.isArray(v);
   if (depth < 4 && isObj(a) && isObj(b)) {
     const ops: JsonPatchOp[] = [];
     for (const k of Object.keys(a)) {
@@ -58,7 +82,12 @@ export function diffPatch(a: unknown, b: unknown, path = "", depth = 0): JsonPat
       else ops.push(...diffPatch(a[k], b[k], p, depth + 1));
     }
     for (const k of Object.keys(b)) {
-      if (!(k in a)) ops.push({ op: "add", path: `${path}/${k.replace(/~/g, "~0").replace(/\//g, "~1")}`, value: b[k] });
+      if (!(k in a))
+        ops.push({
+          op: "add",
+          path: `${path}/${k.replace(/~/g, "~0").replace(/\//g, "~1")}`,
+          value: b[k],
+        });
     }
     return ops;
   }
@@ -68,9 +97,11 @@ export function diffPatch(a: unknown, b: unknown, path = "", depth = 0): JsonPat
 function mutate(doc: Project, cmd: Command): Project {
   const d = clone(doc);
   switch (cmd.type) {
-    case "restore": return clone(cmd.doc);
+    case "restore":
+      return clone(cmd.doc);
     case "addScreen": {
-      if (d.screens.some((s) => s.id === cmd.screen.id)) throw new CommandError("Duplicate screen id");
+      if (d.screens.some((s) => s.id === cmd.screen.id))
+        throw new CommandError("Duplicate screen id");
       d.screens.splice(cmd.index ?? d.screens.length, 0, clone(cmd.screen));
       return d;
     }
@@ -78,7 +109,9 @@ function mutate(doc: Project, cmd: Command): Project {
       const i = d.screens.findIndex((s) => s.id === cmd.screenId);
       if (i < 0) throw new CommandError("Screen not found");
       d.screens.splice(i, 1);
-      d.navigation.edges = d.navigation.edges.filter((e) => e.from !== cmd.screenId && e.to !== cmd.screenId);
+      d.navigation.edges = d.navigation.edges.filter(
+        (e) => e.from !== cmd.screenId && e.to !== cmd.screenId,
+      );
       return d;
     }
     case "addNode": {
@@ -101,7 +134,11 @@ function mutate(doc: Project, cmd: Command): Project {
       if (findNode({ ...d, screens: [{ ...f.screen, root: f.node }] } as Project, cmd.parentId))
         throw new CommandError("Cannot move node into itself");
       const [n] = f.parent.children.splice(f.index, 1);
-      target.node.children.splice(Math.min(cmd.index, target.node.children.length), 0, n as PpmNode);
+      target.node.children.splice(
+        Math.min(cmd.index, target.node.children.length),
+        0,
+        n as PpmNode,
+      );
       return d;
     }
     case "setProp": {
@@ -126,7 +163,8 @@ function mutate(doc: Project, cmd: Command): Project {
       return d;
     }
     case "addEdge": {
-      if (d.navigation.edges.some((e) => e.id === cmd.edge.id)) throw new CommandError("Duplicate edge");
+      if (d.navigation.edges.some((e) => e.id === cmd.edge.id))
+        throw new CommandError("Duplicate edge");
       d.navigation.edges.push(clone(cmd.edge));
       return d;
     }
@@ -184,6 +222,10 @@ export class History {
     this.doc = r.doc;
     return true;
   }
-  get canUndo() { return this.undoStack.length > 0; }
-  get canRedo() { return this.redoStack.length > 0; }
+  get canUndo() {
+    return this.undoStack.length > 0;
+  }
+  get canRedo() {
+    return this.redoStack.length > 0;
+  }
 }

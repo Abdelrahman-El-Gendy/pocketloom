@@ -3,11 +3,16 @@ import { buildApp } from "../src/app";
 import { createDb, runMigrations } from "../src/db/client";
 import { parseEnv } from "../src/env";
 
-export const testEnv = () => parseEnv({
-  NODE_ENV: "test", PORT: "0", DATABASE_URL: "postgres://pocketloom:pocketloom@localhost:5432/pocketloom_test",
-  REDIS_URL: "redis://localhost:6379/5", SESSION_SECRET: "test-secret-test-secret-test-secret-123",
-  CORS_ORIGINS: "http://localhost:5173", DEV_RETURN_MAGIC_LINK: "true",
-});
+export const testEnv = () =>
+  parseEnv({
+    NODE_ENV: "test",
+    PORT: "0",
+    DATABASE_URL: "postgres://pocketloom:pocketloom@localhost:5432/pocketloom_test",
+    REDIS_URL: "redis://localhost:6379/5",
+    SESSION_SECRET: "test-secret-test-secret-test-secret-123",
+    CORS_ORIGINS: "http://localhost:5173",
+    DEV_RETURN_MAGIC_LINK: "true",
+  });
 
 export async function setup() {
   const env = testEnv();
@@ -16,7 +21,17 @@ export async function setup() {
   const redis = new Redis(env.REDIS_URL);
   await redis.flushdb();
   const app = await buildApp({ env, db, redis });
-  return { app, env, db, redis, close: async () => { await app.close(); redis.disconnect(); await pool.end(); } };
+  return {
+    app,
+    env,
+    db,
+    redis,
+    close: async () => {
+      await app.close();
+      redis.disconnect();
+      await pool.end();
+    },
+  };
 }
 type App = Awaited<ReturnType<typeof setup>>["app"];
 

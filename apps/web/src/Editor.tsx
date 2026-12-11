@@ -1,5 +1,6 @@
-import { Button, Dialog, IconButton, TreeView, type TreeItem } from "@pocketloom/ui";
 import { lint } from "@pocketloom/flow-lint";
+import type { PpmNode } from "@pocketloom/ppm";
+import { Button, Dialog, IconButton, type TreeItem, TreeView } from "@pocketloom/ui";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "./api";
@@ -8,10 +9,19 @@ import { CodeDrawer } from "./CodeDrawer";
 import { Inspector } from "./Inspector";
 import { useEditor } from "./store";
 import { useSync } from "./sync";
-import type { PpmNode } from "@pocketloom/ppm";
 
-const toItem = (n: PpmNode): TreeItem => ({ id: n.id, label: `${n.name} · ${n.type}`, children: n.children.map(toItem) });
-const SAVE_LABEL = { saved: "Saved", saving: "Saving…", unsaved: "Unsaved changes", offline: "Offline — will retry", error: "Save failed" } as const;
+const toItem = (n: PpmNode): TreeItem => ({
+  id: n.id,
+  label: `${n.name} · ${n.type}`,
+  children: n.children.map(toItem),
+});
+const SAVE_LABEL = {
+  saved: "Saved",
+  saving: "Saving…",
+  unsaved: "Unsaved changes",
+  offline: "Offline — will retry",
+  error: "Save failed",
+} as const;
 
 export function Editor() {
   const { doc, selectedId, canUndo, canRedo, undo, redo, select, saveState } = useEditor();
@@ -22,48 +32,127 @@ export function Editor() {
   const [preview, setPreview] = useState<{ code: string; wsUrl: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   useSync();
-  useEffect(() => { api.me().then((u) => setUser(u.email)).catch(() => setUser(null)); }, []);
+  useEffect(() => {
+    api
+      .me()
+      .then((u) => setUser(u.email))
+      .catch(() => setUser(null));
+  }, []);
   const issues = useMemo(() => lint(doc), [doc]);
-  const tree = useMemo(() => doc.screens.map((s) => ({ id: s.root.id, label: s.name, children: s.root.children.map(toItem) })), [doc]);
+  const tree = useMemo(
+    () =>
+      doc.screens.map((s) => ({
+        id: s.root.id,
+        label: s.name,
+        children: s.root.children.map(toItem),
+      })),
+    [doc],
+  );
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
-      if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+      if (mod && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        e.shiftKey ? redo() : undo();
+      }
     };
-    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
   }, [undo, redo]);
   return (
     <div className="shell">
       <header className="topbar">
-        <strong>Pocketloom</strong><span className="muted">{doc.name}</span>
+        <strong>Pocketloom</strong>
+        <span className="muted">{doc.name}</span>
         <span className="spacer" />
-        <span data-testid="save-state" className="muted" role="status">{SAVE_LABEL[saveState]}</span>
-        <IconButton label="Undo" disabled={!canUndo} onClick={undo}>↶</IconButton>
-        <IconButton label="Redo" disabled={!canRedo} onClick={redo}>↷</IconButton>
+        <span data-testid="save-state" className="muted" role="status">
+          {SAVE_LABEL[saveState]}
+        </span>
+        <IconButton label="Undo" disabled={!canUndo} onClick={undo}>
+          ↶
+        </IconButton>
+        <IconButton label="Redo" disabled={!canRedo} onClick={redo}>
+          ↷
+        </IconButton>
         {projectId ? (
-          <Button onClick={async () => { try { setPreview(await api.createPreview(projectId)); } catch { setNotice("Could not start a preview session."); } }}>Preview on device</Button>
+          <Button
+            onClick={async () => {
+              try {
+                setPreview(await api.createPreview(projectId));
+              } catch {
+                setNotice("Could not start a preview session.");
+              }
+            }}
+          >
+            Preview on device
+          </Button>
         ) : user ? (
-          <Button onClick={async () => { try { const p = await api.createProject(doc); nav(`/p/${p.id}`); } catch { setNotice("Could not save to the cloud."); } }}>Save to cloud</Button>
+          <Button
+            onClick={async () => {
+              try {
+                const p = await api.createProject(doc);
+                nav(`/p/${p.id}`);
+              } catch {
+                setNotice("Could not save to the cloud.");
+              }
+            }}
+          >
+            Save to cloud
+          </Button>
         ) : (
           <Link to="/login">Sign in</Link>
         )}
-        <Button onClick={() => setDrawer((d) => !d)} aria-pressed={drawer}>Code</Button>
+        <Button onClick={() => setDrawer((d) => !d)} aria-pressed={drawer}>
+          Code
+        </Button>
       </header>
       <nav className="rail" aria-label="Layers">
         <h2>Layers</h2>
         <TreeView items={tree} selectedId={selectedId} onSelect={select} />
         <h2>Flow lint ({issues.length})</h2>
-        <ul className="lint">{issues.map((i, k) => <li key={`${i.rule}${k}`} data-severity={i.severity}>{i.message}</li>)}</ul>
+        <ul className="lint">
+          {issues.map((i) => (
+            <li
+              key={`${i.rule}:${i.screenId ?? ""}:${i.nodeId ?? ""}:${i.edgeId ?? ""}:${i.message}`}
+              data-severity={i.severity}
+            >
+              {i.message}
+            </li>
+          ))}
+        </ul>
       </nav>
-      <main className="main"><Canvas /></main>
+      <main className="main">
+        <Canvas />
+      </main>
       <Inspector />
-      <Dialog open={preview !== null} onOpenChange={(o) => !o && setPreview(null)} title="Preview on device">
+      <Dialog
+        open={preview !== null}
+        onOpenChange={(o) => !o && setPreview(null)}
+        title="Preview on device"
+      >
         <p>Enter this code in the Pocketloom companion app (valid 10 minutes):</p>
-        <p data-testid="preview-code" style={{ fontSize: 32, letterSpacing: 6, fontFamily: "monospace" }}>{preview?.code}</p>
-        <p className="muted">Android emulator server: http://10.0.2.2:8081 · iOS simulator: http://localhost:8081</p>
+        <p
+          data-testid="preview-code"
+          style={{ fontSize: 32, letterSpacing: 6, fontFamily: "monospace" }}
+        >
+          {preview?.code}
+        </p>
+        <p className="muted">
+          Android emulator server: http://10.0.2.2:8081 · iOS simulator: http://localhost:8081
+        </p>
       </Dialog>
-      {notice && <div role="alert" className="pl-toast" onClick={() => setNotice(null)}>{notice}</div>}
-      {drawer && <section className="bottom" aria-label="Code"><CodeDrawer /></section>}
+      {notice && (
+        <div role="alert">
+          <button type="button" className="pl-toast" onClick={() => setNotice(null)}>
+            {notice}
+          </button>
+        </div>
+      )}
+      {drawer && (
+        <section className="bottom" aria-label="Code">
+          <CodeDrawer />
+        </section>
+      )}
     </div>
   );
 }

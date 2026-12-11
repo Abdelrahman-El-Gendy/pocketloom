@@ -1,5 +1,39 @@
 {
-  "linter": { "enabled": true, "rules": { "recommended": true, "suspicious": { "noExplicitAny": "error" } } },
-  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
-  "files": { "includes": ["**", "!**/dist", "!**/node_modules", "!apps/companion", "!docs/DESIGN.md"] }
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "suspicious": {
+        "noExplicitAny": "error"
+      },
+      "style": {
+        "noNonNullAssertion": "off"
+      }
+    }
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "files": {
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/node_modules",
+      "!apps/companion",
+      "!.sample",
+      "!docs/DESIGN.md",
+      "!apps/server/drizzle",
+      "!apps/server/openapi.json",
+      "!**/*.snap",
+      "!**/tokens.css",
+      "!**/test-results",
+      "!**/playwright-report",
+      "!.turbo",
+      "!**/.turbo",
+      "!.changeset",
+      "!apps/web/e2e/*.png"
+    ]
+  }
 }

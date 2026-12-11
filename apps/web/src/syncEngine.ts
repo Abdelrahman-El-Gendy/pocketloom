@@ -21,7 +21,9 @@ export class SyncEngine {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private attempts = 0;
   private stopped = false;
-  constructor(private d: SyncDeps) { this.rev = d.rev; }
+  constructor(private d: SyncDeps) {
+    this.rev = d.rev;
+  }
 
   push(ops: unknown[]) {
     if (ops.length === 0) return;
@@ -29,9 +31,17 @@ export class SyncEngine {
     this.d.setState("unsaved");
     this.schedule(this.d.debounceMs ?? 400);
   }
-  get pending() { return this.queue.length; }
-  stop() { this.stopped = true; clearTimeout(this.timer); }
-  private schedule(ms: number) { clearTimeout(this.timer); this.timer = setTimeout(() => void this.flush(), ms); }
+  get pending() {
+    return this.queue.length;
+  }
+  stop() {
+    this.stopped = true;
+    clearTimeout(this.timer);
+  }
+  private schedule(ms: number) {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.flush(), ms);
+  }
 
   async flush(): Promise<void> {
     if (this.flushing || this.stopped || this.queue.length === 0) return;
@@ -40,7 +50,8 @@ export class SyncEngine {
     this.d.setState("saving");
     try {
       const r = await this.d.api.patchProject(this.d.projectId, this.rev, sending);
-      this.rev = r.rev; this.attempts = 0;
+      this.rev = r.rev;
+      this.attempts = 0;
       this.d.setState(this.queue.length ? "unsaved" : "saved");
       if (this.queue.length) this.schedule(0);
     } catch (e) {
@@ -48,18 +59,33 @@ export class SyncEngine {
         this.queue.unshift(...sending);
         this.attempts += 1;
         this.d.setState("offline");
-        this.schedule(Math.min(this.d.retryMaxMs ?? 30_000, (this.d.retryBaseMs ?? 1000) * 2 ** (this.attempts - 1)));
+        this.schedule(
+          Math.min(
+            this.d.retryMaxMs ?? 30_000,
+            (this.d.retryBaseMs ?? 1000) * 2 ** (this.attempts - 1),
+          ),
+        );
       } else if (e instanceof HttpError && e.status === 409) {
         // Another session changed the project: adopt the server copy (last-writer-wins is not safe for blind patches).
         const cur = e.body as { rev: number; doc: Project };
-        this.queue = []; this.rev = cur.rev; this.d.reload(cur.doc); this.d.setState("error");
+        this.queue = [];
+        this.rev = cur.rev;
+        this.d.reload(cur.doc);
+        this.d.setState("error");
       } else {
-        this.queue = []; this.d.setState("error");
+        this.queue = [];
+        this.d.setState("error");
         if (e instanceof HttpError && e.status === 422) {
           const cur = await this.d.api.getProject(this.d.projectId).catch(() => null);
-          if (cur) { this.rev = cur.rev; this.d.reload(cur.doc); this.d.setState("error"); }
+          if (cur) {
+            this.rev = cur.rev;
+            this.d.reload(cur.doc);
+            this.d.setState("error");
+          }
         }
       }
-    } finally { this.flushing = false; }
+    } finally {
+      this.flushing = false;
+    }
   }
 }

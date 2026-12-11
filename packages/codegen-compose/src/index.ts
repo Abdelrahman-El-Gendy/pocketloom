@@ -1,22 +1,43 @@
-import { camel, kotlinString, pascal, uniqueName, type CodegenTarget, type VFS } from "@pocketloom/codegen-core";
+import {
+  type CodegenTarget,
+  camel,
+  kotlinString,
+  pascal,
+  uniqueName,
+  type VFS,
+} from "@pocketloom/codegen-core";
 import { getSpec } from "@pocketloom/component-specs";
 import type { Action, PpmNode, Project, Screen } from "@pocketloom/ppm";
 
-export const VERSIONS = { agp: "9.5.3", kotlin: "2.4.21", compose: "1.12.2", activity: "1.12.0" } as const;
+export const VERSIONS = {
+  agp: "9.5.3",
+  kotlin: "2.4.21",
+  compose: "1.12.2",
+  activity: "1.12.0",
+} as const;
 
-const asStr = (v: unknown, d = "") => (typeof v === "string" ? v : v === undefined || v === null ? d : String(v));
+const asStr = (v: unknown, d = "") =>
+  typeof v === "string" ? v : v === undefined || v === null ? d : String(v);
 const asNum = (v: unknown, d = 0) => (typeof v === "number" && Number.isFinite(v) ? v : d);
 const color = (hex: string | undefined, fallback: string) =>
   `Color(0xFF${/^#[0-9a-fA-F]{6}$/.test(hex ?? "") ? hex!.slice(1).toUpperCase() : fallback})`;
 
-interface Ctx { routeOf: Map<string, string>; vmFields: string[]; used: Set<string> }
+interface Ctx {
+  routeOf: Map<string, string>;
+  vmFields: string[];
+  used: Set<string>;
+}
 
 function action(a: Action, ctx: Ctx): string {
   switch (a.type) {
-    case "navigate": return `navigator.navigate(${kotlinString(ctx.routeOf.get(a.to) ?? "/")})`;
-    case "goBack": return "navigator.back()";
-    case "setState": return `// setState ${a.variable.replace(/[^A-Za-z0-9_]/g, "")}`;
-    case "requestPermission": return `// TODO: request ${a.capability.replace(/[^a-z]/g, "")} permission (platform specific)`;
+    case "navigate":
+      return `navigator.navigate(${kotlinString(ctx.routeOf.get(a.to) ?? "/")})`;
+    case "goBack":
+      return "navigator.back()";
+    case "setState":
+      return `// setState ${a.variable.replace(/[^A-Za-z0-9_]/g, "")}`;
+    case "requestPermission":
+      return `// TODO: request ${a.capability.replace(/[^a-z]/g, "")} permission (platform specific)`;
   }
 }
 const lambda = (acts: Action[] | undefined, ctx: Ctx) =>
@@ -28,58 +49,116 @@ function node(n: PpmNode, ind: string, ctx: Ctx, isRoot = false): string[] {
   const i2 = `${ind}    `;
   const kids = () => n.children.flatMap((c) => node(c, i2, ctx));
   const pad = asNum(p.padding);
-  const mod = (extra = "") => `Modifier${isRoot ? ".fillMaxSize()" : ""}${extra}${pad ? `.padding(${pad}.dp)` : ""}`;
+  const mod = (extra = "") =>
+    `Modifier${isRoot ? ".fillMaxSize()" : ""}${extra}${pad ? `.padding(${pad}.dp)` : ""}`;
   const gap = asNum(p.gap, 8);
   switch (n.type) {
-    case "Column": case "Row":
-      return [`${ind}${spec.compose.fn}(modifier = ${mod()}, ${n.type === "Column" ? "verticalArrangement" : "horizontalArrangement"} = Arrangement.spacedBy(${gap}.dp)) {`, ...kids(), `${ind}}`];
-    case "Box": case "Card":
-      return [`${ind}${spec.compose.fn}(modifier = ${mod()}${n.type === "Card" && n.events.onClick ? "" : ""}) {`, ...kids(), `${ind}}`];
+    case "Column":
+    case "Row":
+      return [
+        `${ind}${spec.compose.fn}(modifier = ${mod()}, ${n.type === "Column" ? "verticalArrangement" : "horizontalArrangement"} = Arrangement.spacedBy(${gap}.dp)) {`,
+        ...kids(),
+        `${ind}}`,
+      ];
+    case "Box":
+    case "Card":
+      return [
+        `${ind}${spec.compose.fn}(modifier = ${mod()}${n.type === "Card" && n.events.onClick ? "" : ""}) {`,
+        ...kids(),
+        `${ind}}`,
+      ];
     case "List":
-      return [`${ind}LazyColumn(verticalArrangement = Arrangement.spacedBy(${gap}.dp)) {`, ...n.children.flatMap((c) => [`${i2}item {`, ...node(c, `${i2}    `, ctx), `${i2}}`]), `${ind}}`];
-    case "Text": return [`${ind}Text(text = ${kotlinString(asStr(p.text))}, fontSize = ${asNum(p.size, 16)}.sp)`];
+      return [
+        `${ind}LazyColumn(verticalArrangement = Arrangement.spacedBy(${gap}.dp)) {`,
+        ...n.children.flatMap((c) => [`${i2}item {`, ...node(c, `${i2}    `, ctx), `${i2}}`]),
+        `${ind}}`,
+      ];
+    case "Text":
+      return [
+        `${ind}Text(text = ${kotlinString(asStr(p.text))}, fontSize = ${asNum(p.size, 16)}.sp)`,
+      ];
     case "Button": {
-      const comp = p.variant === "outlined" ? "OutlinedButton" : p.variant === "text" ? "TextButton" : "Button";
-      return [`${ind}${comp}(onClick = ${lambda(n.events.onClick, ctx)}) { Text(${kotlinString(asStr(p.label))}) }`];
+      const comp =
+        p.variant === "outlined"
+          ? "OutlinedButton"
+          : p.variant === "text"
+            ? "TextButton"
+            : "Button";
+      return [
+        `${ind}${comp}(onClick = ${lambda(n.events.onClick, ctx)}) { Text(${kotlinString(asStr(p.label))}) }`,
+      ];
     }
     case "TextField": {
       const f = uniqueName(camel(n.name), ctx.used);
       ctx.vmFields.push(`    var ${f} by mutableStateOf(${kotlinString(asStr(p.value))})`);
-      return [`${ind}OutlinedTextField(value = vm.${f}, onValueChange = { vm.${f} = it }, placeholder = { Text(${kotlinString(asStr(p.placeholder))}) })`];
+      return [
+        `${ind}OutlinedTextField(value = vm.${f}, onValueChange = { vm.${f} = it }, placeholder = { Text(${kotlinString(asStr(p.placeholder))}) })`,
+      ];
     }
     case "Switch": {
       const f = uniqueName(camel(n.name), ctx.used);
       ctx.vmFields.push(`    var ${f} by mutableStateOf(${p.checked === true})`);
       return [`${ind}Switch(checked = vm.${f}, onCheckedChange = { vm.${f} = it })`];
     }
-    case "TopAppBar": return [`${ind}TopAppBar(title = { Text(${kotlinString(asStr(p.title))}) })`];
-    case "Spacer": return [`${ind}Spacer(modifier = Modifier.size(${asNum(p.size, 8)}.dp))`];
-    case "Divider": return [`${ind}HorizontalDivider()`];
-    case "Icon": return [`${ind}Text(text = "•") // icon: ${asStr(p.name).replace(/[^A-Za-z0-9_-]/g, "")}`];
-    case "Image": return [`${ind}Text(text = ${kotlinString(asStr(p.alt, "image"))}) // image placeholder`];
-    case "BottomNav": return [`${ind}NavigationBar { }`];
+    case "TopAppBar":
+      return [`${ind}TopAppBar(title = { Text(${kotlinString(asStr(p.title))}) })`];
+    case "Spacer":
+      return [`${ind}Spacer(modifier = Modifier.size(${asNum(p.size, 8)}.dp))`];
+    case "Divider":
+      return [`${ind}HorizontalDivider()`];
+    case "Icon":
+      return [`${ind}Text(text = "•") // icon: ${asStr(p.name).replace(/[^A-Za-z0-9_-]/g, "")}`];
+    case "Image":
+      return [`${ind}Text(text = ${kotlinString(asStr(p.alt, "image"))}) // image placeholder`];
+    case "BottomNav":
+      return [`${ind}NavigationBar { }`];
   }
 }
 
 const IMPORTS = [
-  "androidx.compose.foundation.layout.*", "androidx.compose.foundation.lazy.LazyColumn",
-  "androidx.compose.material3.*", "androidx.compose.runtime.*", "androidx.compose.ui.Modifier",
-  "androidx.compose.ui.unit.dp", "androidx.compose.ui.unit.sp",
+  "androidx.compose.foundation.layout.*",
+  "androidx.compose.foundation.lazy.LazyColumn",
+  "androidx.compose.material3.*",
+  "androidx.compose.runtime.*",
+  "androidx.compose.ui.Modifier",
+  "androidx.compose.ui.unit.dp",
+  "androidx.compose.ui.unit.sp",
 ];
 
 function screenFiles(doc: Project, s: Screen, name: string, ctx0: Ctx, out: VFS, base: string) {
   const ctx: Ctx = { ...ctx0, vmFields: [], used: new Set() };
   const body = node(s.root, "        ", ctx, true);
   const pkg = doc.appId;
-  out.set(`${base}/viewmodel/${name}ViewModel.kt`, [
-    `package ${pkg}.viewmodel`, "", "import androidx.compose.runtime.getValue", "import androidx.compose.runtime.mutableStateOf", "import androidx.compose.runtime.setValue", "",
-    `class ${name}ViewModel {`, ...ctx.vmFields, "}",
-  ].join("\n"));
-  out.set(`${base}/screens/${name}Screen.kt`, [
-    `package ${pkg}.screens`, "", ...IMPORTS.map((i) => `import ${i}`), `import ${pkg}.Navigator`, `import ${pkg}.viewmodel.${name}ViewModel`, "",
-    "@OptIn(ExperimentalMaterial3Api::class)", "@Composable",
-    `fun ${name}Screen(navigator: Navigator, vm: ${name}ViewModel = remember { ${name}ViewModel() }) {`, ...body.map((l) => l.slice(4)), "}",
-  ].join("\n"));
+  out.set(
+    `${base}/viewmodel/${name}ViewModel.kt`,
+    [
+      `package ${pkg}.viewmodel`,
+      "",
+      "import androidx.compose.runtime.getValue",
+      "import androidx.compose.runtime.mutableStateOf",
+      "import androidx.compose.runtime.setValue",
+      "",
+      `class ${name}ViewModel {`,
+      ...ctx.vmFields,
+      "}",
+    ].join("\n"),
+  );
+  out.set(
+    `${base}/screens/${name}Screen.kt`,
+    [
+      `package ${pkg}.screens`,
+      "",
+      ...IMPORTS.map((i) => `import ${i}`),
+      `import ${pkg}.Navigator`,
+      `import ${pkg}.viewmodel.${name}ViewModel`,
+      "",
+      "@OptIn(ExperimentalMaterial3Api::class)",
+      "@Composable",
+      `fun ${name}Screen(navigator: Navigator, vm: ${name}ViewModel = remember { ${name}ViewModel() }) {`,
+      ...body.map((l) => l.slice(4)),
+      "}",
+    ].join("\n"),
+  );
 }
 
 export const composeTarget: CodegenTarget = {
@@ -89,82 +168,221 @@ export const composeTarget: CodegenTarget = {
     const pkg = doc.appId;
     const base = `shared/src/commonMain/kotlin/${pkg.replace(/\./g, "/")}`;
     const used = new Set<string>();
-    const names = new Map<string, string>(doc.screens.map((s) => [s.id, uniqueName(pascal(s.name), used)]));
+    const names = new Map<string, string>(
+      doc.screens.map((s) => [s.id, uniqueName(pascal(s.name), used)]),
+    );
     const routeOf = new Map(doc.screens.map((s) => [s.id, s.route]));
-    for (const s of doc.screens) screenFiles(doc, s, names.get(s.id)!, { routeOf, vmFields: [], used: new Set() }, out, base);
+    for (const s of doc.screens)
+      screenFiles(doc, s, names.get(s.id)!, { routeOf, vmFields: [], used: new Set() }, out, base);
     const start = doc.screens.find((s) => s.id === doc.navigation.startScreen) ?? doc.screens[0]!;
 
-    out.set(`${base}/Navigation.kt`, [
-      `package ${pkg}`, "", "import androidx.compose.runtime.*", ...doc.screens.map((s) => `import ${pkg}.screens.${names.get(s.id)}Screen`), "",
-      "class Navigator(start: String) {", "    val stack = mutableStateListOf(start)",
-      "    fun navigate(route: String) { stack.add(route) }",
-      "    fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }", "}", "",
-      "@Composable", "fun AppNavHost(navigator: Navigator) {", "    when (navigator.stack.last()) {",
-      ...doc.screens.map((s) => `        ${kotlinString(s.route)} -> ${names.get(s.id)}Screen(navigator)`),
-      "        else -> {}", "    }", "}",
-    ].join("\n"));
-    out.set(`${base}/Theme.kt`, [
-      `package ${pkg}`, "", "import androidx.compose.material3.*", "import androidx.compose.runtime.Composable", "import androidx.compose.ui.graphics.Color", "",
-      "@Composable", "fun AppTheme(content: @Composable () -> Unit) {",
-      `    val colors = lightColorScheme(primary = ${color(doc.theme.tokens.primary, "4F46E5")}, background = ${color(doc.theme.tokens.background, "FFFFFF")}, onBackground = ${color(doc.theme.tokens.onBackground, "111827")})`,
-      "    MaterialTheme(colorScheme = colors, content = content)", "}",
-    ].join("\n"));
-    out.set(`${base}/App.kt`, [
-      `package ${pkg}`, "", "import androidx.compose.material3.MaterialTheme", "import androidx.compose.material3.Surface", "import androidx.compose.runtime.*", "",
-      "@Composable", "fun App() {", "    AppTheme {", "        Surface(color = MaterialTheme.colorScheme.background) {",
-      `            val navigator = remember { Navigator(${kotlinString(start.route)}) }`, "            AppNavHost(navigator)", "        }", "    }", "}",
-    ].join("\n"));
-    out.set("shared/src/iosMain/kotlin/MainViewController.kt", `import androidx.compose.ui.window.ComposeUIViewController\nimport ${pkg}.App\n\nfun MainViewController() = ComposeUIViewController { App() }\n`);
+    out.set(
+      `${base}/Navigation.kt`,
+      [
+        `package ${pkg}`,
+        "",
+        "import androidx.compose.runtime.*",
+        ...doc.screens.map((s) => `import ${pkg}.screens.${names.get(s.id)}Screen`),
+        "",
+        "class Navigator(start: String) {",
+        "    val stack = mutableStateListOf(start)",
+        "    fun navigate(route: String) { stack.add(route) }",
+        "    fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }",
+        "}",
+        "",
+        "@Composable",
+        "fun AppNavHost(navigator: Navigator) {",
+        "    when (navigator.stack.last()) {",
+        ...doc.screens.map(
+          (s) => `        ${kotlinString(s.route)} -> ${names.get(s.id)}Screen(navigator)`,
+        ),
+        "        else -> {}",
+        "    }",
+        "}",
+      ].join("\n"),
+    );
+    out.set(
+      `${base}/Theme.kt`,
+      [
+        `package ${pkg}`,
+        "",
+        "import androidx.compose.material3.*",
+        "import androidx.compose.runtime.Composable",
+        "import androidx.compose.ui.graphics.Color",
+        "",
+        "@Composable",
+        "fun AppTheme(content: @Composable () -> Unit) {",
+        `    val colors = lightColorScheme(primary = ${color(doc.theme.tokens.primary, "4F46E5")}, background = ${color(doc.theme.tokens.background, "FFFFFF")}, onBackground = ${color(doc.theme.tokens.onBackground, "111827")})`,
+        "    MaterialTheme(colorScheme = colors, content = content)",
+        "}",
+      ].join("\n"),
+    );
+    out.set(
+      `${base}/App.kt`,
+      [
+        `package ${pkg}`,
+        "",
+        "import androidx.compose.material3.MaterialTheme",
+        "import androidx.compose.material3.Surface",
+        "import androidx.compose.runtime.*",
+        "",
+        "@Composable",
+        "fun App() {",
+        "    AppTheme {",
+        "        Surface(color = MaterialTheme.colorScheme.background) {",
+        `            val navigator = remember { Navigator(${kotlinString(start.route)}) }`,
+        "            AppNavHost(navigator)",
+        "        }",
+        "    }",
+        "}",
+      ].join("\n"),
+    );
+    out.set(
+      "shared/src/iosMain/kotlin/MainViewController.kt",
+      `import androidx.compose.ui.window.ComposeUIViewController\nimport ${pkg}.App\n\nfun MainViewController() = ComposeUIViewController { App() }\n`,
+    );
 
     const perms = doc.capabilities.filter((c) => c.enabled);
-    const manifestPerms = perms.flatMap((c) => c.id === "camera" ? ["android.permission.CAMERA"] : c.id === "location" ? ["android.permission.ACCESS_FINE_LOCATION"] : c.id === "notifications" ? ["android.permission.POST_NOTIFICATIONS"] : []);
-    out.set("androidApp/src/main/AndroidManifest.xml", [
-      '<?xml version="1.0" encoding="utf-8"?>', '<manifest xmlns:android="http://schemas.android.com/apk/res/android">',
-      ...manifestPerms.map((p) => `    <uses-permission android:name="${p}" />`),
-      `    <application android:label=${JSON.stringify(doc.name.replace(/[<>&"]/g, ""))} android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false">`,
-      '        <activity android:name=".MainActivity" android:exported="true">', "            <intent-filter>",
-      '                <action android:name="android.intent.action.MAIN" />', '                <category android:name="android.intent.category.LAUNCHER" />',
-      "            </intent-filter>", "        </activity>", "    </application>", "</manifest>",
-    ].join("\n"));
-    out.set(`androidApp/src/main/kotlin/${pkg.replace(/\./g, "/")}/MainActivity.kt`, [
-      `package ${pkg}`, "", "import android.os.Bundle", "import androidx.activity.ComponentActivity", "import androidx.activity.compose.setContent", "",
-      "class MainActivity : ComponentActivity() {", "    override fun onCreate(savedInstanceState: Bundle?) {", "        super.onCreate(savedInstanceState)", "        setContent { App() }", "    }", "}",
-    ].join("\n"));
+    const manifestPerms = perms.flatMap((c) =>
+      c.id === "camera"
+        ? ["android.permission.CAMERA"]
+        : c.id === "location"
+          ? ["android.permission.ACCESS_FINE_LOCATION"]
+          : c.id === "notifications"
+            ? ["android.permission.POST_NOTIFICATIONS"]
+            : [],
+    );
+    out.set(
+      "androidApp/src/main/AndroidManifest.xml",
+      [
+        '<?xml version="1.0" encoding="utf-8"?>',
+        '<manifest xmlns:android="http://schemas.android.com/apk/res/android">',
+        ...manifestPerms.map((p) => `    <uses-permission android:name="${p}" />`),
+        `    <application android:label=${JSON.stringify(doc.name.replace(/[<>&"]/g, ""))} android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false">`,
+        '        <activity android:name=".MainActivity" android:exported="true">',
+        "            <intent-filter>",
+        '                <action android:name="android.intent.action.MAIN" />',
+        '                <category android:name="android.intent.category.LAUNCHER" />',
+        "            </intent-filter>",
+        "        </activity>",
+        "    </application>",
+        "</manifest>",
+      ].join("\n"),
+    );
+    out.set(
+      `androidApp/src/main/kotlin/${pkg.replace(/\./g, "/")}/MainActivity.kt`,
+      [
+        `package ${pkg}`,
+        "",
+        "import android.os.Bundle",
+        "import androidx.activity.ComponentActivity",
+        "import androidx.activity.compose.setContent",
+        "",
+        "class MainActivity : ComponentActivity() {",
+        "    override fun onCreate(savedInstanceState: Bundle?) {",
+        "        super.onCreate(savedInstanceState)",
+        "        setContent { App() }",
+        "    }",
+        "}",
+      ].join("\n"),
+    );
 
-    out.set("settings.gradle.kts", [
-      `rootProject.name = ${kotlinString(pascal(doc.name))}`, "",
-      "pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }",
-      "dependencyResolutionManagement { repositories { google(); mavenCentral() } }",
-      'include(":shared", ":androidApp")',
-    ].join("\n"));
-    out.set("build.gradle.kts", [
-      "plugins {", "    alias(libs.plugins.androidApplication) apply false", "    alias(libs.plugins.androidKotlinMultiplatformLibrary) apply false",
-      "    alias(libs.plugins.kotlinMultiplatform) apply false", "    alias(libs.plugins.composeMultiplatform) apply false", "    alias(libs.plugins.composeCompiler) apply false", "}",
-    ].join("\n"));
-    out.set("gradle.properties", "org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\nkotlin.code.style=official\norg.gradle.configuration-cache=false\n");
-    out.set("gradle/libs.versions.toml", [
-      "[versions]", `agp = "${VERSIONS.agp}"`, `kotlin = "${VERSIONS.kotlin}"`, `compose = "${VERSIONS.compose}"`, `activity = "${VERSIONS.activity}"`, "",
-      "[libraries]", 'androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }', "",
-      "[plugins]", 'androidApplication = { id = "com.android.application", version.ref = "agp" }',
-      'androidKotlinMultiplatformLibrary = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }',
-      'kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }',
-      'composeMultiplatform = { id = "org.jetbrains.compose", version.ref = "compose" }',
-      'composeCompiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }',
-    ].join("\n"));
-    out.set("shared/build.gradle.kts", [
-      "plugins {", "    alias(libs.plugins.kotlinMultiplatform)", "    alias(libs.plugins.androidKotlinMultiplatformLibrary)", "    alias(libs.plugins.composeMultiplatform)", "    alias(libs.plugins.composeCompiler)", "}", "",
-      "kotlin {", `    androidLibrary { namespace = "${pkg}.shared"; compileSdk = 37; minSdk = 26 }`,
-      '    listOf(iosArm64(), iosSimulatorArm64()).forEach { it.binaries.framework { baseName = "Shared"; isStatic = true } }',
-      "    sourceSets {", "        commonMain.dependencies {", "            implementation(compose.runtime)", "            implementation(compose.foundation)", "            implementation(compose.material3)", "            implementation(compose.ui)", "        }", "    }", "}",
-    ].join("\n"));
-    out.set("androidApp/build.gradle.kts", [
-      "plugins {", "    alias(libs.plugins.androidApplication)", "    alias(libs.plugins.composeMultiplatform)", "    alias(libs.plugins.composeCompiler)", "}", "",
-      `android {`, `    namespace = "${pkg}"`, "    compileSdk = 37",
-      `    defaultConfig { applicationId = "${pkg}"; minSdk = 26; targetSdk = 36; versionCode = 1; versionName = "1.0" }`, "}", "",
-      "dependencies {", '    implementation(project(":shared"))', "    implementation(libs.androidx.activity.compose)", "}",
-    ].join("\n"));
+    out.set(
+      "settings.gradle.kts",
+      [
+        `rootProject.name = ${kotlinString(pascal(doc.name))}`,
+        "",
+        "pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }",
+        "dependencyResolutionManagement { repositories { google(); mavenCentral() } }",
+        'include(":shared", ":androidApp")',
+      ].join("\n"),
+    );
+    out.set(
+      "build.gradle.kts",
+      [
+        "plugins {",
+        "    alias(libs.plugins.androidApplication) apply false",
+        "    alias(libs.plugins.androidKotlinMultiplatformLibrary) apply false",
+        "    alias(libs.plugins.kotlinMultiplatform) apply false",
+        "    alias(libs.plugins.composeMultiplatform) apply false",
+        "    alias(libs.plugins.composeCompiler) apply false",
+        "}",
+      ].join("\n"),
+    );
+    out.set(
+      "gradle.properties",
+      "org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\nkotlin.code.style=official\norg.gradle.configuration-cache=false\n",
+    );
+    out.set(
+      "gradle/libs.versions.toml",
+      [
+        "[versions]",
+        `agp = "${VERSIONS.agp}"`,
+        `kotlin = "${VERSIONS.kotlin}"`,
+        `compose = "${VERSIONS.compose}"`,
+        `activity = "${VERSIONS.activity}"`,
+        "",
+        "[libraries]",
+        'androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }',
+        "",
+        "[plugins]",
+        'androidApplication = { id = "com.android.application", version.ref = "agp" }',
+        'androidKotlinMultiplatformLibrary = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }',
+        'kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }',
+        'composeMultiplatform = { id = "org.jetbrains.compose", version.ref = "compose" }',
+        'composeCompiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }',
+      ].join("\n"),
+    );
+    out.set(
+      "shared/build.gradle.kts",
+      [
+        "plugins {",
+        "    alias(libs.plugins.kotlinMultiplatform)",
+        "    alias(libs.plugins.androidKotlinMultiplatformLibrary)",
+        "    alias(libs.plugins.composeMultiplatform)",
+        "    alias(libs.plugins.composeCompiler)",
+        "}",
+        "",
+        "kotlin {",
+        `    androidLibrary { namespace = "${pkg}.shared"; compileSdk = 37; minSdk = 26 }`,
+        '    listOf(iosArm64(), iosSimulatorArm64()).forEach { it.binaries.framework { baseName = "Shared"; isStatic = true } }',
+        "    sourceSets {",
+        "        commonMain.dependencies {",
+        "            implementation(compose.runtime)",
+        "            implementation(compose.foundation)",
+        "            implementation(compose.material3)",
+        "            implementation(compose.ui)",
+        "        }",
+        "    }",
+        "}",
+      ].join("\n"),
+    );
+    out.set(
+      "androidApp/build.gradle.kts",
+      [
+        "plugins {",
+        "    alias(libs.plugins.androidApplication)",
+        "    alias(libs.plugins.composeMultiplatform)",
+        "    alias(libs.plugins.composeCompiler)",
+        "}",
+        "",
+        `android {`,
+        `    namespace = "${pkg}"`,
+        "    compileSdk = 37",
+        `    defaultConfig { applicationId = "${pkg}"; minSdk = 26; targetSdk = 36; versionCode = 1; versionName = "1.0" }`,
+        "}",
+        "",
+        "dependencies {",
+        '    implementation(project(":shared"))',
+        "    implementation(libs.androidx.activity.compose)",
+        "}",
+      ].join("\n"),
+    );
     out.set(".gitignore", ".gradle\nbuild\nlocal.properties\n.idea\n*.keystore\n.env\n");
-    out.set("README.md", `# ${doc.name}\n\nGenerated by Pocketloom. No Pocketloom runtime dependency.\n\n\`\`\`\n./gradlew :androidApp:assembleDebug\n\`\`\`\n`);
+    out.set(
+      "README.md",
+      `# ${doc.name}\n\nGenerated by Pocketloom. No Pocketloom runtime dependency.\n\n\`\`\`\n./gradlew :androidApp:assembleDebug\n\`\`\`\n`,
+    );
     return out;
   },
 };

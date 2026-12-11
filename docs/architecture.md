@@ -1,0 +1,80 @@
+# Pocketloom architecture
+
+## Package graph
+
+```mermaid
+graph TD
+  ppm[ppm: Zod schema, ids, migrations, fixtures]
+  cmds[ppm-commands]
+  expr[expression]
+  lint[flow-lint]
+  specs[component-specs]
+  core[codegen-core]
+  compose[codegen-compose]
+  tokens[tokens]
+  renderer[renderer-web]
+  ui[ui]
+  web[[apps/web]]
+  server[[apps/server]]
+  companion[[apps/companion KMP]]
+
+  cmds --> ppm
+  lint --> ppm
+  specs --> ppm
+  core --> ppm
+  core --> specs
+  compose --> core
+  compose --> specs
+  compose --> ppm
+  renderer --> ppm
+  renderer --> specs
+  renderer --> tokens
+  ui --> tokens
+  web --> cmds & lint & renderer & ui & compose & core & specs & ppm & tokens
+  server --> ppm
+  companion -. "PPM JSON over WebSocket" .-> server
+```
+
+`expression` has no dependencies yet (it will gain a `ppm` dependency when bindings are type-checked against project state).
+
+## Data flow
+
+```
+edit (inspector, canvas)
+  -> Command                         packages/ppm-commands
+  -> apply(doc, cmd) = {doc, inverse, patch}
+  -> Zustand store (apps/web)        history for undo/redo
+        |-> renderer-web             canvas re-renders from the new doc
+        |-> codegen-compose          Code drawer regenerates files
+        '-> SyncEngine               queues the JSON Patch, debounced PATCH /v1/projects/:id
+                                      |
+                                      v
+                          server validates (applyPatch + Zod), stores rev+1
+                                      |
+                                      '-> Redis pub/sub -> WebSocket rooms -> companion app
+```
+
+## Rules (enforced by `pnpm boundaries`, see `.dependency-cruiser.cjs`)
+
+- `ppm` and `expression` depend on nothing. `ppm-commands`, `flow-lint`, `component-specs` depend on `ppm` only.
+- `codegen-*` depend on `ppm`, `component-specs` (and `codegen-core` for targets).
+- `renderer-web` depends on `ppm`, `component-specs`, `tokens`. `ui` depends on `tokens`.
+- Packages never import from `apps/*`. No React, Radix or DOM packages in the pure packages.
+- Every edit goes through a command. Generated code is deterministic and has no Pocketloom runtime dependency.
+
+## Ports
+
+Web 5173, server 8081, Postgres 5432, Redis 6379. If 8081 is taken locally, start the server with `PORT=8082` and point the web app at it with `VITE_API_URL`; the companion app accepts a server URL at launch (see README).
+
+## ADR index
+
+| #                                 | Decision                          |
+| --------------------------------- | --------------------------------- |
+| [0001](adr/0001-monorepo.md)      | pnpm + Turborepo monorepo         |
+| [0002](adr/0002-ppm-zod.md)       | Zod is the PPM source of truth    |
+| [0003](adr/0003-commands.md)      | Invertible commands               |
+| [0004](adr/0004-server.md)        | Fastify, Drizzle, Postgres, Redis |
+| [0005](adr/0005-codegen.md)       | Deterministic emitters            |
+| [0006](adr/0006-gradle-layout.md) | AGP 9 layout, versions            |
+| [0007](adr/0007-dependencies.md)  | Extra dependencies                |
+| [0008](adr/0008-companion.md)     | Companion interpreter             |

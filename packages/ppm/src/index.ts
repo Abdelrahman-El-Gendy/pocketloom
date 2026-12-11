@@ -1,4 +1,4 @@
-export * from "./schema";
+export * from "./fixtures/fitly";
 export * from "./ids";
 export * from "./migrate";
-export * from "./fixtures/fitly";
+export * from "./schema";

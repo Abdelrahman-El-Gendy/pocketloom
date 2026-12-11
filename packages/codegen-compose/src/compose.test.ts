@@ -74,6 +74,13 @@ describe("codegen-compose", () => {
       expect(home).toContain("import com.example.fitly.AppState");
       expect(home).toMatchSnapshot();
     });
+    it("shared code uses only multiplatform APIs (no java.* or Math.*)", () => {
+      for (const [k, c] of generate(composeTarget, fitlyStateful))
+        if (k.startsWith("shared/src/commonMain")) {
+          expect(c, k).not.toMatch(/\bMath\./);
+          expect(c, k).not.toMatch(/import java\./);
+        }
+    });
     it("a project without state still emits an empty AppState object", () => {
       expect(f.length).toBeGreaterThan(0);
       const empty = [...generate(composeTarget, fitly)].find(([k]) =>
@@ -104,6 +111,76 @@ describe("codegen-compose", () => {
       expect(src).toContain("(AppState.name).uppercase()");
       expect(src).toContain("(1.0 + (2.0 * 3.0))");
       expect(src).toContain("maxOf(2.0, (AppState.name).length.toDouble())");
+    });
+  });
+
+  describe("Android platform behaviour", () => {
+    const withCaps = () => {
+      const doc = structuredClone(fitly);
+      doc.capabilities = [
+        { id: "camera", enabled: true, reason: 'Scan "labels"' },
+        { id: "location", enabled: true },
+        { id: "push", enabled: true },
+        { id: "biometrics", enabled: false },
+      ];
+      doc.screens[0]!.root.children.find((n) => n.id === "nd_home_b")!.events.onClick = [
+        { type: "requestPermission", capability: "camera" },
+      ];
+      return doc;
+    };
+    const get = (doc: typeof fitly, suffix: string) =>
+      [...generate(composeTarget, doc)].find(([k]) => k.endsWith(suffix))![1];
+
+    it("edge-to-edge: the activity opts in and screens consume system insets once", () => {
+      expect(get(fitly, "MainActivity.kt")).toContain("enableEdgeToEdge()");
+      // Fitly screens start with a TopAppBar, which pads the top itself.
+      const home = get(fitly, "screens/HomeScreen.kt");
+      expect(home).toContain(
+        "WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)",
+      );
+      const doc = structuredClone(fitly);
+      doc.screens[0]!.root.children.shift(); // no app bar any more
+      expect(get(doc, "screens/HomeScreen.kt")).toContain(
+        ".windowInsetsPadding(WindowInsets.safeDrawing)",
+      );
+    });
+    it("declares coarse and fine location together, push as POST_NOTIFICATIONS, no duplicates", () => {
+      const m = get(withCaps(), "AndroidManifest.xml");
+      expect(m).toContain("android.permission.CAMERA");
+      expect(m).toContain("android.permission.ACCESS_COARSE_LOCATION");
+      expect(m).toContain("android.permission.ACCESS_FINE_LOCATION");
+      expect(m.match(/POST_NOTIFICATIONS/g)).toHaveLength(1);
+      expect(m).not.toContain("USE_BIOMETRIC");
+    });
+    it("adjustResize only when a screen has a text field", () => {
+      expect(get(fitly, "AndroidManifest.xml")).not.toContain("windowSoftInputMode");
+      const doc = structuredClone(fitly);
+      doc.screens[1]!.root.children.push({
+        id: "tf",
+        type: "TextField",
+        name: "Field",
+        props: {},
+        events: {},
+        children: [],
+      });
+      expect(get(doc, "AndroidManifest.xml")).toContain(
+        'android:windowSoftInputMode="adjustResize"',
+      );
+    });
+    it("permission action calls the platform hook; the activity implements the 3-state flow", () => {
+      const doc = withCaps();
+      expect(get(doc, "screens/HomeScreen.kt")).toContain('Permissions.request("camera")');
+      const a = get(doc, "MainActivity.kt");
+      expect(a).toContain("ContextCompat.checkSelfPermission"); // checked at call time, never cached
+      expect(a).toContain("shouldShowRequestPermissionRationale"); // rationale path
+      expect(a).toContain("ACTION_APPLICATION_DETAILS_SETTINGS"); // permanent denial
+      expect(a).toContain(
+        "Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION",
+      );
+      expect(a).not.toMatch(/ACCESS_BACKGROUND_LOCATION/);
+    });
+    it("the developer's rationale text is escaped into the activity", () => {
+      expect(get(withCaps(), "MainActivity.kt")).toContain('"camera" to "Scan \\"labels\\""');
     });
   });
 });

@@ -24,6 +24,10 @@ Browser-based visual mobile-app builder: TypeScript monorepo (web editor, Fastif
 
 Tokens live in `packages/tokens/src/pocketloom.css`. Editor chrome (Layer A: `--bg --tx --pri --thr ...`) and the user's canvas theme (Layer B: `--ppm-*`) must never mix. No hard-coded colours, sizes, radii or fonts that a token carries. Details: `docs/design-system/README.md`.
 
+## Android skills (installed in `~/.claude/skills`)
+
+When changing what the generator emits for Android, consult these first: `edge-to-edge` (insets, IME), `android-permissions-security` (manifest and runtime-permission flow), `camerax` (Camera capability), `navigation-3` (navigation code), `adaptive` (tablet/foldable), `jetpack-compose-performance`, `testing-setup`, `android-cli`. `agp-9-upgrade` excludes KMP projects, so it does not apply here.
+
 ## Local environment gotchas
 
 - Port 8081 is taken by an unrelated Java process: run the API with `PORT=8082`. Do not kill it.

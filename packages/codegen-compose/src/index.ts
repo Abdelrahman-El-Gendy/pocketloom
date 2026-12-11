@@ -50,11 +50,14 @@ function action(a: Action, ctx: Ctx): string {
       return c.ok ? `AppState.${v.name} = ${c.expr.code}` : `// setState ${v.name}: invalid value`;
     }
     case "requestPermission":
-      return `// TODO: request ${a.capability.replace(/[^a-z]/g, "")} permission (platform specific)`;
+      return `Permissions.request(${kotlinString(a.capability.replace(/[^a-z]/g, ""))})`;
   }
 }
 const lambda = (acts: Action[] | undefined, ctx: Ctx) =>
   `{ ${(acts ?? []).map((a) => action(a, ctx)).join("; ")} }`.replace("{  }", "{ }");
+
+const containsType = (n: PpmNode, type: PpmNode["type"]): boolean =>
+  n.type === type || n.children.some((c) => containsType(c, type));
 
 function node(n: PpmNode, ind: string, ctx: Ctx, isRoot = false): string[] {
   const spec = getSpec(n.type);
@@ -62,8 +65,14 @@ function node(n: PpmNode, ind: string, ctx: Ctx, isRoot = false): string[] {
   const i2 = `${ind}    `;
   const kids = () => n.children.flatMap((c) => node(c, i2, ctx));
   const pad = asNum(p.padding);
+  // Edge-to-edge: the root consumes system insets once. A leading M3 TopAppBar already pads the top.
+  const rootInsets = !isRoot
+    ? ""
+    : n.children[0]?.type === "TopAppBar"
+      ? ".windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))"
+      : ".windowInsetsPadding(WindowInsets.safeDrawing)";
   const mod = (extra = "") =>
-    `Modifier${isRoot ? ".fillMaxSize()" : ""}${extra}${pad ? `.padding(${pad}.dp)` : ""}`;
+    `Modifier${isRoot ? `.fillMaxSize()${rootInsets}` : ""}${extra}${pad ? `.padding(${pad}.dp)` : ""}`;
   const gap = asNum(p.gap, 8);
   switch (n.type) {
     case "Column":
@@ -163,6 +172,7 @@ function screenFiles(doc: Project, s: Screen, name: string, ctx0: Ctx, out: VFS,
       "",
       ...IMPORTS.map((i) => `import ${i}`),
       `import ${pkg}.AppState`,
+      `import ${pkg}.Permissions`,
       `import ${pkg}.fmt`,
       `import ${pkg}.Navigator`,
       `import ${pkg}.viewmodel.${name}ViewModel`,
@@ -188,6 +198,18 @@ export const composeTarget: CodegenTarget = {
     );
     const routeOf = new Map(doc.screens.map((s) => [s.id, s.route]));
     out.set(
+      `${base}/Permissions.kt`,
+      [
+        `package ${pkg}`,
+        "",
+        "/** Runtime-permission entry point for `Ask for permission` actions; each platform host installs its handler. */",
+        "object Permissions {",
+        "    var handler: (String) -> Unit = {}",
+        "    fun request(capability: String) = handler(capability)",
+        "}",
+      ].join("\n"),
+    );
+    out.set(
       `${base}/AppState.kt`,
       [
         `package ${pkg}`,
@@ -195,9 +217,10 @@ export const composeTarget: CodegenTarget = {
         "import androidx.compose.runtime.getValue",
         "import androidx.compose.runtime.mutableStateOf",
         "import androidx.compose.runtime.setValue",
+        "import kotlin.math.abs",
         "",
         "/** Formats a number the way the editor does: 3, not 3.0. */",
-        "internal fun fmt(d: Double): String = if (d.isFinite() && d % 1.0 == 0.0 && Math.abs(d) < 1e15) d.toLong().toString() else d.toString()",
+        "internal fun fmt(d: Double): String = if (d.isFinite() && d % 1.0 == 0.0 && abs(d) < 1e15) d.toLong().toString() else d.toString()",
         "",
         "/** App-wide state declared in the editor. */",
         "object AppState {",
@@ -326,19 +349,21 @@ export const composeTarget: CodegenTarget = {
       c.id === "camera"
         ? ["android.permission.CAMERA"]
         : c.id === "location"
-          ? ["android.permission.ACCESS_FINE_LOCATION"]
-          : c.id === "notifications"
+          ? ["android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION"]
+          : c.id === "notifications" || c.id === "push"
             ? ["android.permission.POST_NOTIFICATIONS"]
             : [],
     );
+    const manifestPermList = [...new Set(manifestPerms)];
+    const hasTextField = doc.screens.some((sc) => containsType(sc.root, "TextField"));
     out.set(
       "androidApp/src/main/AndroidManifest.xml",
       [
         '<?xml version="1.0" encoding="utf-8"?>',
         '<manifest xmlns:android="http://schemas.android.com/apk/res/android">',
-        ...manifestPerms.map((p) => `    <uses-permission android:name="${p}" />`),
+        ...manifestPermList.map((p) => `    <uses-permission android:name="${p}" />`),
         `    <application android:label=${JSON.stringify(doc.name.replace(/[<>&"]/g, ""))} android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false">`,
-        '        <activity android:name=".MainActivity" android:exported="true">',
+        `        <activity android:name=".MainActivity" android:exported="true"${hasTextField ? ' android:windowSoftInputMode="adjustResize"' : ""}>`,
         "            <intent-filter>",
         '                <action android:name="android.intent.action.MAIN" />',
         '                <category android:name="android.intent.category.LAUNCHER" />',
@@ -353,14 +378,68 @@ export const composeTarget: CodegenTarget = {
       [
         `package ${pkg}`,
         "",
+        "import android.Manifest",
+        "import android.app.AlertDialog",
+        "import android.content.Intent",
+        "import android.content.pm.PackageManager",
+        "import android.net.Uri",
+        "import android.os.Build",
         "import android.os.Bundle",
+        "import android.provider.Settings",
         "import androidx.activity.ComponentActivity",
         "import androidx.activity.compose.setContent",
+        "import androidx.activity.enableEdgeToEdge",
+        "import androidx.activity.result.contract.ActivityResultContracts",
+        "import androidx.core.content.ContextCompat",
         "",
         "class MainActivity : ComponentActivity() {",
+        "    private val launcher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->",
+        '        // Denied with no rationale left means "don\'t ask again": settings is the only way to recover.',
+        "        if (results.any { (permission, granted) -> !granted && !shouldShowRequestPermissionRationale(permission) }) openAppSettings()",
+        "    }",
+        "",
+        "    private val reasons = mapOf(",
+        ...perms.map(
+          (c) =>
+            `        ${kotlinString(c.id)} to ${kotlinString(c.reason?.trim() || `This feature needs access to ${c.id}.`)},`,
+        ),
+        "    )",
+        "",
         "    override fun onCreate(savedInstanceState: Bundle?) {",
         "        super.onCreate(savedInstanceState)",
+        "        enableEdgeToEdge()",
+        "        Permissions.handler = ::requestCapability",
         "        setContent { App() }",
+        "    }",
+        "",
+        "    private fun permissionsFor(capability: String): Array<String> = when (capability) {",
+        '        "camera" -> arrayOf(Manifest.permission.CAMERA)',
+        '        "location" -> arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)',
+        '        "notifications", "push" ->',
+        "            if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.POST_NOTIFICATIONS) else emptyArray()",
+        "        else -> emptyArray()",
+        "    }",
+        "",
+        "    /** Check at call time (never cache a grant), explain when Android asks us to, then request. */",
+        "    private fun requestCapability(capability: String) {",
+        "        val missing = permissionsFor(capability)",
+        "            .filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }",
+        "            .toTypedArray()",
+        "        if (missing.isEmpty()) return",
+        "        if (missing.any { shouldShowRequestPermissionRationale(it) }) {",
+        "            AlertDialog.Builder(this)",
+        '                .setTitle("Permission needed")',
+        '                .setMessage(reasons[capability] ?: "This feature needs your permission.")',
+        '                .setPositiveButton("Continue") { _, _ -> launcher.launch(missing) }',
+        '                .setNegativeButton("Not now", null)',
+        "                .show()",
+        "        } else {",
+        "            launcher.launch(missing)",
+        "        }",
+        "    }",
+        "",
+        "    private fun openAppSettings() {",
+        '        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))',
         "    }",
         "}",
       ].join("\n"),

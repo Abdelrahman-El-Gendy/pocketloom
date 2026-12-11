@@ -13,7 +13,10 @@
     "e2e": "turbo run e2e",
     "boundaries": "depcruise packages apps --config .dependency-cruiser.cjs",
     "sample": "tsx tooling/write-sample.ts",
-    "changeset": "changeset"
+    "changeset": "changeset",
+    "new:package": "tsx tooling/scaffold-cli.ts package",
+    "new:component-spec": "tsx tooling/scaffold-cli.ts component",
+    "test:tooling": "vitest run tooling"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

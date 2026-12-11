@@ -48,6 +48,23 @@ describe("api", () => {
     expect(r.statusCode).toBe(403);
   });
 
+  it("lists projects with a summary the dashboard can draw", async () => {
+    const c = await login(t.app, `lister-${Date.now()}@x.com`);
+    await t.app.inject({
+      method: "POST",
+      url: "/v1/projects",
+      headers: { cookie: c },
+      payload: { name: "Summary App" },
+    });
+    const list = (await t.app.inject({ url: "/v1/projects", headers: { cookie: c } })).json()
+      .projects;
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ name: "Summary App", rev: 1, appId: "com.example.fitly" });
+    expect(list[0].screens).toBeGreaterThan(0);
+    expect(list[0].startScreen.root.type).toBeDefined();
+    expect(list[0].doc).toBeUndefined(); // the full document is not sent
+  });
+
   it("project CRUD + patch + conflict + validation + isolation", async () => {
     const c1 = await login(t.app, "owner@x.com");
     const c2 = await login(t.app, "other@x.com");

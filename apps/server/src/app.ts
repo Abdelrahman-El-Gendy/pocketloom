@@ -50,7 +50,11 @@ export async function buildApp({ env, db, redis }: Deps) {
     methods: ["GET", "POST", "PATCH", "DELETE"],
   });
   await app.register(cookie);
-  await app.register(rateLimit, { global: true, max: 300, timeWindow: "1 minute" });
+  await app.register(rateLimit, {
+    global: true,
+    max: 300 * env.RATE_LIMIT_SCALE,
+    timeWindow: "1 minute",
+  });
   await app.register(swagger, { openapi: { info: { title: "Pocketloom API", version: "0.1.0" } } });
   await app.register(websocket);
 
@@ -88,7 +92,10 @@ export async function buildApp({ env, db, redis }: Deps) {
   // ---- auth ----
   app.post(
     "/v1/auth/magic-link",
-    { config: { rateLimit: { max: 10, timeWindow: "1 minute" } }, schema: { tags: ["auth"] } },
+    {
+      config: { rateLimit: { max: 10 * env.RATE_LIMIT_SCALE, timeWindow: "1 minute" } },
+      schema: { tags: ["auth"] },
+    },
     async (req, reply) => {
       const body = z.object({ email: z.string().email().max(254) }).safeParse(req.body);
       if (!body.success) return reply.code(400).send({ error: "invalid_email" });
@@ -107,7 +114,10 @@ export async function buildApp({ env, db, redis }: Deps) {
 
   app.post(
     "/v1/auth/verify",
-    { config: { rateLimit: { max: 20, timeWindow: "1 minute" } }, schema: { tags: ["auth"] } },
+    {
+      config: { rateLimit: { max: 20 * env.RATE_LIMIT_SCALE, timeWindow: "1 minute" } },
+      schema: { tags: ["auth"] },
+    },
     async (req, reply) => {
       const body = z.object({ token: z.string().min(10).max(200) }).safeParse(req.body);
       if (!body.success) return reply.code(400).send({ error: "invalid_token" });
@@ -159,11 +169,26 @@ export async function buildApp({ env, db, redis }: Deps) {
         name: projects.name,
         rev: projects.rev,
         updatedAt: projects.updatedAt,
+        doc: projects.doc,
       })
       .from(projects)
       .where(eq(projects.ownerId, u))
       .orderBy(desc(projects.updatedAt));
-    return { projects: rows };
+    // Summary for the dashboard cards: enough to draw a thumbnail without a request per project.
+    return {
+      projects: rows.map(({ doc, ...r }) => {
+        const d = doc as Project;
+        const start = d.screens.find((x) => x.id === d.navigation.startScreen) ?? d.screens[0];
+        return {
+          ...r,
+          appId: d.appId,
+          screens: d.screens.length,
+          theme: d.theme,
+          state: d.state,
+          ...(start ? { startScreen: start } : {}),
+        };
+      }),
+    };
   });
 
   app.post("/v1/projects", { schema: { tags: ["projects"] } }, async (req, reply) => {

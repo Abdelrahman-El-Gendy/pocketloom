@@ -11,6 +11,8 @@ const Env = z.object({
   /** Address a handset can reach this API at (LAN IP for a real phone). Defaults to localhost:PORT. */
   PUBLIC_API_URL: z.string().url().optional(),
   DEV_RETURN_MAGIC_LINK: z.enum(["true", "false"]).default("false"),
+  /** Multiplies every rate limit. Raise only for automated test runs from one machine; keep 1 in production. */
+  RATE_LIMIT_SCALE: z.coerce.number().min(1).default(1),
   NODE_ENV: z.string().default("development"),
 });
 export type Env = z.infer<typeof Env>;

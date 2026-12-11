@@ -1,6 +1,8 @@
-import { fitly, type Project } from "@pocketloom/ppm";
+import { createNode } from "@pocketloom/component-specs";
+import { fitly, type NodeType, type Project } from "@pocketloom/ppm";
 import { type Command, diffPatch, findNode, History } from "@pocketloom/ppm-commands";
 import { create } from "zustand";
+import { collectNames, type Drag, type DropTarget } from "./dnd";
 
 export type SaveState = "saved" | "saving" | "offline" | "error" | "unsaved";
 export interface EditorState {
@@ -11,6 +13,15 @@ export interface EditorState {
   canRedo: boolean;
   saveState: SaveState;
   version: number;
+  /** Transient drag state (not part of the document or history). */
+  dragging: Drag | null;
+  dropTarget: DropTarget | null;
+  setDrag: (d: Drag | null) => void;
+  setDropTarget: (t: DropTarget | null) => void;
+  /** Adds a new node of `type` at `target` and selects it. */
+  addNode: (type: NodeType, target: DropTarget) => void;
+  moveNode: (id: string, target: DropTarget) => void;
+  removeSelected: () => void;
   run: (cmd: Command) => void;
   undo: () => void;
   redo: () => void;
@@ -36,6 +47,39 @@ export const useEditor = create<EditorState>((set, get) => ({
   canRedo: false,
   saveState: "saved",
   version: 0,
+  dragging: null,
+  dropTarget: null,
+  setDrag: (dragging) => set({ dragging, ...(dragging ? {} : { dropTarget: null }) }),
+  setDropTarget: (t) => {
+    const cur = get().dropTarget;
+    if (cur?.parentId === t?.parentId && cur?.index === t?.index) return;
+    set({ dropTarget: t });
+  },
+  addNode: (type, target) => {
+    const doc = get().doc;
+    const parent = findNode(doc, target.parentId);
+    if (!parent) return;
+    const node = createNode(type, collectNames(doc));
+    get().run({
+      type: "addNode",
+      screenId: parent.screen.id,
+      parentId: target.parentId,
+      index: target.index,
+      node,
+    });
+    get().select(node.id);
+  },
+  moveNode: (id, target) => {
+    get().run({ type: "moveNode", nodeId: id, parentId: target.parentId, index: target.index });
+    get().select(id);
+  },
+  removeSelected: () => {
+    const id = get().selectedId;
+    const f = id ? findNode(get().doc, id) : null;
+    if (!id || !f?.parent) return;
+    get().run({ type: "removeNode", nodeId: id });
+    set({ selectedId: null });
+  },
   run: (cmd) => {
     const r = history.run(cmd);
     set({ ...snap(history), saveState: "unsaved", version: get().version + 1 });

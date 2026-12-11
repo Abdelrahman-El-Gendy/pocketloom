@@ -16,19 +16,65 @@ export interface RenderCtx {
   platform: PlatformStyle;
   selectedId?: string | null;
   onSelect?: (id: string) => void;
+  /** Editor mode: nodes are draggable and empty containers show a drop area. */
+  editing?: boolean;
+  /** Where a drag would land: highlights the container and shows an insertion line. */
+  drop?: { parentId: string; index: number } | null;
 }
 
-const NodeView = memo(function NodeView({ node, ctx }: { node: PpmNode; ctx: RenderCtx }) {
+const DropLine = ({ row }: { row: boolean }) => (
+  <div
+    aria-hidden="true"
+    data-drop-indicator
+    style={{
+      flex: "none",
+      alignSelf: "stretch",
+      background: "var(--pri, #4f46e5)",
+      borderRadius: 1,
+      ...(row ? { width: 2 } : { height: 2 }),
+    }}
+  />
+);
+
+const NodeView = memo(function NodeView({
+  node,
+  ctx,
+  isRoot = false,
+}: {
+  node: PpmNode;
+  ctx: RenderCtx;
+  isRoot?: boolean;
+}) {
   const p = node.props;
   const spec = getSpec(node.type);
   const sel = ctx.selectedId === node.id;
+  const dropHere = ctx.drop?.parentId === node.id;
+  const emptyContainer = ctx.editing && spec.container && node.children.length === 0;
   const base: CSSProperties = {
-    outline: sel ? "2px solid var(--sel, #d97706)" : undefined,
+    outline: sel
+      ? "2px solid var(--sel, #d97706)"
+      : dropHere
+        ? "2px dashed var(--pri, #4f46e5)"
+        : emptyContainer
+          ? "1px dashed var(--bd-strong, #bdbdc9)"
+          : undefined,
     outlineOffset: -2,
     padding: n(p.padding) || undefined,
+    ...(dropHere ? { background: "var(--drop, rgba(79,70,229,.10))" } : {}),
+    ...(emptyContainer ? { minHeight: 36 } : {}),
   };
-  const kids: ReactNode = node.children.map((c) => <NodeView key={c.id} node={c} ctx={ctx} />);
+  const row = node.type === "Row";
+  const withLine = (items: ReactNode[]): ReactNode[] => {
+    if (!dropHere || !ctx.drop) return items;
+    const out = [...items];
+    out.splice(Math.min(ctx.drop.index, out.length), 0, <DropLine key="__drop" row={row} />);
+    return out;
+  };
+  const kids: ReactNode = withLine(
+    node.children.map((c) => <NodeView key={c.id} node={c} ctx={ctx} />),
+  );
   const common = {
+    draggable: ctx.editing === true && !isRoot,
     "data-node-id": node.id,
     "data-node-type": node.type,
     onClick: (e: { stopPropagation: () => void }) => {
@@ -96,11 +142,13 @@ const NodeView = memo(function NodeView({ node, ctx }: { node: PpmNode; ctx: Ren
             gap: n(p.gap, 8),
           }}
         >
-          {node.children.map((c) => (
-            <li key={c.id}>
-              <NodeView node={c} ctx={ctx} />
-            </li>
-          ))}
+          {withLine(
+            node.children.map((c) => (
+              <li key={c.id}>
+                <NodeView node={c} ctx={ctx} />
+              </li>
+            )),
+          )}
         </ul>
       );
     case "Text":
@@ -215,10 +263,19 @@ export function themeVars(doc: Pick<Project, "theme">): CSSProperties {
   return v as CSSProperties;
 }
 
-export function DeviceFrame({ children, label }: { children: ReactNode; label?: string }) {
+export function DeviceFrame({
+  children,
+  label,
+  screenId,
+}: {
+  children: ReactNode;
+  label?: string;
+  screenId?: string;
+}) {
   return (
     <figure
       data-testid="device-frame"
+      data-screen-id={screenId}
       aria-label={label}
       style={{
         margin: 0,
@@ -262,9 +319,11 @@ export function ScreenView({
     platform: ctx.platform ?? doc.theme.platformStyle,
     selectedId: ctx.selectedId ?? null,
     ...(ctx.onSelect ? { onSelect: ctx.onSelect } : {}),
+    ...(ctx.editing ? { editing: true } : {}),
+    drop: ctx.drop ?? null,
   };
   return (
-    <DeviceFrame label={screen.name}>
+    <DeviceFrame label={screen.name} screenId={screen.id}>
       <div
         style={{
           ...themeVars(doc),
@@ -275,7 +334,7 @@ export function ScreenView({
           fontFamily: PLATFORM_FONT,
         }}
       >
-        <NodeView node={screen.root} ctx={full} />
+        <NodeView node={screen.root} ctx={full} isRoot />
       </div>
     </DeviceFrame>
   );

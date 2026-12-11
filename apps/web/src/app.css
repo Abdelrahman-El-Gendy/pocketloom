@@ -199,3 +199,45 @@ a {
 .save-state[data-state="saved"] {
   color: var(--ok);
 }
+
+.palette-group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.palette-group legend {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: var(--tx-2);
+  margin: var(--s-2) 0 var(--s-1);
+  font-weight: 600;
+}
+.palette-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-1);
+}
+.palette-item {
+  width: 100%;
+  height: var(--ctl-h);
+  background: var(--sf);
+  color: var(--tx);
+  border: 1px solid var(--bd);
+  border-radius: var(--r-3);
+  font: inherit;
+  font-size: var(--fs-ui);
+  cursor: grab;
+  text-align: left;
+  padding: 0 var(--s-2);
+}
+.palette-item:hover {
+  background: var(--sf-2);
+  border-color: var(--bd-strong);
+}
+.palette-item:active {
+  cursor: grabbing;
+}

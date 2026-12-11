@@ -1,4 +1,4 @@
-import type { NodeType } from "@pocketloom/ppm";
+import { type NodeType, newId, type PpmNode, type PropValue } from "@pocketloom/ppm";
 
 export type ControlType = "text" | "number" | "boolean" | "color" | "select";
 export interface PropSpec {
@@ -180,3 +180,23 @@ export const specs: Record<NodeType, ComponentSpec> = {
 
 export const specList = Object.values(specs);
 export const getSpec = (t: NodeType): ComponentSpec => specs[t];
+
+/** Palette sections, in display order. Every node type appears exactly once. */
+export const paletteGroups: { title: string; types: NodeType[] }[] = [
+  { title: "Layout", types: ["Column", "Row", "Box", "Spacer", "Divider"] },
+  { title: "Content", types: ["Text", "Image", "Icon"] },
+  { title: "Inputs", types: ["Button", "TextField", "Switch"] },
+  { title: "Containers", types: ["Card", "List"] },
+  { title: "Navigation", types: ["TopAppBar", "BottomNav"] },
+];
+
+/** A fresh node of `type` with the spec's default props and a name unique among `usedNames`. */
+export function createNode(type: NodeType, usedNames: ReadonlySet<string> = new Set()): PpmNode {
+  const spec = getSpec(type);
+  const base: string = type;
+  let name = base;
+  for (let i = 2; usedNames.has(name); i++) name = `${base}${i}`;
+  const props: Record<string, PropValue> = {};
+  for (const p of spec.props) if (p.default !== undefined) props[p.key] = p.default;
+  return { id: newId("nd"), type, name, props, events: {}, children: [] };
+}

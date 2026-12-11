@@ -8,6 +8,7 @@ import { Canvas } from "./Canvas";
 import { CodeDrawer } from "./CodeDrawer";
 import { useChrome } from "./chrome";
 import { Inspector } from "./Inspector";
+import { Palette } from "./Palette";
 import { useEditor } from "./store";
 import { useSync } from "./sync";
 
@@ -53,6 +54,13 @@ export function Editor() {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
+      const t = e.target as HTMLElement;
+      const typing = t.closest?.("input, textarea, select, [contenteditable='true']");
+      if (!mod && !typing && (e.key === "Delete" || e.key === "Backspace")) {
+        e.preventDefault();
+        useEditor.getState().removeSelected();
+        return;
+      }
       if (mod && e.key.toLowerCase() === "z") {
         e.preventDefault();
         e.shiftKey ? redo() : undo();
@@ -123,6 +131,7 @@ export function Editor() {
         </Button>
       </header>
       <nav className="rail" aria-label="Layers">
+        <Palette />
         <h2>Layers</h2>
         <TreeView items={tree} selectedId={selectedId} onSelect={select} />
         <h2>Flow lint ({issues.length})</h2>

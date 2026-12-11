@@ -531,13 +531,13 @@ WS     /v1/preview/{code}                 IR patches ↔ companion
 
 | Item | State |
 |---|---|
-| Flow builder (stack and tabs), route params, flow lint | Done (Flow view, `$route.<param>`, tabs in generated Compose); companion preview ignores tabs and params |
-| Theme and tokens, dark mode | Done (typography, spacing, elevation not yet) |
-| State variables, basic actions | Done (mock data not started) |
-| Capabilities with permission wizard | Capability toggles and runtime flow in generated code; wizard UI not started |
-| Compose Multiplatform generator, code preview | Done; ZIP export not started |
-| In-browser simulator | Not started |
-| Compile verification in CI | Job written, never run (no remote) |
+| Flow builder (stack and tabs), route params, flow lint | Done (Flow view, `$route.<param>`, tabs in generated Compose and in the companion preview) |
+| Theme and tokens, dark mode | Done (typography, spacing and elevation tokens not yet) |
+| State variables, basic actions | Done; mock data not started |
+| Capabilities (Camera, Location, Push) with permission wizard | Done (Access tab; Android manifest and runtime flow; iOS usage strings and requests) |
+| Compose Multiplatform generator, code preview, ZIP export | Done (includes an iOS host project) |
+| In-browser simulator | Done (Run view) |
+| Compile verification in CI | Jobs for Android and iOS written; never run (no git remote). Verified locally on emulator and simulator |
 
 **Exit criteria:** an exported project builds and runs on Android and iOS and matches the design.
 

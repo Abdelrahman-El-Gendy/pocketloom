@@ -50,3 +50,4 @@ export function generate(target: CodegenTarget, input: unknown): VFS {
     );
   return sorted;
 }
+export * from "./zip";

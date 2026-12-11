@@ -215,3 +215,30 @@ describe("flow: tabs and route params", () => {
     expect(home).toContain('mapOf("id" to "")');
   });
 });
+
+describe("iOS host", () => {
+  const files = () => generate(composeTarget, fitlyStateful);
+  const f = (name: string) => [...files()].find(([k]) => k.endsWith(name))![1];
+  it("emits an xcodegen project with usage strings from the capability reasons", () => {
+    const yml = f("iosApp/project.yml");
+    expect(yml).toContain('NSCameraUsageDescription: "Scan your meal to log calories"');
+    expect(yml).toContain('NSLocationWhenInUseUsageDescription: "Find routes near you"');
+    expect(yml).toContain("PRODUCT_BUNDLE_IDENTIFIER: com.example.fitly");
+    expect(yml).toContain("UIBackgroundModes: [remote-notification]");
+  });
+  it("only asks for what is enabled, and has no usage keys for the rest", () => {
+    const d = structuredClone(fitlyStateful);
+    d.capabilities = [{ id: "location", enabled: true, reason: 'Say "hi"\nthere' }];
+    const m = new Map(generate(composeTarget, d));
+    const perms = [...m].find(([k]) => k.endsWith("IosPermissions.kt"))![1];
+    expect(perms).toContain('"location" ->');
+    expect(perms).not.toContain("AVCaptureDevice");
+    const yml = [...m].find(([k]) => k.endsWith("project.yml"))![1];
+    expect(yml).not.toContain("NSCameraUsageDescription");
+    expect(yml).toContain('NSLocationWhenInUseUsageDescription: "Say \\"hi\\"\\nthere"');
+  });
+  it("the shared iOS entry point installs the permission handler", () => {
+    expect(f("MainViewController.kt")).toContain("installIosPermissions()");
+    expect(f("IosPermissions.kt")).toMatchSnapshot();
+  });
+});

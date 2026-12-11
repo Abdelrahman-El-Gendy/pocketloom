@@ -8,7 +8,7 @@ import {
   typesOf,
   VAR_NAME,
 } from "@pocketloom/expression";
-import type { Action, PpmNode, Project } from "@pocketloom/ppm";
+import { type Action, capabilityInfo, type PpmNode, type Project } from "@pocketloom/ppm";
 
 export type Issue = {
   rule: string;
@@ -303,12 +303,27 @@ export function lint(doc: Project): Issue[] {
       message: `${start.name} is the start screen but its route needs parameters`,
       screenId: start.id,
     });
-  for (const c of doc.capabilities)
-    if (c.enabled && !c.reason && ["camera", "location", "notifications"].includes(c.id))
+  const asked = new Set<string>();
+  for (const s of doc.screens)
+    walk(s.root, (n) => {
+      for (const as of Object.values(n.events))
+        for (const a of as) if (a.type === "requestPermission") asked.add(a.capability);
+    });
+  for (const c of doc.capabilities) {
+    if (!c.enabled) continue;
+    const info = capabilityInfo(c.id);
+    if (info.reasonRequired && !c.reason?.trim())
       issues.push({
         rule: "missing-permission-reason",
         severity: "error",
         message: `${c.id} needs a reason string`,
       });
+    if (info.askable && !asked.has(c.id))
+      issues.push({
+        rule: "capability-never-requested",
+        severity: "warning",
+        message: `${info.label} is on but no action ever asks for it`,
+      });
+  }
   return issues;
 }

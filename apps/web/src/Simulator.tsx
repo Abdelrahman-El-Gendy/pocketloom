@@ -1,0 +1,144 @@
+import { ScreenView, themeVars } from "@pocketloom/renderer-web";
+import {
+  answerPrompt,
+  back,
+  canGoBack,
+  createSim,
+  currentFrame,
+  dispatch,
+  liveVars,
+  type Sim,
+  selectTab,
+  tabBar,
+} from "@pocketloom/simulator";
+import { useEffect, useMemo, useState } from "react";
+import { useEditor } from "./store";
+
+/** Runs the design: tap buttons, change state, navigate, answer permission prompts. Nothing is saved. */
+export function Simulator() {
+  const doc = useEditor((s) => s.doc);
+  const mode = useEditor((s) => s.previewMode);
+  const [sim, setSim] = useState<Sim>(() => createSim(doc));
+  // Editing (or undoing) while the simulator is open starts the app over on the new design.
+  useEffect(() => setSim(createSim(doc)), [doc]);
+
+  const frame = currentFrame(sim);
+  const screen = doc.screens.find((s) => s.id === frame?.screenId);
+  const vars = useMemo(() => liveVars(doc, sim), [doc, sim]);
+  const tabs = tabBar(doc, sim);
+  if (!screen) return <p className="muted">This project has no screens.</p>;
+
+  const footer = tabs && (
+    <nav className="sim-tabs" style={themeVars(doc, mode)} aria-label="Tab bar">
+      {tabs.map((t) => (
+        <button
+          key={t.screenId}
+          type="button"
+          aria-current={t.active ? "page" : undefined}
+          data-testid={`sim-tab-${t.screenId}`}
+          onClick={() => setSim((s) => selectTab(doc, s, t.screenId))}
+        >
+          <span aria-hidden="true">•</span>
+          {t.label}
+        </button>
+      ))}
+    </nav>
+  );
+
+  return (
+    <div className="sim" data-testid="simulator">
+      <div className="sim-stage">
+        <div className="sim-bar">
+          <button
+            type="button"
+            className="pl-btn"
+            disabled={!canGoBack(sim) || sim.prompt !== null}
+            onClick={() => setSim(back)}
+          >
+            ← Back
+          </button>
+          <button type="button" className="pl-btn" onClick={() => setSim(createSim(doc))}>
+            Restart
+          </button>
+          <code className="muted" data-testid="sim-route">
+            {screen.route}
+            {frame && Object.keys(frame.args).length ? ` ${JSON.stringify(frame.args)}` : ""}
+          </code>
+        </div>
+        <div className="sim-phone">
+          <ScreenView
+            screen={screen}
+            doc={doc}
+            ctx={{
+              mode,
+              vars,
+              onEvent: (id, event) => setSim((s) => dispatch(doc, s, id, event)),
+            }}
+            {...(footer ? { footer } : {})}
+          />
+          {sim.prompt && (
+            <div className="sim-scrim">
+              <div
+                role="alertdialog"
+                aria-label="Permission request"
+                className="sim-dialog"
+                data-testid="sim-prompt"
+              >
+                <strong>
+                  Allow “{doc.name}” to use {sim.prompt.capability}?
+                </strong>
+                {sim.prompt.reason && <span>{sim.prompt.reason}</span>}
+                <div className="row-actions">
+                  <button
+                    type="button"
+                    className="pl-btn"
+                    onClick={() => setSim((s) => answerPrompt(s, false))}
+                  >
+                    Don’t allow
+                  </button>
+                  <button
+                    type="button"
+                    className="pl-btn"
+                    onClick={() => setSim((s) => answerPrompt(s, true))}
+                  >
+                    Allow
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+      <aside className="sim-side" aria-label="Simulator state">
+        <h2>State</h2>
+        {doc.state.length === 0 ? (
+          <p className="muted">No variables.</p>
+        ) : (
+          <dl data-testid="sim-state">
+            {doc.state.map((v) => (
+              <div key={v.name}>
+                <dt>{v.name}</dt>
+                <dd data-testid={`sim-var-${v.name}`}>{String(sim.vars[v.name])}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        <h2>Permissions</h2>
+        <p className="muted" data-testid="sim-permissions">
+          {Object.keys(sim.permissions).length
+            ? Object.entries(sim.permissions)
+                .map(([k, v]) => `${k}: ${v}`)
+                .join(" · ")
+            : "None asked yet."}
+        </p>
+        <h2>Log</h2>
+        <ol className="sim-log" data-testid="sim-log">
+          {sim.log.map((l, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: an append-only log has no stable id
+            <li key={i}>{l}</li>
+          ))}
+        </ol>
+      </aside>
+    </div>
+  );
+}

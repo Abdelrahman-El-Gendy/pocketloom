@@ -315,6 +315,9 @@ importers:
       '@pocketloom/renderer-web':
         specifier: workspace:*
         version: link:../../packages/renderer-web
+      '@pocketloom/simulator':
+        specifier: workspace:*
+        version: link:../../packages/simulator
       '@pocketloom/tokens':
         specifier: workspace:*
         version: link:../../packages/tokens
@@ -459,6 +462,15 @@ importers:
       jsdom:
         specifier: latest
         version: 31.1.0
+
+  packages/simulator:
+    dependencies:
+      '@pocketloom/expression':
+        specifier: workspace:*
+        version: link:../expression
+      '@pocketloom/ppm':
+        specifier: workspace:*
+        version: link:../ppm
 
   packages/tokens: {}
 

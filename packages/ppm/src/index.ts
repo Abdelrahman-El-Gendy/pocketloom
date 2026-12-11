@@ -1,3 +1,4 @@
+export * from "./capabilities";
 export * from "./fixtures/fitly";
 export * from "./fixtures/fitlyFlow";
 export * from "./fixtures/fitlyStateful";

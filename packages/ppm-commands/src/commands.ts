@@ -33,6 +33,7 @@ export type Command =
   | { type: "addEdge"; edge: Edge }
   | { type: "removeEdge"; edgeId: string }
   | { type: "toggleCapability"; capability: Capability["id"]; enabled: boolean }
+  | { type: "setCapabilityReason"; capability: Capability["id"]; reason: string }
   | { type: "setEventActions"; nodeId: string; event: string; actions: Action[] }
   // internal: exact snapshot restore, used as the inverse of structural edits
   | { type: "restore"; doc: Project };
@@ -260,6 +261,15 @@ function mutate(doc: Project, cmd: Command): Project {
       const c = d.capabilities.find((x) => x.id === cmd.capability);
       if (c) c.enabled = cmd.enabled;
       else d.capabilities.push({ id: cmd.capability, enabled: cmd.enabled });
+      return d;
+    }
+    case "setCapabilityReason": {
+      const reason = cmd.reason.trim();
+      const c = d.capabilities.find((x) => x.id === cmd.capability);
+      if (c) {
+        if (reason) c.reason = reason;
+        else delete c.reason;
+      } else if (reason) d.capabilities.push({ id: cmd.capability, enabled: false, reason });
       return d;
     }
     case "setEventActions": {

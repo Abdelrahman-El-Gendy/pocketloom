@@ -57,12 +57,37 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
       - run: pnpm install --frozen-lockfile
-      - name: Generate the Fitly sample and compile it
+      - name: Generate the Fitly sample (tabs, route params, capabilities) and compile it
+        env:
+          SAMPLE_FLOW: "1"
         run: |
           pnpm sample "$RUNNER_TEMP/fitly"
           cd "$RUNNER_TEMP/fitly"
           gradle wrapper
           ./gradlew :androidApp:assembleDebug
+
+  generated-ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: pnpm install --frozen-lockfile
+      - run: brew install xcodegen
+      - name: Generate the Fitly sample, then build its iOS host with Xcode
+        env:
+          SAMPLE_FLOW: "1"
+        run: |
+          pnpm sample "$RUNNER_TEMP/fitly"
+          cd "$RUNNER_TEMP/fitly"
+          gradle wrapper
+          cd iosApp
+          xcodegen generate
+          xcodebuild -project iosApp.xcodeproj -scheme iosApp -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' build
 
   companion:
     runs-on: macos-latest

@@ -23,6 +23,8 @@ export interface RenderCtx {
   platform: PlatformStyle;
   selectedId?: string | null;
   onSelect?: (id: string) => void;
+  /** Run mode: tapping a node with actions reports `(nodeId, event)` instead of selecting it. */
+  onEvent?: (id: string, event: string) => void;
   /** Editor mode: nodes are draggable and empty containers show a drop area. */
   editing?: boolean;
   /** Declared state, so `=expression` props show their value for the initial state. */
@@ -89,6 +91,14 @@ const NodeView = memo(function NodeView({
     "data-node-id": node.id,
     "data-node-type": node.type,
     onClick: (e: { stopPropagation: () => void }) => {
+      if (ctx.onEvent) {
+        // Run mode: only nodes with actions react; others let the tap reach a parent that does.
+        if (node.events.onClick?.length) {
+          e.stopPropagation();
+          ctx.onEvent(node.id, "onClick");
+        }
+        return;
+      }
       e.stopPropagation();
       ctx.onSelect?.(node.id);
     },
@@ -284,8 +294,11 @@ export function DeviceFrame({
   label,
   screenId,
   background = "#fff",
+  footer,
 }: {
   children: ReactNode;
+  /** Pinned to the bottom edge of the screen (a tab bar). */
+  footer?: ReactNode;
   label?: string;
   screenId?: string;
   /** Colour behind the safe areas; ScreenView passes the theme background. */
@@ -313,7 +326,7 @@ export function DeviceFrame({
           position: "absolute",
           inset: 0,
           paddingTop: DEVICE.safeTop,
-          paddingBottom: DEVICE.safeBottom,
+          paddingBottom: footer ? DEVICE.safeBottom + 64 : DEVICE.safeBottom,
           paddingInline: 16,
           overflow: "auto",
           boxSizing: "border-box",
@@ -321,6 +334,19 @@ export function DeviceFrame({
       >
         {children}
       </div>
+      {footer && (
+        <div
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            paddingBottom: DEVICE.safeBottom,
+          }}
+        >
+          {footer}
+        </div>
+      )}
     </figure>
   );
 }
@@ -329,15 +355,18 @@ export function ScreenView({
   screen,
   doc,
   ctx,
+  footer,
 }: {
   screen: Screen;
   doc: Pick<Project, "theme"> & Partial<Pick<Project, "state">>;
   ctx: Partial<RenderCtx>;
+  footer?: ReactNode;
 }) {
   const full: RenderCtx = {
     platform: ctx.platform ?? doc.theme.platformStyle,
     selectedId: ctx.selectedId ?? null,
     ...(ctx.onSelect ? { onSelect: ctx.onSelect } : {}),
+    ...(ctx.onEvent ? { onEvent: ctx.onEvent } : {}),
     ...(ctx.editing ? { editing: true } : {}),
     drop: ctx.drop ?? null,
     vars: ctx.vars ?? [...(doc.state ?? []), ...routeVars(screen.route)],
@@ -347,6 +376,7 @@ export function ScreenView({
       label={screen.name}
       screenId={screen.id}
       background={resolveTheme(doc.theme.tokens, ctx.mode ?? "light").colors.background}
+      {...(footer ? { footer } : {})}
     >
       <div
         style={{

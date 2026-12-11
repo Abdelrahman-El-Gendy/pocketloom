@@ -5,13 +5,16 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "./api";
 import { Canvas } from "./Canvas";
+import { CapabilitiesPanel } from "./CapabilitiesPanel";
 import { CodeDrawer } from "./CodeDrawer";
 import { useChrome } from "./chrome";
+import { downloadZip } from "./exportZip";
 import { FlowPanel } from "./FlowPanel";
 import { FlowView } from "./FlowView";
 import { Inspector } from "./Inspector";
 import { PairingQr } from "./PairingQr";
 import { Palette } from "./Palette";
+import { Simulator } from "./Simulator";
 import { StatePanel } from "./StatePanel";
 import { useEditor } from "./store";
 import { useSync } from "./sync";
@@ -147,7 +150,7 @@ export function Editor() {
           <Link to="/login">Sign in</Link>
         )}
         <fieldset className="seg" aria-label="View">
-          {(["design", "flow"] as const).map((v) => (
+          {(["design", "flow", "run"] as const).map((v) => (
             <button
               key={v}
               type="button"
@@ -155,10 +158,23 @@ export function Editor() {
               aria-pressed={view === v}
               onClick={() => setView(v)}
             >
-              {v === "design" ? "Design" : "Flow"}
+              {v === "design" ? "Design" : v === "flow" ? "Flow" : "Run"}
             </button>
           ))}
         </fieldset>
+        <Button
+          onClick={() => {
+            const errors = issues.filter((i) => i.severity === "error").length;
+            const name = downloadZip(doc);
+            setNotice(
+              errors
+                ? `Exported ${name}, but ${errors} error${errors === 1 ? "" : "s"} in the flow lint may stop it from building.`
+                : `Exported ${name}.`,
+            );
+          }}
+        >
+          Export ZIP
+        </Button>
         <Button onClick={() => setDrawer((d) => !d)} aria-pressed={drawer}>
           Code
         </Button>
@@ -179,7 +195,9 @@ export function Editor() {
           ))}
         </ul>
       </nav>
-      <main className="main">{view === "flow" ? <FlowView /> : <Canvas />}</main>
+      <main className="main">
+        {view === "flow" ? <FlowView /> : view === "run" ? <Simulator /> : <Canvas />}
+      </main>
       <aside className="side" aria-label="Properties">
         <Tabs
           value={rightTab}
@@ -188,6 +206,7 @@ export function Editor() {
             { value: "inspector", label: "Inspector", content: <Inspector /> },
             { value: "state", label: "State", content: <StatePanel /> },
             { value: "flow", label: "Flow", content: <FlowPanel /> },
+            { value: "access", label: "Access", content: <CapabilitiesPanel /> },
             { value: "theme", label: "Theme", content: <ThemePanel /> },
           ]}
         />

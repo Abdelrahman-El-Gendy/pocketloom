@@ -1,0 +1,110 @@
+import { fitly, fitlyFlow, fitlyStateful } from "@pocketloom/ppm";
+import { describe, expect, it } from "vitest";
+import {
+  answerPrompt,
+  back,
+  canGoBack,
+  createSim,
+  currentFrame,
+  dispatch,
+  liveVars,
+  selectTab,
+  tabBar,
+} from "./index";
+
+const START_BTN = "nd_home_b";
+
+describe("simulator", () => {
+  it("starts on the start screen with initial state", () => {
+    const s = createSim(fitlyStateful);
+    expect(currentFrame(s)?.screenId).toBe("scr_home");
+    expect(s.vars).toEqual({ name: "Ana", count: 0, done: false });
+  });
+
+  it("runs setState actions in order, each seeing the previous result", () => {
+    let s = createSim(fitlyStateful);
+    s = dispatch(fitlyStateful, s, START_BTN);
+    expect(s.vars.count).toBe(1);
+    // The button also asks for the camera; the dialog must be answered before the next tap counts.
+    expect(s.prompt?.capability).toBe("camera");
+    s = answerPrompt(s, true);
+    s = dispatch(fitlyStateful, s, START_BTN);
+    s = dispatch(fitlyStateful, s, START_BTN);
+    expect(s.vars).toMatchObject({ count: 3, done: true });
+    expect(s.prompt).toBeNull();
+  });
+
+  it("navigates and goes back", () => {
+    let s = createSim(fitly);
+    s = dispatch(fitly, s, START_BTN);
+    expect(currentFrame(s)?.screenId).toBe("scr_workout");
+    expect(canGoBack(s)).toBe(true);
+    s = back(s);
+    expect(currentFrame(s)?.screenId).toBe("scr_home");
+    expect(back(s)).toBe(s);
+  });
+
+  it("passes route args evaluated against live state, readable as route vars", () => {
+    let s = createSim(fitlyFlow);
+    // answer the camera prompt that the fixture's button raises first, then it navigates on the next tap
+    s = dispatch(fitlyFlow, s, START_BTN);
+    expect(s.prompt?.capability).toBe("camera");
+    s = answerPrompt(s, true);
+    s = dispatch(fitlyFlow, s, START_BTN);
+    expect(s.permissions.camera).toBe("granted");
+    const top = currentFrame(s);
+    expect(top?.screenId).toBe("scr_detail");
+    expect(top?.args).toEqual({ id: String(s.vars.count) });
+    expect(liveVars(fitlyFlow, s).find((v) => v.name === "route.id")?.initial).toBe(top?.args.id);
+  });
+
+  it("a permission dialog blocks input until answered, and denial is remembered", () => {
+    let s = createSim(fitlyFlow);
+    s = dispatch(fitlyFlow, s, START_BTN);
+    const blocked = dispatch(fitlyFlow, s, START_BTN);
+    expect(blocked).toBe(s);
+    s = answerPrompt(s, false);
+    expect(s.permissions.camera).toBe("denied");
+    expect(s.prompt).toBeNull();
+  });
+
+  it("bad actions are logged, never thrown, and leave state alone", () => {
+    const d = structuredClone(fitlyStateful);
+    const btn = d.screens[0]!.root.children.find((n) => n.id === START_BTN)!;
+    btn.events.onClick = [
+      { type: "setState", variable: "count", value: "'oops'" },
+      { type: "setState", variable: "nope", value: "1" },
+      { type: "navigate", to: "ghost" },
+    ];
+    const s = dispatch(d, createSim(d), START_BTN);
+    expect(s.vars.count).toBe(0);
+    expect(s.log.length).toBe(3);
+    expect(currentFrame(s)?.screenId).toBe("scr_home");
+  });
+
+  it("requesting a capability that is off is reported, not prompted", () => {
+    const d = structuredClone(fitlyStateful);
+    d.capabilities = [];
+    const s = dispatch(d, createSim(d), START_BTN);
+    expect(s.prompt).toBeNull();
+    expect(s.log.join()).toContain("not enabled");
+  });
+
+  it("tab bar follows the generated rule and tab selection resets the stack", () => {
+    const s = createSim(fitlyFlow);
+    expect(tabBar(fitlyFlow, s)?.map((t) => t.label)).toEqual(["Home", "Stats", "Profile"]);
+    const t = selectTab(fitlyFlow, s, "scr_stats");
+    expect(currentFrame(t)?.screenId).toBe("scr_stats");
+    expect(t.stack).toHaveLength(1);
+    expect(tabBar(fitly, createSim(fitly))).toBeNull();
+    const detail = { ...s, stack: [...s.stack, { screenId: "scr_detail", args: { id: "1" } }] };
+    expect(tabBar(fitlyFlow, detail)).toBeNull();
+  });
+
+  it("is pure: dispatch never mutates its input", () => {
+    const s = createSim(fitlyStateful);
+    const copy = structuredClone(s);
+    dispatch(fitlyStateful, s, START_BTN);
+    expect(s).toEqual(copy);
+  });
+});

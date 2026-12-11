@@ -193,3 +193,27 @@ describe("flow commands", () => {
     );
   });
 });
+
+describe("capability reasons", () => {
+  it("sets, trims and clears a reason, undoably", () => {
+    const base = apply(fitly, {
+      type: "toggleCapability",
+      capability: "camera",
+      enabled: true,
+    }).doc;
+    const r = apply(base, {
+      type: "setCapabilityReason",
+      capability: "camera",
+      reason: "  Scan meals  ",
+    });
+    expect(r.doc.capabilities.find((c) => c.id === "camera")?.reason).toBe("Scan meals");
+    expect(
+      apply(r.doc, {
+        type: "setCapabilityReason",
+        capability: "camera",
+        reason: " ",
+      }).doc.capabilities.find((c) => c.id === "camera"),
+    ).not.toHaveProperty("reason");
+    expect(apply(r.doc, r.inverse).doc).toEqual(base);
+  });
+});

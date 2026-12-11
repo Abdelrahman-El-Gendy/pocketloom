@@ -152,3 +152,27 @@ describe("flow-lint: tabs and route params", () => {
     expect(rules(f)).toContain("dangling-tab");
   });
 });
+
+describe("flow-lint: capabilities", () => {
+  const on = (id: "camera" | "push" | "biometrics", reason?: string) => {
+    const d = structuredClone(fitly);
+    d.capabilities = [{ id, enabled: true, ...(reason ? { reason } : {}) }];
+    return d;
+  };
+  it("camera needs a reason; push and biometrics do not", () => {
+    expect(rules(on("camera"))).toContain("missing-permission-reason");
+    expect(rules(on("camera", "Scan meals"))).not.toContain("missing-permission-reason");
+    expect(rules(on("push"))).not.toContain("missing-permission-reason");
+    expect(rules(on("biometrics"))).not.toContain("missing-permission-reason");
+  });
+  it("warns when an askable capability is never requested, not for biometrics", () => {
+    expect(rules(on("camera", "x"))).toContain("capability-never-requested");
+    expect(rules(on("biometrics"))).not.toContain("capability-never-requested");
+    const d = on("camera", "x");
+    d.screens[0]!.root.children.find((n) => n.id === "nd_home_b")!.events.onClick!.push({
+      type: "requestPermission",
+      capability: "camera",
+    });
+    expect(rules(d)).not.toContain("capability-never-requested");
+  });
+});

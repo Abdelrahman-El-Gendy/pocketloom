@@ -10,6 +10,7 @@ import { getSpec } from "@pocketloom/component-specs";
 import { routeParams, routeVars } from "@pocketloom/expression";
 import {
   type Action,
+  capabilityInfo,
   type PpmNode,
   type Project,
   resolveTheme,
@@ -194,6 +195,135 @@ function screenFiles(doc: Project, s: Screen, name: string, ctx0: Ctx, out: VFS,
       `fun ${name}Screen(navigator: Navigator, vm: ${name}ViewModel = remember { ${name}ViewModel() }) {`,
       ...body.map((l) => l.slice(4)),
       "}",
+    ].join("\n"),
+  );
+}
+
+/** Text for an iOS usage-description key: the capability's reason, or a plain fallback. */
+const reasonFor = (doc: Project, id: string, fallback: string): string =>
+  doc.capabilities.find((c) => c.id === id)?.reason?.trim() || fallback;
+
+/** The Xcode host (xcodegen), its Info.plist strings, and the iOS side of "Ask for permission". */
+function iosFiles(doc: Project, pkg: string, out: VFS) {
+  const on = new Set(doc.capabilities.filter((c) => c.enabled).map((c) => c.id));
+  const plist: [string, string][] = doc.capabilities
+    .filter((c) => c.enabled && capabilityInfo(c.id).iosKey)
+    .map((c) => {
+      const info = capabilityInfo(c.id);
+      return [
+        info.iosKey as string,
+        reasonFor(doc, c.id, `This app uses ${info.label.toLowerCase()}.`),
+      ];
+    });
+  const display = JSON.stringify([...doc.name].filter((ch) => ch.charCodeAt(0) >= 32).join(""));
+  out.set(
+    "iosApp/project.yml",
+    [
+      "name: iosApp",
+      "options:",
+      `  bundleIdPrefix: ${pkg.split(".").slice(0, -1).join(".") || pkg}`,
+      '  deploymentTarget: { iOS: "16.0" }',
+      "settings:",
+      "  base:",
+      '    SWIFT_VERSION: "5.0"',
+      "    ENABLE_USER_SCRIPT_SANDBOXING: NO",
+      "targets:",
+      "  iosApp:",
+      "    type: application",
+      "    platform: iOS",
+      "    sources: [iosApp]",
+      "    info:",
+      "      path: iosApp/Info.plist",
+      "      properties:",
+      `        CFBundleDisplayName: ${display}`,
+      "        UILaunchScreen: {}",
+      "        CADisableMinimumFrameDurationOnPhone: true",
+      ...plist.map(([k, v]) => `        ${k}: ${JSON.stringify(v)}`),
+      ...(on.has("push") || on.has("notifications")
+        ? ["        UIBackgroundModes: [remote-notification]"]
+        : []),
+      "    settings:",
+      "      base:",
+      `        PRODUCT_BUNDLE_IDENTIFIER: ${pkg}`,
+      "        GENERATE_INFOPLIST_FILE: NO",
+      '        FRAMEWORK_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"',
+      '        OTHER_LDFLAGS: "$(inherited) -framework Shared"',
+      "    preBuildScripts:",
+      "      - name: Build Kotlin framework",
+      "        basedOnDependencyAnalysis: false",
+      "        script: |",
+      '          cd "$SRCROOT/.."',
+      "          ./gradlew :shared:embedAndSignAppleFrameworkForXcode",
+    ].join("\n"),
+  );
+  out.set(
+    "iosApp/iosApp/iOSApp.swift",
+    "import SwiftUI\n\n@main\nstruct iOSApp: App {\n    var body: some Scene {\n        WindowGroup { ContentView() }\n    }\n}\n",
+  );
+  out.set(
+    "iosApp/iosApp/ContentView.swift",
+    [
+      "import SwiftUI",
+      "import Shared",
+      "",
+      "struct ComposeView: UIViewControllerRepresentable {",
+      "    func makeUIViewController(context: Context) -> UIViewController {",
+      "        MainViewControllerKt.MainViewController()",
+      "    }",
+      "    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}",
+      "}",
+      "",
+      "struct ContentView: View {",
+      "    var body: some View {",
+      "        // Compose draws edge to edge and handles insets itself.",
+      "        ComposeView().ignoresSafeArea()",
+      "    }",
+      "}",
+      "",
+    ].join("\n"),
+  );
+  const asks: string[] = [];
+  const imports = new Set<string>();
+  if (on.has("camera")) {
+    imports.add("platform.AVFoundation.AVCaptureDevice");
+    imports.add("platform.AVFoundation.AVMediaTypeVideo");
+    imports.add("platform.AVFoundation.requestAccessForMediaType");
+    asks.push(
+      '            "camera" -> AVCaptureDevice.requestAccessForMediaType(AVMediaTypeVideo) { _ -> }',
+    );
+  }
+  if (on.has("location")) {
+    imports.add("platform.CoreLocation.CLLocationManager");
+    asks.push('            "location" -> locationManager.requestWhenInUseAuthorization()');
+  }
+  if (on.has("push") || on.has("notifications")) {
+    imports.add("platform.UserNotifications.UNAuthorizationOptionAlert");
+    imports.add("platform.UserNotifications.UNAuthorizationOptionBadge");
+    imports.add("platform.UserNotifications.UNAuthorizationOptionSound");
+    imports.add("platform.UserNotifications.UNUserNotificationCenter");
+    asks.push(
+      '            "push", "notifications" -> UNUserNotificationCenter.currentNotificationCenter()',
+      "                .requestAuthorizationWithOptions(UNAuthorizationOptionAlert or UNAuthorizationOptionBadge or UNAuthorizationOptionSound) { _, _ -> }",
+    );
+  }
+  out.set(
+    `shared/src/iosMain/kotlin/${pkg.replace(/\./g, "/")}/IosPermissions.kt`,
+    [
+      `package ${pkg}`,
+      "",
+      ...[...imports].sort().map((i) => `import ${i}`),
+      ...(imports.size ? [""] : []),
+      "/** iOS side of `Ask for permission` actions. Usage strings live in iosApp/project.yml. */",
+      ...(on.has("location") ? ["private val locationManager = CLLocationManager()", ""] : []),
+      "fun installIosPermissions() {",
+      "    Permissions.handler = { capability ->",
+      "        when (capability) {",
+      ...asks,
+      "            else -> {}",
+      "        }",
+      "    }",
+      "}",
+      "",
     ].join("\n"),
   );
 }
@@ -427,19 +557,12 @@ export const composeTarget: CodegenTarget = {
     );
     out.set(
       "shared/src/iosMain/kotlin/MainViewController.kt",
-      `import androidx.compose.ui.window.ComposeUIViewController\nimport ${pkg}.App\n\nfun MainViewController() = ComposeUIViewController { App() }\n`,
+      `import androidx.compose.ui.window.ComposeUIViewController\nimport ${pkg}.App\nimport ${pkg}.installIosPermissions\n\nfun MainViewController() = ComposeUIViewController { installIosPermissions(); App() }\n`,
     );
+    iosFiles(doc, pkg, out);
 
     const perms = doc.capabilities.filter((c) => c.enabled);
-    const manifestPerms = perms.flatMap((c) =>
-      c.id === "camera"
-        ? ["android.permission.CAMERA"]
-        : c.id === "location"
-          ? ["android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION"]
-          : c.id === "notifications" || c.id === "push"
-            ? ["android.permission.POST_NOTIFICATIONS"]
-            : [],
-    );
+    const manifestPerms = perms.flatMap((c) => capabilityInfo(c.id).android);
     const manifestPermList = [...new Set(manifestPerms)];
     const hasTextField = doc.screens.some((sc) => containsType(sc.root, "TextField"));
     out.set(
@@ -625,7 +748,7 @@ export const composeTarget: CodegenTarget = {
     out.set(".gitignore", ".gradle\nbuild\nlocal.properties\n.idea\n*.keystore\n.env\n");
     out.set(
       "README.md",
-      `# ${doc.name}\n\nGenerated by Pocketloom. No Pocketloom runtime dependency.\n\n\`\`\`\n./gradlew :androidApp:assembleDebug\n\`\`\`\n`,
+      `# ${doc.name}\n\nGenerated by Pocketloom. No Pocketloom runtime dependency.\n\nNeeds JDK 17+ and Gradle 9+ (once, to create the wrapper). Android Studio sets up the Android SDK path; on the command line set ANDROID_HOME.\n\n\`\`\`\ngradle wrapper\n./gradlew :androidApp:assembleDebug\n\`\`\`\n\n## iOS (on a Mac)\n\n\`\`\`\nbrew install xcodegen\ncd iosApp && xcodegen generate && open iosApp.xcodeproj\n\`\`\`\n\nPush notifications on a device also need an Apple developer account and the Push Notifications capability.\n`,
     );
     return out;
   },

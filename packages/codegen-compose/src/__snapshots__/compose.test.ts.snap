@@ -203,3 +203,32 @@ private fun ScreenHost(navigator: Navigator) {
 }
 "
 `;
+
+exports[`iOS host > the shared iOS entry point installs the permission handler 1`] = `
+"package com.example.fitly
+
+import platform.AVFoundation.AVCaptureDevice
+import platform.AVFoundation.AVMediaTypeVideo
+import platform.AVFoundation.requestAccessForMediaType
+import platform.CoreLocation.CLLocationManager
+import platform.UserNotifications.UNAuthorizationOptionAlert
+import platform.UserNotifications.UNAuthorizationOptionBadge
+import platform.UserNotifications.UNAuthorizationOptionSound
+import platform.UserNotifications.UNUserNotificationCenter
+
+/** iOS side of \`Ask for permission\` actions. Usage strings live in iosApp/project.yml. */
+private val locationManager = CLLocationManager()
+
+fun installIosPermissions() {
+    Permissions.handler = { capability ->
+        when (capability) {
+            "camera" -> AVCaptureDevice.requestAccessForMediaType(AVMediaTypeVideo) { _ -> }
+            "location" -> locationManager.requestWhenInUseAuthorization()
+            "push", "notifications" -> UNUserNotificationCenter.currentNotificationCenter()
+                .requestAuthorizationWithOptions(UNAuthorizationOptionAlert or UNAuthorizationOptionBadge or UNAuthorizationOptionSound) { _, _ -> }
+            else -> {}
+        }
+    }
+}
+"
+`;

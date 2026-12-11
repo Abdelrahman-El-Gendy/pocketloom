@@ -18,8 +18,8 @@ export interface EditorState {
   /** Active tab of the right-hand panel. Selecting a node switches it to the inspector. */
   rightTab: string;
   /** Center area: the device canvas or the screen-flow graph. */
-  view: "design" | "flow";
-  setView: (v: "design" | "flow") => void;
+  view: "design" | "flow" | "run";
+  setView: (v: "design" | "flow" | "run") => void;
   /** The screen selected in the flow graph (null = the start screen). */
   flowScreenId: string | null;
   selectFlowScreen: (id: string | null) => void;

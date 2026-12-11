@@ -28,6 +28,10 @@ Tokens live in `packages/tokens/src/pocketloom.css`. Editor chrome (Layer A: `--
 
 When changing what the generator emits for Android, consult these first: `edge-to-edge` (insets, IME), `android-permissions-security` (manifest and runtime-permission flow), `camerax` (Camera capability), `navigation-3` (navigation code), `adaptive` (tablet/foldable), `jetpack-compose-performance`, `testing-setup`, `android-cli`. `agp-9-upgrade` excludes KMP projects, so it does not apply here.
 
+## iOS skills (installed in `~/.claude/skills`)
+
+When changing the iOS host (`apps/companion/iosApp`) or anything the generator emits for iOS, consult: `swiftui-pro` and `swiftui-expert-skill` (SwiftUI), `swiftui-uikit-interop` (hosting the Compose view controller, `UIKitView`), `push-notifications`, `permissionkit` (Info.plist usage strings, permission flow), `vision-framework` (barcode/QR), `swift-concurrency`, `swift-testing-expert`, `ios-simulator`, `ios-accessibility`, `swift-security`, `app-store-review`. The iOS UI is Compose Multiplatform, so SwiftUI guidance applies only to the thin host and native interop.
+
 ## Local environment gotchas
 
 - Port 8081 is taken by an unrelated Java process: run the API with `PORT=8082`. Do not kill it.

@@ -6,6 +6,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "./api";
 import { Canvas } from "./Canvas";
 import { CodeDrawer } from "./CodeDrawer";
+import { useChrome } from "./chrome";
 import { Inspector } from "./Inspector";
 import { useEditor } from "./store";
 import { useSync } from "./sync";
@@ -32,6 +33,7 @@ export function Editor() {
   const [preview, setPreview] = useState<{ code: string; wsUrl: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   useSync();
+  const chrome = useChrome();
   useEffect(() => {
     api
       .me()
@@ -62,12 +64,26 @@ export function Editor() {
   return (
     <div className="shell">
       <header className="topbar">
-        <strong>Pocketloom</strong>
+        <span className="brand">Pocketloom</span>
         <span className="muted">{doc.name}</span>
         <span className="spacer" />
-        <span data-testid="save-state" className="muted" role="status">
+        <span data-testid="save-state" data-state={saveState} className="save-state" role="status">
           {SAVE_LABEL[saveState]}
         </span>
+        <IconButton
+          label={chrome.mode === "light" ? "Switch to dark theme" : "Switch to light theme"}
+          onClick={chrome.toggleMode}
+        >
+          {chrome.mode === "light" ? "☾" : "☀"}
+        </IconButton>
+        <IconButton
+          label={
+            chrome.density === "comfortable" ? "Use compact density" : "Use comfortable density"
+          }
+          onClick={chrome.toggleDensity}
+        >
+          ⇕
+        </IconButton>
         <IconButton label="Undo" disabled={!canUndo} onClick={undo}>
           ↶
         </IconButton>

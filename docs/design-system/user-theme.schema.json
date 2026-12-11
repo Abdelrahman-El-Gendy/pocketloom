@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pocketloom user theme (Layer B)",
+  "description": "The structure users edit in the Theme editor. Rendered only on the canvas, simulator and exported code. Never reads Layer A tokens.",
+  "type": "object",
+  "required": ["colors", "typography", "shapes", "spacing"],
+  "properties": {
+    "colors": {
+      "type": "object",
+      "description": "Light/dark pairs per role",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["light", "dark"],
+        "properties": {
+          "light": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "dark": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          }
+        }
+      }
+    },
+    "typography": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["font", "size", "weight"],
+        "properties": {
+          "font": {
+            "type": "string",
+            "description": "'platform' uses SF Pro / Roboto"
+          },
+          "size": {
+            "type": "number"
+          },
+          "weight": {
+            "type": "integer"
+          },
+          "lineHeight": {
+            "type": "number"
+          },
+          "tracking": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "shapes": {
+      "type": "object",
+      "properties": {
+        "sm": {
+          "type": "number"
+        },
+        "md": {
+          "type": "number"
+        },
+        "lg": {
+          "type": "number"
+        },
+        "full": {
+          "const": 999
+        }
+      }
+    },
+    "spacing": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    },
+    "elevation": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "y": {
+            "type": "number"
+          },
+          "blur": {
+            "type": "number"
+          },
+          "opacity": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "platformStyle": {
+      "enum": ["material", "cupertino", "neutral", "adaptive"],
+      "default": "adaptive"
+    }
+  }
+}

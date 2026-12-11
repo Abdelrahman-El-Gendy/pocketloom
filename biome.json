@@ -33,7 +33,8 @@
       "!.turbo",
       "!**/.turbo",
       "!.changeset",
-      "!apps/web/e2e/*.png"
+      "!apps/web/e2e/*.png",
+      "!**/pocketloom.css"
     ]
   }
 }

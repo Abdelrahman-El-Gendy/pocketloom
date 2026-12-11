@@ -5,12 +5,12 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./tokens.css": "./src/tokens.css"
+    "./tokens.css": "./src/pocketloom.css"
   },
   "scripts": {
     "typecheck": "tsc -p .",
     "test": "vitest run --passWithNoTests",
-    "build": "tsx src/build.ts && tsc -p ."
+    "build": "tsc -p ."
   },
   "dependencies": {}
 }

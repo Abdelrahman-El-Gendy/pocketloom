@@ -4,6 +4,9 @@ import type { CSSProperties, ReactNode } from "react";
 import { memo } from "react";
 
 export type PlatformStyle = "material" | "cupertino" | "neutral";
+/** Platform fonts for the user's app (design system: never the chrome's fonts). */
+export const PLATFORM_FONT =
+  '-apple-system, "SF Pro Text", Roboto, "Segoe UI", system-ui, sans-serif';
 export const DEVICE = { width: 390, height: 844, safeTop: 47, safeBottom: 34 } as const;
 
 const s = (v: unknown, d = ""): string => (typeof v === "string" ? v : v == null ? d : String(v));
@@ -20,7 +23,7 @@ const NodeView = memo(function NodeView({ node, ctx }: { node: PpmNode; ctx: Ren
   const spec = getSpec(node.type);
   const sel = ctx.selectedId === node.id;
   const base: CSSProperties = {
-    outline: sel ? "2px solid var(--pl-accent, #4f46e5)" : undefined,
+    outline: sel ? "2px solid var(--sel, #d97706)" : undefined,
     outlineOffset: -2,
     padding: n(p.padding) || undefined,
   };
@@ -73,7 +76,7 @@ const NodeView = memo(function NodeView({ node, ctx }: { node: PpmNode; ctx: Ren
             ...base,
             padding: n(p.padding, 12),
             borderRadius: 12,
-            background: "var(--pl-surface,#f6f7f9)",
+            background: "var(--ppm-surface,#f3f4f6)",
             boxShadow: "0 1px 3px #0002",
           }}
         >
@@ -221,7 +224,7 @@ export function DeviceFrame({ children, label }: { children: ReactNode; label?: 
         margin: 0,
         width: DEVICE.width,
         height: DEVICE.height,
-        border: "10px solid #111",
+        border: "10px solid var(--bezel, #1c1c24)",
         borderRadius: 44,
         overflow: "hidden",
         background: "#fff",
@@ -263,7 +266,14 @@ export function ScreenView({
   return (
     <DeviceFrame label={screen.name}>
       <div
-        style={{ ...themeVars(doc), minHeight: "100%", background: "var(--ppm-background,#fff)" }}
+        style={{
+          ...themeVars(doc),
+          minHeight: "100%",
+          background: "var(--ppm-background,#fff)",
+          // Layer B isolation: the user's app never inherits the editor chrome's colour or font.
+          color: "var(--ppm-on-background,#111827)",
+          fontFamily: PLATFORM_FONT,
+        }}
       >
         <NodeView node={screen.root} ctx={full} />
       </div>

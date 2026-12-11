@@ -1,6 +1,7 @@
 import { composeTarget } from "@pocketloom/codegen-compose";
 import { generate } from "@pocketloom/codegen-core";
 import { useMemo, useState } from "react";
+import { highlightKotlin } from "./highlight";
 import { useEditor } from "./store";
 
 export function CodeDrawer() {
@@ -32,7 +33,7 @@ export function CodeDrawer() {
       </select>
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable code region must be keyboard focusable */}
       <pre data-testid="code-view" tabIndex={0}>
-        {files.get(active) ?? ""}
+        {highlightKotlin(files.get(active) ?? "")}
       </pre>
     </div>
   );

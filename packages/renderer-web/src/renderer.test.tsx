@@ -18,3 +18,10 @@ it("calls onSelect", () => {
   screen.getByText("Welcome back!").click();
   expect(id).toBe("nd_home_t");
 });
+
+it("isolates the user's app from editor chrome colour and font (Layer B)", () => {
+  const { container } = render(<ScreenView screen={fitly.screens[0]!} doc={fitly} ctx={{}} />);
+  const root = container.querySelector("[data-node-id]")!.parentElement as HTMLElement;
+  expect(root.style.color).toContain("--ppm-on-background");
+  expect(root.style.fontFamily).toContain("system-ui");
+});

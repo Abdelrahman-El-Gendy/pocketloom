@@ -1,3 +1,8 @@
+import "@fontsource/cormorant-garamond/500.css";
+import "@fontsource/cormorant-garamond/600.css";
+import "@fontsource/lora/400.css";
+import "@fontsource/lora/600.css";
+import "@fontsource/jetbrains-mono/400.css";
 import "@pocketloom/tokens/tokens.css";
 import "@pocketloom/ui/ui.css";
 import "./app.css";

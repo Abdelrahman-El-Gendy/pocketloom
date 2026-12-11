@@ -3,7 +3,6 @@ package dev.pocketloom.companion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,7 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -142,20 +140,15 @@ public fun App(
                 }
                 return@Surface
             }
+            (session as? Session.Live)?.let { live ->
+                LivePreview(live.doc, live.rev, onDisconnect = { session = Session.Idle })
+                return@Surface
+            }
             Column(
                 Modifier.safeDrawingPadding().padding(16.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (val s = session) {
-                    is Session.Live -> {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${s.doc.name} · rev ${s.rev}", style = MaterialTheme.typography.labelMedium)
-                            TextButton(onClick = { session = Session.Idle }) { Text("Disconnect") }
-                        }
-                        val nav = remember(s.doc.startScreenId) { Navigator(s.doc.startScreenId) }
-                        val screen = s.doc.screen(nav.current) ?: s.doc.screen(s.doc.startScreenId)
-                        if (screen != null) PpmNodeView(screen.root, nav) else Text("This project has no screens yet.")
-                    }
                     else -> {
                         Text("Pocketloom", style = MaterialTheme.typography.headlineMedium)
                         Text("Scan the QR code in the editor's Preview dialog, or enter the 6-character code.")

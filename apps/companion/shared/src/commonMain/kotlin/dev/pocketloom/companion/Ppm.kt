@@ -15,6 +15,17 @@ import kotlinx.serialization.json.jsonPrimitive
 internal sealed interface PpmAction {
     data class Navigate(
         val toScreenId: String,
+        /** Route parameter values as expressions. */
+        val args: Map<String, String> = emptyMap(),
+    ) : PpmAction
+
+    data class SetState(
+        val variable: String,
+        val value: String,
+    ) : PpmAction
+
+    data class RequestPermission(
+        val capability: String,
     ) : PpmAction
 
     data object GoBack : PpmAction
@@ -55,11 +66,26 @@ internal data class PpmScreen(
     val root: PpmNode,
 )
 
+internal data class PpmVar(
+    val name: String,
+    val type: String,
+    val initial: Any,
+)
+
+internal data class PpmTab(
+    val screenId: String,
+    val label: String,
+)
+
 internal data class PpmDoc(
     val name: String,
     val startScreenId: String,
     val screens: List<PpmScreen>,
     val tokens: Map<String, String>,
+    val state: List<PpmVar> = emptyList(),
+    val tabs: List<PpmTab> = emptyList(),
+    /** Enabled capabilities and their user-facing reasons. */
+    val capabilities: Map<String, String> = emptyMap(),
 ) {
     fun screen(id: String): PpmScreen? = screens.firstOrNull { it.id == id }
 }
@@ -114,11 +140,45 @@ internal object PpmInterpreter {
                 ?.jsonObject
                 ?.mapValues { it.value.jsonPrimitive.content }
                 .orEmpty()
+        val nav = o["navigation"]?.jsonObject
+        val tabs =
+            if (nav?.get("type")?.jsonPrimitive?.contentOrNull == "tabs") {
+                (nav["tabs"] as? JsonArray).orEmpty().map {
+                    val t = it.jsonObject
+                    val id = t.str("screenId")
+                    PpmTab(id, t.str("label").ifEmpty { screens.firstOrNull { s -> s.id == id }?.name.orEmpty() })
+                }
+            } else {
+                emptyList()
+            }
+        val state =
+            (o["state"] as? JsonArray).orEmpty().map {
+                val v = it.jsonObject
+                val type = v.str("type")
+                val raw = v["initial"] as? JsonPrimitive
+                val initial: Any =
+                    when (type) {
+                        "number" -> raw?.doubleOrNull ?: 0.0
+                        "boolean" -> raw?.booleanOrNull ?: false
+                        else -> raw?.contentOrNull?.takeIf { raw.isString } ?: ""
+                    }
+                PpmVar(v.str("name"), type, initial)
+            }
+        val caps =
+            (o["capabilities"] as? JsonArray)
+                .orEmpty()
+                .map { it.jsonObject }
+                .filter {
+                    it["enabled"]?.jsonPrimitive?.booleanOrNull == true
+                }.associate { it.str("id") to it.str("reason") }
         return PpmDoc(
             name = o["name"]?.jsonPrimitive?.contentOrNull ?: "Untitled",
             startScreenId = start ?: screens.firstOrNull()?.id.orEmpty(),
             screens = screens,
             tokens = tokens,
+            state = state,
+            tabs = tabs,
+            capabilities = caps,
         )
     }
 
@@ -148,8 +208,14 @@ internal object PpmInterpreter {
     private fun parseAction(e: JsonElement): PpmAction {
         val o = e.jsonObject
         return when (val t = o.str("type")) {
-            "navigate" -> PpmAction.Navigate(o.str("to"))
+            "navigate" ->
+                PpmAction.Navigate(
+                    o.str("to"),
+                    (o["args"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.content }.orEmpty(),
+                )
             "goBack" -> PpmAction.GoBack
+            "setState" -> PpmAction.SetState(o.str("variable"), o.str("value"))
+            "requestPermission" -> PpmAction.RequestPermission(o.str("capability"))
             else -> PpmAction.Unsupported(t)
         }
     }

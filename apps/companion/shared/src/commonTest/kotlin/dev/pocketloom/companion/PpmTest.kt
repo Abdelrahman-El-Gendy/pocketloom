@@ -17,7 +17,7 @@ class PpmTest {
        "screens":[
         {"id":"s1","name":"Home","route":"/home","root":{"id":"r","type":"Column","name":"Root","props":{"gap":4},"events":{},"children":[
            {"id":"t","type":"Text","name":"T","props":{"text":"$title","size":18},"events":{},"children":[]},
-           {"id":"b","type":"Button","name":"B","props":{"label":"Go"},"events":{"onClick":[{"type":"navigate","to":"s2"},{"type":"setState","variable":"x","value":"1"}]},"children":[]}
+           {"id":"b","type":"Button","name":"B","props":{"label":"Go"},"events":{"onClick":[{"type":"navigate","to":"s2"},{"type":"vibrate"}]},"children":[]}
            $extra
         ]}},
         {"id":"s2","name":"Two","route":"/two","root":{"id":"r2","type":"Column","name":"R2","props":{},"events":{},"children":[]}}

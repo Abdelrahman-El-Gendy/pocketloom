@@ -1,0 +1,26 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`codegen-compose > matches golden Home screen 1`] = `
+"package com.example.fitly.screens
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.fitly.Navigator
+import com.example.fitly.viewmodel.HomeViewModel
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(navigator: Navigator, vm: HomeViewModel = remember { HomeViewModel() }) {
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        TopAppBar(title = { Text("Fitly") })
+        Text(text = "Welcome back!", fontSize = 16.sp)
+        Button(onClick = { navigator.navigate("/workout") }) { Text("Start workout") }
+    }
+}
+"
+`;

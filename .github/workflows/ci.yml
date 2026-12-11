@@ -71,6 +71,6 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
-      - name: Interpreter tests + Android build + iOS framework
+      - name: ktlint + interpreter tests + Android build + iOS framework
         working-directory: apps/companion
-        run: ./gradlew :shared:jvmTest :androidApp:assembleDebug :shared:compileKotlinIosSimulatorArm64
+        run: ./gradlew ktlintCheck :shared:jvmTest :androidApp:assembleDebug :shared:compileKotlinIosSimulatorArm64

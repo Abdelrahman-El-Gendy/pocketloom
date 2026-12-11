@@ -27,16 +27,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-internal class Navigator(start: String) {
+internal class Navigator(
+    start: String,
+) {
     private val stack = mutableListOf(start)
     var current by mutableStateOf(start)
         private set
 
-    fun navigate(screenId: String) { stack.add(screenId); current = screenId }
-    fun back() { if (stack.size > 1) { stack.removeAt(stack.lastIndex); current = stack.last() } }
+    fun navigate(screenId: String) {
+        stack.add(screenId)
+        current = screenId
+    }
+
+    fun back() {
+        if (stack.size > 1) {
+            stack.removeAt(stack.lastIndex)
+            current = stack.last()
+        }
+    }
 }
 
-private fun run(actions: List<PpmAction>?, nav: Navigator) {
+private fun run(
+    actions: List<PpmAction>?,
+    nav: Navigator,
+) {
     actions.orEmpty().forEach {
         when (it) {
             is PpmAction.Navigate -> nav.navigate(it.toScreenId)
@@ -47,19 +61,33 @@ private fun run(actions: List<PpmAction>?, nav: Navigator) {
 }
 
 @Composable
-internal fun PpmNodeView(node: PpmNode, nav: Navigator) {
+internal fun PpmNodeView(
+    node: PpmNode,
+    nav: Navigator,
+) {
     val pad = node.number("padding").toInt().dp
     when (node.type) {
-        "Column", "List" -> Column(Modifier.padding(pad), verticalArrangement = Arrangement.spacedBy(node.number("gap", 8.0).dp)) {
-            node.children.forEach { PpmNodeView(it, nav) }
-        }
-        "Row" -> Row(Modifier.padding(pad), horizontalArrangement = Arrangement.spacedBy(node.number("gap", 8.0).dp)) {
-            node.children.forEach { PpmNodeView(it, nav) }
-        }
+        "Column", "List" ->
+            Column(Modifier.padding(pad), verticalArrangement = Arrangement.spacedBy(node.number("gap", 8.0).dp)) {
+                node.children.forEach { PpmNodeView(it, nav) }
+            }
+        "Row" ->
+            Row(Modifier.padding(pad), horizontalArrangement = Arrangement.spacedBy(node.number("gap", 8.0).dp)) {
+                node.children.forEach { PpmNodeView(it, nav) }
+            }
         "Box" -> Box(Modifier.padding(pad)) { node.children.forEach { PpmNodeView(it, nav) } }
-        "Card" -> Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(pad.coerceAtLeast(12.dp))) { node.children.forEach { PpmNodeView(it, nav) } } }
+        "Card" ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(pad.coerceAtLeast(12.dp))) { node.children.forEach { PpmNodeView(it, nav) } }
+            }
         "Text" -> Text(node.string("text"), fontSize = node.number("size", 16.0).sp)
-        "TopAppBar" -> Text(node.string("title"), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 12.dp))
+        "TopAppBar" ->
+            Text(
+                node.string("title"),
+                fontSize = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(vertical = 12.dp),
+            )
         "Button" -> {
             val onClick = { run(node.events["onClick"], nav) }
             val label: @Composable () -> Unit = { Text(node.string("label")) }

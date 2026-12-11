@@ -8,7 +8,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PpmTest {
-    private fun doc(title: String = "Hi", extra: String = "") = """
+    private fun doc(
+        title: String = "Hi",
+        extra: String = "",
+    ) = """
       {"name":"Fitly","theme":{"tokens":{"primary":"#4F46E5"}},
        "navigation":{"startScreen":"s1"},
        "screens":[
@@ -20,7 +23,11 @@ class PpmTest {
         {"id":"s2","name":"Two","route":"/two","root":{"id":"r2","type":"Column","name":"R2","props":{},"events":{},"children":[]}}
        ]}"""
 
-    private fun msg(type: String, rev: Int, title: String = "Hi") = """{"type":"$type","rev":$rev,"doc":${doc(title)}}"""
+    private fun msg(
+        type: String,
+        rev: Int,
+        title: String = "Hi",
+    ) = """{"type":"$type","rev":$rev,"doc":${doc(title)}}"""
 
     @Test fun parsesSnapshotIntoTree() {
         val m = PpmInterpreter.parseMessage(msg("snapshot", 1))
@@ -37,7 +44,12 @@ class PpmTest {
 
     @Test fun parsesActionsAndMarksUnknownAsUnsupported() {
         val m = PpmInterpreter.parseMessage(msg("snapshot", 1))!!
-        val actions = m.doc.screen("s1")!!.root.children[1].events.getValue("onClick")
+        val actions =
+            m.doc
+                .screen("s1")!!
+                .root.children[1]
+                .events
+                .getValue("onClick")
         assertEquals(PpmAction.Navigate("s2"), actions[0])
         assertIs<PpmAction.Unsupported>(actions[1])
     }
@@ -46,7 +58,13 @@ class PpmTest {
         val m = PpmInterpreter.parseMessage(msg("patch", 2, title = "Updated"))
         assertIs<PreviewMessage.Patch>(m)
         assertEquals(2, m.rev)
-        assertEquals("Updated", m.doc.screen("s1")!!.root.children[0].string("text"))
+        assertEquals(
+            "Updated",
+            m.doc
+                .screen("s1")!!
+                .root.children[0]
+                .string("text"),
+        )
     }
 
     @Test fun ignoresMalformedAndUnknownMessages() {
@@ -56,8 +74,13 @@ class PpmTest {
     }
 
     @Test fun unknownNodeTypesAndPropsDoNotBreakParsing() {
-        val extra = ""","""+"""{"id":"x","type":"HologramView","name":"X","props":{"weird":{"nested":1}},"events":{},"children":[]}"""
-        val m = PpmInterpreter.parseDoc(kotlinx.serialization.json.Json.parseToJsonElement(doc(extra = extra)).let { it as kotlinx.serialization.json.JsonObject })
+        val extra = """,""" + """{"id":"x","type":"HologramView","name":"X","props":{"weird":{"nested":1}},"events":{},"children":[]}"""
+        val m =
+            PpmInterpreter.parseDoc(
+                kotlinx.serialization.json.Json.parseToJsonElement(doc(extra = extra)).let {
+                    it as kotlinx.serialization.json.JsonObject
+                },
+            )
         val n = assertNotNull(m.screen("s1")).root.children.last()
         assertEquals("HologramView", n.type)
         assertTrue(n.props.isEmpty())

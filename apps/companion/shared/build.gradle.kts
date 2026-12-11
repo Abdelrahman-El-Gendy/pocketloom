@@ -8,9 +8,18 @@ plugins {
 
 kotlin {
     explicitApi()
-    androidLibrary { namespace = "dev.pocketloom.companion.shared"; compileSdk = 37; minSdk = 26 }
+    androidLibrary {
+        namespace = "dev.pocketloom.companion.shared"
+        compileSdk = 37
+        minSdk = 26
+    }
     jvm() // fast host-side tests for the interpreter
-    listOf(iosArm64(), iosSimulatorArm64()).forEach { it.binaries.framework { baseName = "Shared"; isStatic = true } }
+    listOf(iosArm64(), iosSimulatorArm64()).forEach {
+        it.binaries.framework {
+            baseName = "Shared"
+            isStatic = true
+        }
+    }
     sourceSets {
         commonMain.dependencies {
             implementation(compose.runtime)
@@ -22,8 +31,19 @@ kotlin {
             implementation(libs.serialization.json)
             implementation(libs.coroutines.core)
         }
-        androidMain.dependencies { implementation(libs.ktor.client.okhttp) }
+        androidMain.dependencies {
+            implementation(libs.ktor.client.okhttp)
+            implementation(libs.androidx.activity.compose)
+            implementation(libs.camerax.camera2)
+            implementation(libs.camerax.lifecycle)
+            implementation(libs.camerax.view)
+            implementation(libs.camerax.mlkit.vision)
+            implementation(libs.mlkit.barcode.scanning)
+        }
         iosMain.dependencies { implementation(libs.ktor.client.darwin) }
-        commonTest.dependencies { implementation(kotlin("test")); implementation(libs.coroutines.core) }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.coroutines.core)
+        }
     }
 }

@@ -48,9 +48,13 @@ export function createApi(f: Fetch = (...a) => fetch(...a), base = API_URL) {
     patchProject: (id: string, baseRev: number, ops: unknown[]) =>
       call<{ id: string; rev: number }>("PATCH", `/v1/projects/${id}`, { baseRev, ops }),
     createPreview: (projectId: string) =>
-      call<{ code: string; wsUrl: string; expiresInSec: number }>("POST", "/v1/preview/sessions", {
-        projectId,
-      }),
+      call<{ code: string; pairUrl: string; wsUrl: string; expiresInSec: number }>(
+        "POST",
+        "/v1/preview/sessions",
+        {
+          projectId,
+        },
+      ),
   };
 }
 export type Api = ReturnType<typeof createApi>;

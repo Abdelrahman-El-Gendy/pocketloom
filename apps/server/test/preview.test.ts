@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import WebSocket from "ws";
+import { buildApp } from "../src/app";
 import { login, setup } from "./helpers";
 
 let t: Awaited<ReturnType<typeof setup>>;
@@ -103,5 +104,38 @@ describe("preview relay", () => {
         })
       ).statusCode,
     ).toBe(404);
+  });
+
+  it("returns a pairing link the companion app can parse", async () => {
+    const cookie = await login(t.app, "pair@x.com");
+    const { id } = (
+      await t.app.inject({ method: "POST", url: "/v1/projects", headers: { cookie }, payload: {} })
+    ).json();
+    const make = async (app: typeof t.app) =>
+      (
+        await app.inject({
+          method: "POST",
+          url: "/v1/preview/sessions",
+          headers: { cookie },
+          payload: { projectId: id },
+        })
+      ).json();
+    const dflt = await make(t.app);
+    expect(dflt.pairUrl).toBe(
+      `pocketloom://pair?s=${encodeURIComponent("http://localhost:0")}&c=${dflt.code}`,
+    );
+
+    // A phone needs a reachable address: PUBLIC_API_URL overrides it, and a trailing slash is dropped.
+    const lan = await buildApp({
+      env: { ...t.env, PUBLIC_API_URL: "http://192.168.1.20:8082/" },
+      db: t.db,
+      redis: t.redis,
+    });
+    try {
+      const r = await make(lan);
+      expect(r.pairUrl).toBe(`pocketloom://pair?s=http%3A%2F%2F192.168.1.20%3A8082&c=${r.code}`);
+    } finally {
+      await lan.close();
+    }
   });
 });

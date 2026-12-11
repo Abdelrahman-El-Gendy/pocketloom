@@ -10,6 +10,9 @@ struct ComposeView: UIViewControllerRepresentable {
 
 struct ContentView: View {
     var body: some View {
-        ComposeView().ignoresSafeArea()
+        ComposeView()
+            .ignoresSafeArea()
+            // pocketloom://pair?... (system camera or Safari) hands the link to the shared app.
+            .onOpenURL { url in PairingInbox.shared.link = url.absoluteString }
     }
 }

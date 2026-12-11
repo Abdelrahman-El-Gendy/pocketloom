@@ -8,6 +8,7 @@ import { Canvas } from "./Canvas";
 import { CodeDrawer } from "./CodeDrawer";
 import { useChrome } from "./chrome";
 import { Inspector } from "./Inspector";
+import { PairingQr } from "./PairingQr";
 import { Palette } from "./Palette";
 import { StatePanel } from "./StatePanel";
 import { useEditor } from "./store";
@@ -19,6 +20,15 @@ const toItem = (n: PpmNode): TreeItem => ({
   label: `${n.name} · ${n.type}`,
   children: n.children.map(toItem),
 });
+/** The server address inside a pairing link, for display. */
+const pairServer = (link: string): string => {
+  try {
+    return new URL(link.replace(/^pocketloom:/, "https:")).searchParams.get("s") ?? "";
+  } catch {
+    return "";
+  }
+};
+
 const SAVE_LABEL = {
   saved: "Saved",
   saving: "Saving…",
@@ -33,7 +43,9 @@ export function Editor() {
   const { projectId } = useParams();
   const nav = useNavigate();
   const [user, setUser] = useState<string | null>(null);
-  const [preview, setPreview] = useState<{ code: string; wsUrl: string } | null>(null);
+  const [preview, setPreview] = useState<{ code: string; pairUrl: string; wsUrl: string } | null>(
+    null,
+  );
   const [notice, setNotice] = useState<string | null>(null);
   useSync();
   const chrome = useChrome();
@@ -169,15 +181,14 @@ export function Editor() {
         onOpenChange={(o) => !o && setPreview(null)}
         title="Preview on device"
       >
-        <p>Enter this code in the Pocketloom companion app (valid 10 minutes):</p>
-        <p
-          data-testid="preview-code"
-          style={{ fontSize: 32, letterSpacing: 6, fontFamily: "monospace" }}
-        >
+        {preview && <PairingQr value={preview.pairUrl} />}
+        <p>Scan this with the Pocketloom companion app, or type the code (valid 10 minutes):</p>
+        <p data-testid="preview-code" className="pair-code">
           {preview?.code}
         </p>
-        <p className="muted">
-          Android emulator server: http://10.0.2.2:8081 · iOS simulator: http://localhost:8081
+        <p className="muted" data-testid="pair-server">
+          Server the phone will connect to: {preview ? pairServer(preview.pairUrl) : ""}. A real
+          phone needs the server's LAN address (set PUBLIC_API_URL on the server).
         </p>
       </Dialog>
       {notice && (

@@ -25,5 +25,14 @@ test("sign in, save to cloud, autosave survives reload, preview code", async ({ 
 
   await page.getByRole("button", { name: "Preview on device" }).click();
   await expect(page.getByTestId("preview-code")).toHaveText(/^[A-Z2-9]{6}$/);
+  // The QR code encodes the same session as the typed code, in the shape the companion app parses.
+  const code = (await page.getByTestId("preview-code").textContent()) ?? "";
+  const qr = page.getByTestId("pairing-qr");
+  await expect(qr).toBeVisible();
+  const link = await qr.getAttribute("data-pair-url");
+  expect(link).toMatch(/^pocketloom:\/\/pair\?s=http[^&]+&c=/);
+  expect(link?.endsWith(`&c=${code}`)).toBe(true);
+  expect(await qr.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(100);
+  await expect(page.getByTestId("pair-server")).toContainText("http://localhost:");
   await page.screenshot({ path: "e2e/cloud.png" });
 });

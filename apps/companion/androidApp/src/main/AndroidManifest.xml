@@ -1,13 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Not required: devices without a camera can still type the pairing code. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Dev only: the relay is reached over plain ws:// on the emulator host (10.0.2.2). Remove for production. -->
     <application android:label="Pocketloom" android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="true" android:allowBackup="false">
-        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- pocketloom://pair?s=<server>&c=<CODE>, what the editor's QR code encodes -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="pocketloom" android:host="pair" />
             </intent-filter>
         </activity>
     </application>

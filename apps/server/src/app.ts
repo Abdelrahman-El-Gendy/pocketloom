@@ -301,8 +301,11 @@ export async function buildApp({ env, db, redis }: Deps) {
       const code = await hub.createSession(body.data.projectId, u);
       await redis.sadd(`previewproj:${body.data.projectId}`, code);
       await redis.expire(`previewproj:${body.data.projectId}`, 600);
+      const publicApi = (env.PUBLIC_API_URL ?? `http://localhost:${env.PORT}`).replace(/\/+$/, "");
       return reply.code(201).send({
         code,
+        // What the editor's QR code encodes; the companion app parses the same shape.
+        pairUrl: `pocketloom://pair?s=${encodeURIComponent(publicApi)}&c=${code}`,
         wsUrl: `${env.PUBLIC_WS_URL}/v1/preview/ws?code=${code}`,
         expiresInSec: 600,
       });

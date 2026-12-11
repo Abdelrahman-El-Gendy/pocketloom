@@ -8,6 +8,8 @@ const Env = z.object({
   SESSION_SECRET: z.string().min(32),
   CORS_ORIGINS: z.string().default("http://localhost:5173"),
   PUBLIC_WS_URL: z.string().default("ws://localhost:8081"),
+  /** Address a handset can reach this API at (LAN IP for a real phone). Defaults to localhost:PORT. */
+  PUBLIC_API_URL: z.string().url().optional(),
   DEV_RETURN_MAGIC_LINK: z.enum(["true", "false"]).default("false"),
   NODE_ENV: z.string().default("development"),
 });

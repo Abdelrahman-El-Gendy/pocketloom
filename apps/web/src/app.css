@@ -356,3 +356,16 @@ input[type="range"] {
 .pl-input[aria-invalid="true"] {
   border-color: var(--err);
 }
+
+.pair-code {
+  font-family: var(--font-mono);
+  font-size: 32px;
+  letter-spacing: 6px;
+  margin: 0;
+}
+.pairing-qr {
+  display: block;
+  margin: 0 auto;
+  border-radius: var(--r-3);
+  background: #fff;
+}

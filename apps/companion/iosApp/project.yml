@@ -17,6 +17,11 @@ targets:
         CFBundleDisplayName: Pocketloom
         UILaunchScreen: {}
         CADisableMinimumFrameDurationOnPhone: true
+        NSCameraUsageDescription: Pocketloom uses the camera to scan the pairing QR code shown in the editor.
+        # pocketloom://pair?s=<server>&c=<CODE>, what the editor's QR code encodes
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.pocketloom.companion.pair
+            CFBundleURLSchemes: [pocketloom]
         # Dev only: lets the app reach the relay on localhost over plain ws://
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
     settings:

@@ -29,3 +29,37 @@ describe("expression", () => {
     expect(() => typeCheck(parse("1 == 'a'"), {})).toThrow(/Cannot compare/);
   });
 });
+
+import { check, displayText, initialEnv, isBinding, literalText } from "./index";
+
+describe("bindings", () => {
+  const vars = [
+    { name: "name", type: "string" as const, initial: "Ana" },
+    { name: "count", type: "number" as const, initial: 2 },
+    { name: "on", type: "boolean" as const, initial: null },
+  ];
+  it("distinguishes bindings from literals, with == as the escape", () => {
+    expect(isBinding("=1+1")).toBe(true);
+    expect(isBinding("hello")).toBe(false);
+    expect(isBinding("==x")).toBe(false);
+    expect(literalText("==x")).toBe("=x");
+    expect(literalText("plain")).toBe("plain");
+  });
+  it("evaluates against initial state, with zero values for null initials", () => {
+    expect(initialEnv(vars)).toEqual({ name: "Ana", count: 2, on: false });
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: expression templates
+    expect(displayText("=`Hi ${$state.name} x${$state.count + 1}`", vars)).toBe("Hi Ana x3");
+    expect(displayText("Hello", vars)).toBe("Hello");
+    expect(displayText("=$state.missing", vars)).toBe("=$state.missing");
+  });
+  it("check reports type errors with a position and never throws", () => {
+    expect(check("$state.count + 1", vars)).toEqual({ ok: true, type: "number" });
+    const bad = check("$state.name && true", vars);
+    expect(bad.ok).toBe(false);
+    expect(check("1 +", vars).ok).toBe(false);
+    expect(check("$state.nope", vars)).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("Unknown state"),
+    });
+  });
+});

@@ -15,7 +15,8 @@
     "@pocketloom/ppm": "workspace:*",
     "@pocketloom/component-specs": "workspace:*",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "@pocketloom/expression": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "latest",

@@ -9,6 +9,7 @@ import { CodeDrawer } from "./CodeDrawer";
 import { useChrome } from "./chrome";
 import { Inspector } from "./Inspector";
 import { Palette } from "./Palette";
+import { StatePanel } from "./StatePanel";
 import { useEditor } from "./store";
 import { useSync } from "./sync";
 import { ThemePanel } from "./ThemePanel";
@@ -36,6 +37,8 @@ export function Editor() {
   const [notice, setNotice] = useState<string | null>(null);
   useSync();
   const chrome = useChrome();
+  const rightTab = useEditor((s) => s.rightTab);
+  const setRightTab = useEditor((s) => s.setRightTab);
   useEffect(() => {
     api
       .me()
@@ -152,8 +155,11 @@ export function Editor() {
       </main>
       <aside className="side" aria-label="Properties">
         <Tabs
+          value={rightTab}
+          onValueChange={setRightTab}
           tabs={[
             { value: "inspector", label: "Inspector", content: <Inspector /> },
+            { value: "state", label: "State", content: <StatePanel /> },
             { value: "theme", label: "Theme", content: <ThemePanel /> },
           ]}
         />

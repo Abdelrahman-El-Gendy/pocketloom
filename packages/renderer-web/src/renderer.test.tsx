@@ -1,4 +1,4 @@
-import { fitly } from "@pocketloom/ppm";
+import { fitly, fitlyStateful } from "@pocketloom/ppm";
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { ScreenView } from "./index";
@@ -46,4 +46,16 @@ it("renders the dark half of the theme in dark mode, using theme colours for but
   };
   expect(bgOf("light").primary).toBe("#112233");
   expect(bgOf("dark")).toEqual({ primary: "#AABBCC", background: "#010203" });
+});
+
+it("shows bound text for the initial state and falls back to the raw source on errors", () => {
+  const doc = structuredClone(fitlyStateful);
+  const screen = doc.screens[0]!;
+  const { container, rerender } = render(<ScreenView screen={screen} doc={doc} ctx={{}} />);
+  expect(container.textContent).toContain("Hi Ana! Workouts: 0");
+  expect(container.textContent).not.toContain("$state");
+  const bad = structuredClone(doc);
+  bad.screens[0]!.root.children.find((n) => n.id === "nd_home_t")!.props.text = "=$state.nope";
+  rerender(<ScreenView screen={bad.screens[0]!} doc={bad} ctx={{}} />);
+  expect(container.textContent).toContain("=$state.nope");
 });

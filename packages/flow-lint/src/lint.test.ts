@@ -41,3 +41,72 @@ describe("flow-lint", () => {
     expect(rules(d)).toContain("missing-capability");
   });
 });
+
+describe("state, bindings and actions", () => {
+  const withState = () => {
+    const d = structuredClone(fitly);
+    d.state = [
+      { name: "count", type: "number", initial: 0 },
+      { name: "name", type: "string", initial: "Ana" },
+    ];
+    return d;
+  };
+  const greeting = (d: typeof fitly) =>
+    d.screens[0]!.root.children.find((c) => c.id === "nd_home_t")!;
+  const button = (d: typeof fitly) =>
+    d.screens[0]!.root.children.find((c) => c.id === "nd_home_b")!;
+  const ruleSet = (d: typeof fitly) => new Set(lint(d).map((i) => i.rule));
+
+  it("a valid binding and action produce no errors", () => {
+    const d = withState();
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: expression template, not a JS template
+    greeting(d).props.text = "=`Hi ${$state.name}, ${$state.count}`";
+    button(d).events.onClick = [{ type: "setState", variable: "count", value: "$state.count + 1" }];
+    expect(lint(d).filter((i) => i.severity === "error")).toEqual([]);
+    expect(lint(d).some((i) => i.rule === "unused-variable")).toBe(false);
+  });
+  it("flags binding syntax and unknown-variable errors on the node", () => {
+    const d = withState();
+    greeting(d).props.text = "=$state.nope";
+    const issue = lint(d).find((i) => i.rule === "binding-error")!;
+    expect(issue.nodeId).toBe("nd_home_t");
+    expect(issue.message).toMatch(/Unknown state/);
+    greeting(d).props.text = "=1 +";
+    expect(ruleSet(d).has("binding-error")).toBe(true);
+  });
+  it("flags setState on an unknown variable, bad expressions and type mismatches", () => {
+    const d = withState();
+    button(d).events.onClick = [{ type: "setState", variable: "ghost", value: "1" }];
+    expect(ruleSet(d).has("unknown-variable")).toBe(true);
+    button(d).events.onClick = [{ type: "setState", variable: "count", value: "1 +" }];
+    expect(ruleSet(d).has("action-expression")).toBe(true);
+    button(d).events.onClick = [{ type: "setState", variable: "count", value: "'text'" }];
+    expect(ruleSet(d).has("action-type-mismatch")).toBe(true);
+  });
+  it("flags navigate to a missing screen", () => {
+    const d = withState();
+    button(d).events.onClick = [{ type: "navigate", to: "scr_missing" }];
+    expect(ruleSet(d).has("unknown-screen")).toBe(true);
+  });
+  it("flags invalid, reserved, duplicate names, bad initials and unused variables", () => {
+    const d = structuredClone(fitly);
+    d.state = [
+      { name: "class", type: "string", initial: "" },
+      { name: "a", type: "number", initial: 1 },
+      { name: "a", type: "number", initial: "x" },
+    ];
+    const r = ruleSet(d);
+    for (const x of [
+      "invalid-variable-name",
+      "duplicate-variable",
+      "bad-initial-value",
+      "unused-variable",
+    ])
+      expect(r.has(x), x).toBe(true);
+  });
+  it("literal text that starts with == is not a binding", () => {
+    const d = withState();
+    greeting(d).props.text = "==not an expression";
+    expect(ruleSet(d).has("binding-error")).toBe(false);
+  });
+});

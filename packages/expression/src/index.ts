@@ -304,3 +304,95 @@ export function typeCheck(e: Expr, vars: Record<string, Type>): Type {
     }
   }
 }
+
+/* ---- Bindings -------------------------------------------------------------------------
+ * A string prop whose value starts with "=" is an expression ("=`Hi ${$state.name}`");
+ * anything else is a literal. A literal that really starts with "=" is written "==".
+ */
+export const isBinding = (v: unknown): v is string =>
+  typeof v === "string" && v.startsWith("=") && !v.startsWith("==");
+export const bindingSource = (v: string): string => v.slice(1);
+/** The literal text a non-binding string stands for ("==x" is the text "=x"). */
+export const literalText = (v: string): string => (v.startsWith("==") ? v.slice(1) : v);
+
+export interface StateVar {
+  name: string;
+  type: "string" | "number" | "boolean";
+  initial: string | number | boolean | null;
+}
+export const VAR_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+/** Kotlin hard keywords: valid identifiers in the editor but not usable as generated field names. */
+export const RESERVED_NAMES: ReadonlySet<string> = new Set([
+  "as",
+  "break",
+  "class",
+  "continue",
+  "do",
+  "else",
+  "false",
+  "for",
+  "fun",
+  "if",
+  "in",
+  "interface",
+  "is",
+  "null",
+  "object",
+  "package",
+  "return",
+  "super",
+  "this",
+  "throw",
+  "true",
+  "try",
+  "typealias",
+  "typeof",
+  "val",
+  "var",
+  "when",
+  "while",
+]);
+/** Why `name` cannot be a variable name, or null when it is fine. */
+export function variableNameProblem(name: string, existing: readonly string[] = []): string | null {
+  if (!VAR_NAME.test(name))
+    return "Use letters, digits and underscores, not starting with a digit.";
+  if (RESERVED_NAMES.has(name)) return `"${name}" is a reserved word.`;
+  if (existing.includes(name)) return `"${name}" already exists.`;
+  return null;
+}
+
+export const typesOf = (vars: readonly StateVar[]): Record<string, Type> =>
+  Object.fromEntries(vars.map((v) => [v.name, v.type]));
+
+/** Initial values as an evaluation environment (null/mismatched initials fall back to the type's zero). */
+export function initialEnv(vars: readonly StateVar[]): Env {
+  const env: Env = {};
+  for (const v of vars) {
+    const ok = typeof v.initial === v.type;
+    env[v.name] = ok ? (v.initial as string | number | boolean) : zeroOf(v.type);
+  }
+  return env;
+}
+export const zeroOf = (t: StateVar["type"]): string | number | boolean =>
+  t === "string" ? "" : t === "number" ? 0 : false;
+
+export type Checked = { ok: true; type: Type } | { ok: false; message: string; pos: number };
+/** Parses and type-checks `src` against `vars`; never throws. */
+export function check(src: string, vars: readonly StateVar[]): Checked {
+  try {
+    return { ok: true, type: typeCheck(parse(src), typesOf(vars)) };
+  } catch (e) {
+    if (e instanceof ExprError) return { ok: false, message: e.message, pos: e.pos };
+    throw e;
+  }
+}
+
+/** The text a bound-or-literal string shows at design time (initial state); raw source on error. */
+export function displayText(value: string, vars: readonly StateVar[]): string {
+  if (!isBinding(value)) return literalText(value);
+  try {
+    return String(evaluate(parse(bindingSource(value)), initialEnv(vars)));
+  } catch {
+    return value;
+  }
+}

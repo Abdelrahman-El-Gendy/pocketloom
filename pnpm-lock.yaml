@@ -300,6 +300,9 @@ importers:
       '@pocketloom/component-specs':
         specifier: workspace:*
         version: link:../../packages/component-specs
+      '@pocketloom/expression':
+        specifier: workspace:*
+        version: link:../../packages/expression
       '@pocketloom/flow-lint':
         specifier: workspace:*
         version: link:../../packages/flow-lint
@@ -367,6 +370,9 @@ importers:
       '@pocketloom/component-specs':
         specifier: workspace:*
         version: link:../component-specs
+      '@pocketloom/expression':
+        specifier: workspace:*
+        version: link:../expression
       '@pocketloom/ppm':
         specifier: workspace:*
         version: link:../ppm
@@ -392,6 +398,9 @@ importers:
 
   packages/flow-lint:
     dependencies:
+      '@pocketloom/expression':
+        specifier: workspace:*
+        version: link:../expression
       '@pocketloom/ppm':
         specifier: workspace:*
         version: link:../ppm
@@ -413,6 +422,9 @@ importers:
       '@pocketloom/component-specs':
         specifier: workspace:*
         version: link:../component-specs
+      '@pocketloom/expression':
+        specifier: workspace:*
+        version: link:../expression
       '@pocketloom/ppm':
         specifier: workspace:*
         version: link:../ppm

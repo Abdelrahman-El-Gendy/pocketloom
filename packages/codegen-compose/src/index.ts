@@ -14,6 +14,7 @@ import {
   resolveTheme,
   type Screen,
 } from "@pocketloom/ppm";
+import { compile, stringProp } from "./kotlinExpr";
 
 export const VERSIONS = {
   agp: "9.5.3",
@@ -25,9 +26,12 @@ export const VERSIONS = {
 const asStr = (v: unknown, d = "") =>
   typeof v === "string" ? v : v === undefined || v === null ? d : String(v);
 const asNum = (v: unknown, d = 0) => (typeof v === "number" && Number.isFinite(v) ? v : d);
+const kotlinDouble = (n: number) =>
+  Number.isFinite(n) ? (Number.isInteger(n) ? `${n}.0` : String(n)) : "0.0";
 const argb = (hex: string) => `Color(0xFF${hex.slice(1).toUpperCase()})`;
 
 interface Ctx {
+  doc: Project;
   routeOf: Map<string, string>;
   vmFields: string[];
   used: Set<string>;
@@ -39,8 +43,12 @@ function action(a: Action, ctx: Ctx): string {
       return `navigator.navigate(${kotlinString(ctx.routeOf.get(a.to) ?? "/")})`;
     case "goBack":
       return "navigator.back()";
-    case "setState":
-      return `// setState ${a.variable.replace(/[^A-Za-z0-9_]/g, "")}`;
+    case "setState": {
+      const v = ctx.doc.state.find((x) => x.name === a.variable);
+      if (!v) return "// setState: unknown variable";
+      const c = compile(a.value, ctx.doc, v.type);
+      return c.ok ? `AppState.${v.name} = ${c.expr.code}` : `// setState ${v.name}: invalid value`;
+    }
     case "requestPermission":
       return `// TODO: request ${a.capability.replace(/[^a-z]/g, "")} permission (platform specific)`;
   }
@@ -80,7 +88,7 @@ function node(n: PpmNode, ind: string, ctx: Ctx, isRoot = false): string[] {
       ];
     case "Text":
       return [
-        `${ind}Text(text = ${kotlinString(asStr(p.text))}, fontSize = ${asNum(p.size, 16)}.sp)`,
+        `${ind}Text(text = ${stringProp(p.text, ctx.doc)}, fontSize = ${asNum(p.size, 16)}.sp)`,
       ];
     case "Button": {
       const comp =
@@ -90,14 +98,14 @@ function node(n: PpmNode, ind: string, ctx: Ctx, isRoot = false): string[] {
             ? "TextButton"
             : "Button";
       return [
-        `${ind}${comp}(onClick = ${lambda(n.events.onClick, ctx)}) { Text(${kotlinString(asStr(p.label))}) }`,
+        `${ind}${comp}(onClick = ${lambda(n.events.onClick, ctx)}) { Text(${stringProp(p.label, ctx.doc)}) }`,
       ];
     }
     case "TextField": {
       const f = uniqueName(camel(n.name), ctx.used);
       ctx.vmFields.push(`    var ${f} by mutableStateOf(${kotlinString(asStr(p.value))})`);
       return [
-        `${ind}OutlinedTextField(value = vm.${f}, onValueChange = { vm.${f} = it }, placeholder = { Text(${kotlinString(asStr(p.placeholder))}) })`,
+        `${ind}OutlinedTextField(value = vm.${f}, onValueChange = { vm.${f} = it }, placeholder = { Text(${stringProp(p.placeholder, ctx.doc)}) })`,
       ];
     }
     case "Switch": {
@@ -106,7 +114,7 @@ function node(n: PpmNode, ind: string, ctx: Ctx, isRoot = false): string[] {
       return [`${ind}Switch(checked = vm.${f}, onCheckedChange = { vm.${f} = it })`];
     }
     case "TopAppBar":
-      return [`${ind}TopAppBar(title = { Text(${kotlinString(asStr(p.title))}) })`];
+      return [`${ind}TopAppBar(title = { Text(${stringProp(p.title, ctx.doc)}) })`];
     case "Spacer":
       return [`${ind}Spacer(modifier = Modifier.size(${asNum(p.size, 8)}.dp))`];
     case "Divider":
@@ -154,6 +162,8 @@ function screenFiles(doc: Project, s: Screen, name: string, ctx0: Ctx, out: VFS,
       `package ${pkg}.screens`,
       "",
       ...IMPORTS.map((i) => `import ${i}`),
+      `import ${pkg}.AppState`,
+      `import ${pkg}.fmt`,
       `import ${pkg}.Navigator`,
       `import ${pkg}.viewmodel.${name}ViewModel`,
       "",
@@ -177,8 +187,41 @@ export const composeTarget: CodegenTarget = {
       doc.screens.map((s) => [s.id, uniqueName(pascal(s.name), used)]),
     );
     const routeOf = new Map(doc.screens.map((s) => [s.id, s.route]));
+    out.set(
+      `${base}/AppState.kt`,
+      [
+        `package ${pkg}`,
+        "",
+        "import androidx.compose.runtime.getValue",
+        "import androidx.compose.runtime.mutableStateOf",
+        "import androidx.compose.runtime.setValue",
+        "",
+        "/** Formats a number the way the editor does: 3, not 3.0. */",
+        "internal fun fmt(d: Double): String = if (d.isFinite() && d % 1.0 == 0.0 && Math.abs(d) < 1e15) d.toLong().toString() else d.toString()",
+        "",
+        "/** App-wide state declared in the editor. */",
+        "object AppState {",
+        ...doc.state.map((v) => {
+          const init =
+            v.type === "string"
+              ? kotlinString(typeof v.initial === "string" ? v.initial : "")
+              : v.type === "number"
+                ? kotlinDouble(typeof v.initial === "number" ? v.initial : 0)
+                : String(v.initial === true);
+          return `    var ${v.name} by mutableStateOf(${init})`;
+        }),
+        "}",
+      ].join("\n"),
+    );
     for (const s of doc.screens)
-      screenFiles(doc, s, names.get(s.id)!, { routeOf, vmFields: [], used: new Set() }, out, base);
+      screenFiles(
+        doc,
+        s,
+        names.get(s.id)!,
+        { doc, routeOf, vmFields: [], used: new Set() },
+        out,
+        base,
+      );
     const start = doc.screens.find((s) => s.id === doc.navigation.startScreen) ?? doc.screens[0]!;
 
     out.set(

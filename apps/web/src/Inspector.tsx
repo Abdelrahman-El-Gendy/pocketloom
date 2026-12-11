@@ -1,7 +1,47 @@
 import { getSpec } from "@pocketloom/component-specs";
+import { bindingSource, check, displayText, isBinding } from "@pocketloom/expression";
 import { findNode } from "@pocketloom/ppm-commands";
 import { InspectorSection, NumberField, Select } from "@pocketloom/ui";
+import { ActionsEditor } from "./ActionsEditor";
 import { useEditor } from "./store";
+
+/** Text prop: a literal, or an `=expression` bound to state with live validation and preview. */
+function TextProp({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  const vars = useEditor((s) => s.doc.state);
+  const bound = isBinding(value);
+  const r = bound ? check(bindingSource(value), vars) : null;
+  return (
+    <div className="field">
+      <label>
+        {label}
+        <input
+          className="pl-input"
+          aria-invalid={r && !r.ok ? true : undefined}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </label>
+      {r && !r.ok && (
+        <span className="expr-error" role="alert">
+          {r.message}
+        </span>
+      )}
+      {r?.ok && (
+        <span className="expr-preview" data-testid="binding-preview">
+          = {displayText(value, vars)}
+        </span>
+      )}
+    </div>
+  );
+}
 
 export function Inspector() {
   const doc = useEditor((s) => s.doc);
@@ -67,18 +107,21 @@ export function Inspector() {
               />
             );
           return (
-            <label key={p.key} className="field">
-              {p.label}
-              <input
-                className="pl-input"
-                value={typeof v === "string" ? v : ""}
-                onChange={(e) => set(p.key, e.target.value)}
-              />
-            </label>
+            <TextProp
+              key={p.key}
+              label={p.label}
+              value={typeof v === "string" ? v : ""}
+              onChange={(x) => set(p.key, x)}
+            />
           );
         })}
         {spec.props.length === 0 && <span className="muted">No properties.</span>}
       </InspectorSection>
+      {spec.events.map((ev) => (
+        <InspectorSection key={ev} title={`Event: ${ev}`}>
+          <ActionsEditor nodeId={node.id} event={ev} />
+        </InspectorSection>
+      ))}
     </aside>
   );
 }

@@ -1,4 +1,5 @@
 import { getSpec } from "@pocketloom/component-specs";
+import { displayText, type StateVar } from "@pocketloom/expression";
 import {
   type PpmNode,
   type Project,
@@ -24,6 +25,8 @@ export interface RenderCtx {
   onSelect?: (id: string) => void;
   /** Editor mode: nodes are draggable and empty containers show a drop area. */
   editing?: boolean;
+  /** Declared state, so `=expression` props show their value for the initial state. */
+  vars?: readonly StateVar[];
   /** Which half of the user theme to render (default light). */
   mode?: ThemeMode;
   /** Where a drag would land: highlights the container and shows an insertion line. */
@@ -90,6 +93,7 @@ const NodeView = memo(function NodeView({
       ctx.onSelect?.(node.id);
     },
   };
+  const txt = (v: unknown, d = "") => displayText(s(v, d), ctx.vars ?? []);
   const radius = ctx.platform === "cupertino" ? 10 : ctx.platform === "material" ? 20 : 6;
   switch (node.type) {
     case "Column":
@@ -166,7 +170,7 @@ const NodeView = memo(function NodeView({
           {...common}
           style={{ ...base, fontSize: n(p.size, 16), color: "var(--ppm-on-background,#111827)" }}
         >
-          {s(p.text)}
+          {txt(p.text)}
         </span>
       );
     case "Button": {
@@ -187,7 +191,7 @@ const NodeView = memo(function NodeView({
             alignSelf: "flex-start",
           }}
         >
-          {s(p.label)}
+          {txt(p.label)}
         </button>
       );
     }
@@ -196,9 +200,9 @@ const NodeView = memo(function NodeView({
         <input
           {...common}
           readOnly
-          placeholder={s(p.placeholder)}
+          placeholder={txt(p.placeholder)}
           defaultValue={s(p.value)}
-          aria-label={s(p.placeholder, node.name)}
+          aria-label={txt(p.placeholder, node.name)}
           style={{
             ...base,
             padding: 10,
@@ -232,7 +236,7 @@ const NodeView = memo(function NodeView({
             textAlign: ctx.platform === "cupertino" ? "center" : "left",
           }}
         >
-          {s(p.title)}
+          {txt(p.title)}
         </header>
       );
     case "Spacer":
@@ -327,7 +331,7 @@ export function ScreenView({
   ctx,
 }: {
   screen: Screen;
-  doc: Pick<Project, "theme">;
+  doc: Pick<Project, "theme"> & Partial<Pick<Project, "state">>;
   ctx: Partial<RenderCtx>;
 }) {
   const full: RenderCtx = {
@@ -336,6 +340,7 @@ export function ScreenView({
     ...(ctx.onSelect ? { onSelect: ctx.onSelect } : {}),
     ...(ctx.editing ? { editing: true } : {}),
     drop: ctx.drop ?? null,
+    vars: ctx.vars ?? doc.state ?? [],
   };
   return (
     <DeviceFrame

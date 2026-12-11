@@ -13,6 +13,9 @@ export interface EditorState {
   canRedo: boolean;
   saveState: SaveState;
   version: number;
+  /** Active tab of the right-hand panel. Selecting a node switches it to the inspector. */
+  rightTab: string;
+  setRightTab: (t: string) => void;
   /** Which half of the user theme the canvas previews (editor-only, not saved). */
   previewMode: ThemeMode;
   setPreviewMode: (m: ThemeMode) => void;
@@ -50,6 +53,8 @@ export const useEditor = create<EditorState>((set, get) => ({
   canRedo: false,
   saveState: "saved",
   version: 0,
+  rightTab: "inspector",
+  setRightTab: (rightTab) => set({ rightTab }),
   previewMode: "light",
   setPreviewMode: (previewMode) => set({ previewMode }),
   dragging: null,
@@ -108,7 +113,11 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
   select: (id) => {
     const f = id ? findNode(get().doc, id) : null;
-    set({ selectedId: id, ...(f ? { selectedScreenId: f.screen.id } : {}) });
+    set({
+      selectedId: id,
+      ...(f ? { selectedScreenId: f.screen.id } : {}),
+      ...(id ? { rightTab: "inspector" } : {}),
+    });
   },
   load: (doc) => {
     history = new History(doc);

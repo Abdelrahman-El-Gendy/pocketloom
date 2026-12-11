@@ -41,12 +41,21 @@ export function IconButton({
 export function Tabs({
   tabs,
   defaultValue,
+  value,
+  onValueChange,
 }: {
   tabs: { value: string; label: string; content: ReactNode }[];
   defaultValue?: string;
+  /** Controlled mode: pass both `value` and `onValueChange`. */
+  value?: string;
+  onValueChange?: (v: string) => void;
 }) {
   return (
-    <RTabs.Root defaultValue={defaultValue ?? tabs[0]?.value}>
+    <RTabs.Root
+      {...(value !== undefined
+        ? { value, ...(onValueChange ? { onValueChange } : {}) }
+        : { defaultValue: defaultValue ?? tabs[0]?.value })}
+    >
       <RTabs.List className="pl-tabs-list">
         {tabs.map((t) => (
           <RTabs.Trigger key={t.value} value={t.value} className="pl-tab">

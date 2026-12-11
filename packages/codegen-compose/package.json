@@ -14,6 +14,7 @@
   "dependencies": {
     "@pocketloom/ppm": "workspace:*",
     "@pocketloom/component-specs": "workspace:*",
-    "@pocketloom/codegen-core": "workspace:*"
+    "@pocketloom/codegen-core": "workspace:*",
+    "@pocketloom/expression": "workspace:*"
   }
 }

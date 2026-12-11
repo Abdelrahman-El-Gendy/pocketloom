@@ -18,6 +18,14 @@ export type Command =
   | { type: "setLayout"; nodeId: string; layout: Record<string, PropValue> }
   | { type: "renameNode"; nodeId: string; name: string }
   | { type: "setThemeToken"; key: string; value: string | undefined }
+  | { type: "addVariable"; variable: Project["state"][number] }
+  | {
+      type: "updateVariable";
+      name: string;
+      varType?: Project["state"][number]["type"];
+      initial?: PropValue;
+    }
+  | { type: "removeVariable"; name: string }
   | { type: "addEdge"; edge: Edge }
   | { type: "removeEdge"; edgeId: string }
   | { type: "toggleCapability"; capability: Capability["id"]; enabled: boolean }
@@ -160,6 +168,33 @@ function mutate(doc: Project, cmd: Command): Project {
     case "setThemeToken": {
       if (cmd.value === undefined) delete d.theme.tokens[cmd.key];
       else d.theme.tokens[cmd.key] = cmd.value;
+      return d;
+    }
+    case "addVariable": {
+      const v = cmd.variable;
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(v.name)) throw new CommandError("Invalid variable name");
+      if (d.state.some((x) => x.name === v.name)) throw new CommandError("Duplicate variable");
+      if (v.initial !== null && typeof v.initial !== v.type)
+        throw new CommandError(`Initial value must be a ${v.type}`);
+      d.state.push(clone(v));
+      return d;
+    }
+    case "updateVariable": {
+      const v = d.state.find((x) => x.name === cmd.name);
+      if (!v) throw new CommandError(`Variable not found: ${cmd.name}`);
+      const type = cmd.varType ?? v.type;
+      // Changing the type resets the initial value unless a matching one is given.
+      const initial = cmd.initial !== undefined ? cmd.initial : cmd.varType ? null : v.initial;
+      if (initial !== null && typeof initial !== type)
+        throw new CommandError(`Initial value must be a ${type}`);
+      v.type = type;
+      v.initial = initial;
+      return d;
+    }
+    case "removeVariable": {
+      if (!d.state.some((x) => x.name === cmd.name))
+        throw new CommandError(`Variable not found: ${cmd.name}`);
+      d.state = d.state.filter((x) => x.name !== cmd.name);
       return d;
     }
     case "addEdge": {

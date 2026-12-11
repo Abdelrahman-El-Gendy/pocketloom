@@ -97,3 +97,42 @@ describe("commands", () => {
     );
   });
 });
+
+describe("state variables", () => {
+  const add = (
+    doc: Project,
+    name = "count",
+    type: "number" | "string" | "boolean" = "number",
+    initial: string | number | boolean | null = 0,
+  ) => apply(doc, { type: "addVariable", variable: { name, type, initial } });
+  it("adds, updates and removes, each undoable", () => {
+    const h = new History(fitly);
+    h.run({ type: "addVariable", variable: { name: "count", type: "number", initial: 0 } });
+    h.run({ type: "updateVariable", name: "count", initial: 5 });
+    expect(h.doc.state).toEqual([{ name: "count", type: "number", initial: 5 }]);
+    h.run({ type: "updateVariable", name: "count", varType: "string" });
+    expect(h.doc.state[0]).toEqual({ name: "count", type: "string", initial: null });
+    h.run({ type: "removeVariable", name: "count" });
+    expect(h.doc.state).toEqual([]);
+    h.undo();
+    h.undo();
+    h.undo();
+    h.undo();
+    expect(h.doc).toEqual(fitly);
+  });
+  it("rejects bad names, duplicates, mismatched initials and unknown variables", () => {
+    const withVar = add(fitly).doc;
+    expect(() => add(fitly, "1bad")).toThrow(/Invalid/);
+    expect(() => add(fitly, "has space")).toThrow(/Invalid/);
+    expect(() => add(withVar)).toThrow(/Duplicate/);
+    expect(() => add(fitly, "x", "number", "str")).toThrow(/must be a number/);
+    expect(() => apply(withVar, { type: "updateVariable", name: "count", initial: "s" })).toThrow(
+      /must be a number/,
+    );
+    expect(() => apply(fitly, { type: "removeVariable", name: "nope" })).toThrow(/not found/);
+  });
+  it("produces a JSON patch touching only state", () => {
+    const r = add(fitly);
+    expect(r.patch.every((o) => o.path.startsWith("/state"))).toBe(true);
+  });
+});

@@ -9,3 +9,8 @@ insert_final_newline = true
 ktlint_function_naming_ignore_when_annotated_with = Composable
 # Wildcard imports are used deliberately for androidx.compose.* in a few files.
 ktlint_standard_no-wildcard-imports = disabled
+
+# Generated sources (Compose resource accessors such as Res.kt) are not ours to lint.
+[**/build/generated/**]
+ktlint = disabled
+ktlint_standard = disabled

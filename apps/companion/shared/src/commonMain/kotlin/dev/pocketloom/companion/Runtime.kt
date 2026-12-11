@@ -11,6 +11,15 @@ internal class Entry(
     val args: Map<String, String> = emptyMap(),
 )
 
+/** What the preview knows about one capability: Not asked prompts on the next request. */
+internal enum class PermState(
+    val label: String,
+) {
+    Granted("Granted"),
+    Denied("Denied"),
+    NotAsked("Not asked"),
+}
+
 internal class PermissionPrompt(
     val capability: String,
     val reason: String,
@@ -22,6 +31,7 @@ internal class PermissionPrompt(
  */
 internal class AppRuntime(
     doc: PpmDoc,
+    private val log: ConsoleLog = ConsoleLog(),
 ) {
     var doc by mutableStateOf(doc)
         private set
@@ -29,7 +39,13 @@ internal class AppRuntime(
     val stack = mutableStateListOf(Entry(doc.startScreenId))
     var prompt by mutableStateOf<PermissionPrompt?>(null)
         private set
-    private val answered = mutableMapOf<String, Boolean>()
+    private val answered = mutableStateMapOf<String, Boolean>()
+
+    /** Forced states from the Permission states screen. They win over [answered] and never prompt (except Not asked). */
+    private val overrides = mutableStateMapOf<String, PermState>()
+
+    /** A short message for the toast the shell shows (for example a denied capability). */
+    var notice by mutableStateOf<String?>(null)
 
     init {
         update(doc)
@@ -64,6 +80,40 @@ internal class AppRuntime(
         if (prompt == null && canGoBack) stack.removeAt(stack.lastIndex)
     }
 
+    /** The state of [capability] as the Permission states screen shows it. */
+    fun permissionState(capability: String): PermState =
+        overrides[capability] ?: when (answered[capability]) {
+            true -> PermState.Granted
+            false -> PermState.Denied
+            null -> PermState.NotAsked
+        }
+
+    /** Forces a state. Not asked also forgets the remembered answer so the next request prompts again. */
+    fun overridePermission(
+        capability: String,
+        state: PermState,
+    ) {
+        if (state == PermState.NotAsked) answered.remove(capability)
+        overrides[capability] = state
+        log.info("Capability", "$capability forced to ${state.label.lowercase()}")
+    }
+
+    fun resetPermissions() {
+        overrides.clear()
+        answered.clear()
+        log.info("Capability", "all permissions reset to not asked")
+    }
+
+    /** Back to the start screen with the initial state values; remembered permission answers stay. */
+    fun reset() {
+        prompt = null
+        stack.clear()
+        stack.add(Entry(doc.startScreenId))
+        vars.clear()
+        doc.state.forEach { vars[it.name] = it.initial }
+        log.info("PreviewRuntime", "state reset")
+    }
+
     fun selectTab(screenId: String) {
         if (prompt != null) return
         stack.clear()
@@ -71,7 +121,15 @@ internal class AppRuntime(
     }
 
     fun answer(allow: Boolean) {
-        prompt?.let { answered[it.capability] = allow }
+        prompt?.let {
+            answered[it.capability] = allow
+            overrides.remove(it.capability)
+            if (allow) {
+                log.info("Capability", "${it.capability} granted")
+            } else {
+                log.warn("Capability", "${it.capability} denied by user")
+            }
+        }
         prompt = null
     }
 
@@ -84,9 +142,13 @@ internal class AppRuntime(
                     if (doc.screen(a.toScreenId) == null) continue
                     val env = env()
                     val args = a.args.mapNotNull { (k, src) -> Expr.evaluate(src, env)?.let { k to Expr.show(it) } }.toMap()
+                    log.info("Navigation", "push ${current.screenId} → ${a.toScreenId}")
                     stack.add(Entry(a.toScreenId, args))
                 }
-                PpmAction.GoBack -> back()
+                PpmAction.GoBack -> {
+                    log.info("Navigation", "pop ${current.screenId}")
+                    back()
+                }
                 is PpmAction.SetState -> {
                     val v = doc.state.firstOrNull { it.name == a.variable } ?: continue
                     val value = Expr.evaluate(a.value, env()) ?: continue
@@ -96,11 +158,23 @@ internal class AppRuntime(
                             "boolean" -> value is Boolean
                             else -> value is String
                         }
-                    if (ok) vars[v.name] = value
+                    if (ok) {
+                        vars[v.name] = value
+                        log.info("State", "\$${v.name} = ${Expr.show(value)}")
+                    } else {
+                        log.warn("State", "\$${v.name} expects ${v.type}, ignored ${Expr.show(value)}")
+                    }
                 }
                 is PpmAction.RequestPermission -> {
                     val reason = doc.capabilities[a.capability] ?: continue
-                    if (a.capability !in answered) prompt = PermissionPrompt(a.capability, reason)
+                    when (overrides[a.capability]) {
+                        PermState.Granted -> log.info("Capability", "${a.capability} is forced to granted")
+                        PermState.Denied -> {
+                            log.warn("Capability", "${a.capability} denied")
+                            notice = "${capabilityName(a.capability)} is off for ${doc.name}. Turn it on in Settings."
+                        }
+                        else -> if (a.capability !in answered) prompt = PermissionPrompt(a.capability, reason)
+                    }
                 }
                 is PpmAction.Unsupported -> Unit
             }

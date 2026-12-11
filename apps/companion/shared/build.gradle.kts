@@ -12,6 +12,8 @@ kotlin {
         namespace = "dev.pocketloom.companion.shared"
         compileSdk = 37
         minSdk = 26
+        // Needed so the Compose resources (fonts) are packaged into the Android app.
+        androidResources { enable = true }
     }
     jvm() // fast host-side tests for the interpreter
     listOf(iosArm64(), iosSimulatorArm64()).forEach {
@@ -26,6 +28,7 @@ kotlin {
             implementation(compose.foundation)
             implementation(compose.material3)
             implementation(compose.ui)
+            implementation(compose.components.resources)
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.websockets)
             implementation(libs.serialization.json)
@@ -46,4 +49,9 @@ kotlin {
             implementation(libs.coroutines.core)
         }
     }
+}
+
+compose.resources {
+    packageOfResClass = "dev.pocketloom.companion.resources"
+    publicResClass = false
 }

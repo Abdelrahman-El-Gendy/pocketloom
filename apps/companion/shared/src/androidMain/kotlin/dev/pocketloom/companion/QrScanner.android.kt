@@ -18,9 +18,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -82,23 +79,34 @@ public actual fun QrScanner(
                     Modifier.align(Alignment.Center).safeDrawingPadding().padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text("Camera access is needed to scan the code in the editor. You can also type the code instead.")
+                    PlText(
+                        "Camera access is needed to scan the code in the editor. You can also type the code instead.",
+                        Pl.t.body(13f),
+                        color = PlOverlay.onViewfinder,
+                    )
                     if (access == CameraAccess.DeniedForever) {
-                        Button(onClick = {
+                        PlButton("Open settings", {
                             context.startActivity(
                                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
                                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                             )
-                        }) { Text("Open settings") }
+                        }, height = 40.dp, small = true)
                     } else {
-                        Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
+                        PlButton("Allow camera", { launcher.launch(Manifest.permission.CAMERA) }, height = 40.dp, small = true)
                     }
                 }
         }
-        TextButton(
-            onClick = onClose,
-            modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().testTag("qr-close"),
-        ) { Text("Close") }
+        PlText(
+            "Close",
+            Pl.t.body(13f),
+            Modifier
+                .align(Alignment.TopEnd)
+                .safeDrawingPadding()
+                .testTag("qr-close")
+                .padding(12.dp)
+                .plClick(onClick = onClose),
+            color = PlOverlay.onViewfinder,
+        )
     }
 }
 

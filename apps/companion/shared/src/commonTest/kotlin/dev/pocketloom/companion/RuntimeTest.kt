@@ -100,6 +100,74 @@ class RuntimeTest {
         assertNull(rt.prompt)
     }
 
+    private fun camDoc() = doc(caps = mapOf("camera" to "Scan meals"))
+
+    @Test fun deniedOverrideResolvesWithoutPromptingAndSetsNothing() {
+        val rt = AppRuntime(camDoc())
+        rt.overridePermission("camera", PermState.Denied)
+        rt.run(listOf(PpmAction.RequestPermission("camera"), PpmAction.SetState("count", "5")))
+        assertNull(rt.prompt)
+        assertEquals(5.0, rt.vars["count"]) // the rest of the actions keep running
+        assertEquals(PermState.Denied, rt.permissionState("camera"))
+        assertNotNull(rt.notice) // the shell shows it as a toast
+        rt.overridePermission("camera", PermState.NotAsked)
+        rt.run(listOf(PpmAction.RequestPermission("camera")))
+        assertEquals("camera", rt.prompt?.capability) // nothing was remembered by the denied override
+    }
+
+    @Test fun grantedOverrideResolvesWithoutPrompting() {
+        val rt = AppRuntime(camDoc())
+        rt.overridePermission("camera", PermState.Granted)
+        rt.run(listOf(PpmAction.RequestPermission("camera")))
+        assertNull(rt.prompt)
+        assertNull(rt.notice)
+        assertEquals(PermState.Granted, rt.permissionState("camera"))
+    }
+
+    @Test fun notAskedOverridePromptsAgainEvenAfterAnAnswer() {
+        val rt = AppRuntime(camDoc())
+        rt.run(listOf(PpmAction.RequestPermission("camera")))
+        rt.answer(true)
+        assertEquals(PermState.Granted, rt.permissionState("camera"))
+        rt.run(listOf(PpmAction.RequestPermission("camera")))
+        assertNull(rt.prompt) // remembered
+        rt.overridePermission("camera", PermState.NotAsked)
+        assertEquals(PermState.NotAsked, rt.permissionState("camera"))
+        rt.run(listOf(PpmAction.RequestPermission("camera")))
+        assertEquals("camera", rt.prompt?.capability)
+        rt.answer(false)
+        assertEquals(PermState.Denied, rt.permissionState("camera")) // the user's answer replaces the override
+    }
+
+    @Test fun resetAllPermissionsForgetsOverridesAndAnswers() {
+        val rt = AppRuntime(camDoc())
+        rt.overridePermission("camera", PermState.Granted)
+        rt.resetPermissions()
+        assertEquals(PermState.NotAsked, rt.permissionState("camera"))
+        rt.run(listOf(PpmAction.RequestPermission("camera")))
+        assertEquals("camera", rt.prompt?.capability)
+    }
+
+    @Test fun resetReturnsToTheStartScreenWithInitialState() {
+        val rt = AppRuntime(doc())
+        rt.run(listOf(PpmAction.SetState("count", "9"), PpmAction.Navigate("detail")))
+        rt.reset()
+        assertEquals("home", rt.current.screenId)
+        assertEquals(1, rt.stack.size)
+        assertEquals(0.0, rt.vars["count"])
+    }
+
+    @Test fun runtimeEventsReachTheConsole() {
+        val log = ConsoleLog(clock = { "09:00:00" })
+        val rt = AppRuntime(camDoc(), log)
+        rt.run(listOf(PpmAction.SetState("count", "3"), PpmAction.Navigate("detail"), PpmAction.RequestPermission("camera")))
+        rt.answer(false)
+        val lines = log.entries.map { it.source to it.message }
+        assertTrue("State" to "\$count = 3" in lines)
+        assertTrue("Navigation" to "push home → detail" in lines)
+        assertTrue(log.entries.any { it.source == "Capability" && it.level == LogLevel.Warn })
+    }
+
     @Test fun liveEditsKeepStateAndDropVanishedScreens() {
         val rt = AppRuntime(doc())
         rt.run(listOf(PpmAction.SetState("count", "7"), PpmAction.Navigate("detail")))

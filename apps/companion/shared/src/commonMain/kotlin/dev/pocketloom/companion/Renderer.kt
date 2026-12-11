@@ -18,6 +18,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,8 +28,23 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** Dev menu > Show layout bounds: every rendered node gets a dashed outline. */
+internal val LocalShowBounds = compositionLocalOf { false }
+
 @Composable
 internal fun PpmNodeView(
+    node: PpmNode,
+    rt: AppRuntime,
+) {
+    if (LocalShowBounds.current) {
+        Box(Modifier.dashedBounds(MaterialTheme.colorScheme.primary)) { PpmNodeBody(node, rt) }
+    } else {
+        PpmNodeBody(node, rt)
+    }
+}
+
+@Composable
+private fun PpmNodeBody(
     node: PpmNode,
     rt: AppRuntime,
 ) {

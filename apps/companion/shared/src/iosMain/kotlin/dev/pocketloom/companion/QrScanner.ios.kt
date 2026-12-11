@@ -6,9 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -20,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.interop.UIKitView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.AVFoundation.AVAuthorizationStatusAuthorized
@@ -81,19 +79,30 @@ public actual fun QrScanner(
                     Modifier.align(Alignment.Center).safeDrawingPadding().padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text("Camera access is needed to scan the code in the editor. You can also type the code instead.")
-                    Button(onClick = {
+                    PlText(
+                        "Camera access is needed to scan the code in the editor. You can also type the code instead.",
+                        Pl.t.body(13f),
+                        color = PlOverlay.onViewfinder,
+                    )
+                    PlButton("Open settings", {
                         NSURL
                             .URLWithString(
                                 UIApplicationOpenSettingsURLString,
                             )?.let { UIApplication.sharedApplication.openURL(it, emptyMap<Any?, Any?>(), null) }
-                    }) { Text("Open settings") }
+                    }, height = 40.dp, small = true)
                 }
         }
-        TextButton(
-            onClick = onClose,
-            modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().testTag("qr-close"),
-        ) { Text("Close") }
+        PlText(
+            "Close",
+            Pl.t.body(13f),
+            Modifier
+                .align(Alignment.TopEnd)
+                .safeDrawingPadding()
+                .testTag("qr-close")
+                .padding(12.dp)
+                .plClick(onClick = onClose),
+            color = PlOverlay.onViewfinder,
+        )
     }
 }
 
@@ -138,9 +147,12 @@ private fun CameraView(onScanned: (String) -> Unit) {
     }
     if (!available) {
         Box(Modifier.fillMaxSize()) {
-            Text(
+            PlText(
                 "No camera is available here (the iOS simulator has none). Type the code instead.",
-                modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                Pl.t.body(13f),
+                Modifier.align(Alignment.Center).padding(24.dp),
+                color = PlOverlay.onViewfinder,
+                align = TextAlign.Center,
             )
         }
         return

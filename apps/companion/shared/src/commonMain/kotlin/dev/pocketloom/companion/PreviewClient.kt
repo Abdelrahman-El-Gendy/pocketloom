@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 
 internal sealed interface ConnectionEvent {
+    /** The socket is open; the snapshot has not arrived yet. */
+    data object Opened : ConnectionEvent
+
     data class Message(
         val message: PreviewMessage,
     ) : ConnectionEvent
@@ -44,6 +47,7 @@ internal class PreviewClient(
         channelFlow {
             try {
                 http.webSocket(previewWsUrl(serverUrl, code)) {
+                    send(ConnectionEvent.Opened)
                     for (frame in incoming) {
                         if (frame is Frame.Text) PpmInterpreter.parseMessage(frame.readText())?.let { send(ConnectionEvent.Message(it)) }
                     }

@@ -16,14 +16,15 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
+    "@pocketloom/codegen-compose": "workspace:*",
+    "@pocketloom/codegen-core": "workspace:*",
+    "@pocketloom/ppm": "workspace:*",
+    "@types/node": "^26.6.12",
+    "dependency-cruiser": "latest",
+    "fast-check": "4.11.0",
+    "tsx": "latest",
     "turbo": "2.11.14",
     "typescript": "7.0.2",
-    "vitest": "5.1.2",
-    "fast-check": "4.11.0",
-    "dependency-cruiser": "latest",
-    "tsx": "latest",
-    "@pocketloom/codegen-core": "workspace:*",
-    "@pocketloom/codegen-compose": "workspace:*",
-    "@pocketloom/ppm": "workspace:*"
+    "vitest": "5.1.2"
   }
 }

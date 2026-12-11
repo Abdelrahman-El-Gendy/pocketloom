@@ -1,0 +1,17 @@
+/* TODO-DESIGN: placeholder styling until the Pocketloom design system is attached */
+.pl-btn { height: var(--pl-control-h); padding: 0 12px; border: 1px solid var(--pl-border); background: var(--pl-surface); color: var(--pl-text); border-radius: 6px; font: inherit; cursor: pointer; }
+.pl-btn[data-variant="primary"] { background: var(--pl-accent); color: var(--pl-accent-text); border-color: transparent; }
+.pl-btn:focus-visible, .pl-input:focus-visible, .pl-tree-item:focus-visible { outline: 2px solid var(--pl-accent); outline-offset: 1px; }
+.pl-icon-btn { width: var(--pl-control-h); padding: 0; }
+.pl-input { height: var(--pl-control-h); background: var(--pl-bg); color: var(--pl-text); border: 1px solid var(--pl-border); border-radius: 6px; padding: 0 8px; font: inherit; }
+.pl-tabs-list { display: flex; gap: 4px; border-bottom: 1px solid var(--pl-border); }
+.pl-tab { padding: 6px 12px; background: none; border: 0; color: var(--pl-muted); cursor: pointer; font: inherit; }
+.pl-tab[data-state="active"] { color: var(--pl-text); border-bottom: 2px solid var(--pl-accent); }
+.pl-tooltip { background: var(--pl-text); color: var(--pl-bg); padding: 4px 8px; border-radius: 4px; font-size: 12px; }
+.pl-overlay { position: fixed; inset: 0; background: #0006; }
+.pl-dialog { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); background: var(--pl-bg); color: var(--pl-text); border: 1px solid var(--pl-border); border-radius: 10px; padding: 20px; min-width: 320px; }
+.pl-section > summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
+.pl-section { border-bottom: 1px solid var(--pl-border); padding: 0 12px; }
+.pl-tree-item { padding: 3px 6px; border-radius: 4px; cursor: pointer; }
+.pl-tree-item[aria-selected="true"] { background: var(--pl-accent); color: var(--pl-accent-text); }
+.pl-toast { position: fixed; bottom: 16px; right: 16px; background: var(--pl-text); color: var(--pl-bg); padding: 10px 14px; border-radius: 8px; }

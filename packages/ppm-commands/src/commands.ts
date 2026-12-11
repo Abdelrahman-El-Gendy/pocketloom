@@ -62,7 +62,7 @@ export function diffPatch(a: unknown, b: unknown, path = "", depth = 0): JsonPat
     }
     return ops;
   }
-  return [{ op: "replace", path: path || "/", value: b }];
+  return [{ op: "replace", path, value: b }];
 }
 
 function mutate(doc: Project, cmd: Command): Project {

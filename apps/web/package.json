@@ -1,0 +1,39 @@
+{
+  "name": "@pocketloom/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc -p .",
+    "test": "vitest run --passWithNoTests",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@pocketloom/ppm": "workspace:*",
+    "@pocketloom/ppm-commands": "workspace:*",
+    "@pocketloom/component-specs": "workspace:*",
+    "@pocketloom/renderer-web": "workspace:*",
+    "@pocketloom/codegen-core": "workspace:*",
+    "@pocketloom/codegen-compose": "workspace:*",
+    "@pocketloom/flow-lint": "workspace:*",
+    "@pocketloom/tokens": "workspace:*",
+    "@pocketloom/ui": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router-dom": "7.18.7",
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "vite": "8.4.2",
+    "@vitejs/plugin-react": "6.3.1",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "@playwright/test": "1.66.0",
+    "@testing-library/react": "latest",
+    "@testing-library/jest-dom": "latest",
+    "jsdom": "latest",
+    "@testing-library/user-event": "latest"
+  }
+}

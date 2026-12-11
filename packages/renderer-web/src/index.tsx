@@ -1,0 +1,71 @@
+import { getSpec } from "@pocketloom/component-specs";
+import type { PpmNode, Project, Screen } from "@pocketloom/ppm";
+import type { CSSProperties, ReactNode } from "react";
+import { memo } from "react";
+
+export type PlatformStyle = "material" | "cupertino" | "neutral";
+export const DEVICE = { width: 390, height: 844, safeTop: 47, safeBottom: 34 } as const;
+
+const s = (v: unknown, d = ""): string => (typeof v === "string" ? v : v == null ? d : String(v));
+const n = (v: unknown, d = 0): number => (typeof v === "number" ? v : d);
+
+export interface RenderCtx { platform: PlatformStyle; selectedId?: string | null; onSelect?: (id: string) => void }
+
+const NodeView = memo(function NodeView({ node, ctx }: { node: PpmNode; ctx: RenderCtx }) {
+  const p = node.props;
+  const spec = getSpec(node.type);
+  const sel = ctx.selectedId === node.id;
+  const base: CSSProperties = {
+    outline: sel ? "2px solid var(--pl-accent, #4f46e5)" : undefined, outlineOffset: -2,
+    padding: n(p.padding) || undefined,
+  };
+  const kids: ReactNode = node.children.map((c) => <NodeView key={c.id} node={c} ctx={ctx} />);
+  const common = {
+    "data-node-id": node.id, "data-node-type": node.type,
+    onClick: (e: { stopPropagation: () => void }) => { e.stopPropagation(); ctx.onSelect?.(node.id); },
+  };
+  const radius = ctx.platform === "cupertino" ? 10 : ctx.platform === "material" ? 20 : 6;
+  switch (node.type) {
+    case "Column": return <div {...common} style={{ ...base, display: "flex", flexDirection: "column", gap: n(p.gap, 8) }}>{kids}</div>;
+    case "Row": return <div {...common} style={{ ...base, display: "flex", flexDirection: "row", gap: n(p.gap, 8), alignItems: "center" }}>{kids}</div>;
+    case "Box": return <div {...common} style={{ ...base, position: "relative" }}>{kids}</div>;
+    case "Card": return <div {...common} style={{ ...base, padding: n(p.padding, 12), borderRadius: 12, background: "var(--pl-surface,#f6f7f9)", boxShadow: "0 1px 3px #0002" }}>{kids}</div>;
+    case "List": return <div {...common} role="list" style={{ ...base, display: "flex", flexDirection: "column", gap: n(p.gap, 8) }}>{kids}</div>;
+    case "Text": return <span {...common} style={{ ...base, fontSize: n(p.size, 16), color: "var(--ppm-on-background,#111827)" }}>{s(p.text)}</span>;
+    case "Button": {
+      const v = s(p.variant, "filled");
+      return <button type="button" {...common} style={{ ...base, border: v === "outlined" ? "1px solid var(--ppm-primary,#4f46e5)" : "none", background: v === "filled" ? "var(--ppm-primary,#4f46e5)" : "transparent", color: v === "filled" ? "#fff" : "var(--ppm-primary,#4f46e5)", padding: "10px 18px", borderRadius: radius, font: "inherit", cursor: "pointer", alignSelf: "flex-start" }}>{s(p.label)}</button>;
+    }
+    case "TextField": return <input {...common} readOnly placeholder={s(p.placeholder)} defaultValue={s(p.value)} aria-label={s(p.placeholder, node.name)} style={{ ...base, padding: 10, borderRadius: 8, border: "1px solid #9ca3af", font: "inherit" }} />;
+    case "Switch": return <input type="checkbox" role="switch" {...common} defaultChecked={p.checked === true} aria-label={node.name} />;
+    case "TopAppBar": return <header {...common} style={{ ...base, fontWeight: 600, fontSize: 20, padding: "12px 0", textAlign: ctx.platform === "cupertino" ? "center" : "left" }}>{s(p.title)}</header>;
+    case "Spacer": return <div {...common} style={{ height: n(p.size, 8), width: n(p.size, 8) }} />;
+    case "Divider": return <hr {...common} style={{ border: 0, borderTop: "1px solid #d1d5db", width: "100%" }} />;
+    case "Image": return <div {...common} role="img" aria-label={s(p.alt)} style={{ ...base, background: "#e5e7eb", minHeight: 80 }} />;
+    case "Icon": return <span {...common} aria-label={s(p.name)} style={base}>★</span>;
+    case "BottomNav": return <nav {...common} style={{ ...base, borderTop: "1px solid #d1d5db", padding: 8 }}>{spec.label}</nav>;
+  }
+});
+
+export function themeVars(doc: Pick<Project, "theme">): CSSProperties {
+  const v: Record<string, string> = {};
+  for (const [k, val] of Object.entries(doc.theme.tokens)) v[`--ppm-${k.replace(/([A-Z])/g, "-$1").toLowerCase()}`] = val;
+  return v as CSSProperties;
+}
+
+export function DeviceFrame({ children, label }: { children: ReactNode; label?: string }) {
+  return (
+    <div data-testid="device-frame" aria-label={label} style={{ width: DEVICE.width, height: DEVICE.height, border: "10px solid #111", borderRadius: 44, overflow: "hidden", background: "#fff", boxSizing: "content-box", position: "relative" }}>
+      <div style={{ position: "absolute", inset: 0, paddingTop: DEVICE.safeTop, paddingBottom: DEVICE.safeBottom, paddingInline: 16, overflow: "auto", boxSizing: "border-box" }}>{children}</div>
+    </div>
+  );
+}
+
+export function ScreenView({ screen, doc, ctx }: { screen: Screen; doc: Pick<Project, "theme">; ctx: Partial<RenderCtx> }) {
+  const full: RenderCtx = { platform: ctx.platform ?? doc.theme.platformStyle, selectedId: ctx.selectedId ?? null, ...(ctx.onSelect ? { onSelect: ctx.onSelect } : {}) };
+  return (
+    <DeviceFrame label={screen.name}>
+      <div style={{ ...themeVars(doc), minHeight: "100%", background: "var(--ppm-background,#fff)" }}><NodeView node={screen.root} ctx={full} /></div>
+    </DeviceFrame>
+  );
+}

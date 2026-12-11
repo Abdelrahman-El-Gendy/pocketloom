@@ -136,3 +136,60 @@ describe("state variables", () => {
     expect(r.patch.every((o) => o.path.startsWith("/state"))).toBe(true);
   });
 });
+
+describe("flow commands", () => {
+  const doc = fitly;
+  const [a, b] = doc.screens;
+  const undo = (r: ReturnType<typeof apply>) => apply(r.doc, r.inverse).doc;
+
+  it("renames a screen and edits its route, undoably", () => {
+    const r = apply(doc, {
+      type: "updateScreen",
+      screenId: b!.id,
+      name: "Details",
+      route: "/details/:id",
+    });
+    expect(r.doc.screens[1]).toMatchObject({ name: "Details", route: "/details/:id" });
+    expect(undo(r)).toEqual(doc);
+  });
+  it("rejects bad or duplicate routes and empty names", () => {
+    for (const route of ["no-slash", "/a b", "//x", "/:1x"])
+      expect(() => apply(doc, { type: "updateScreen", screenId: b!.id, route })).toThrow();
+    expect(() => apply(doc, { type: "updateScreen", screenId: b!.id, route: a!.route })).toThrow(
+      /already used/,
+    );
+    expect(() => apply(doc, { type: "updateScreen", screenId: b!.id, name: " " })).toThrow();
+  });
+  it("sets the start screen and navigation type", () => {
+    const r = apply(apply(doc, { type: "setStartScreen", screenId: b!.id }).doc, {
+      type: "setNavigationType",
+      navType: "tabs",
+    });
+    expect(r.doc.navigation).toMatchObject({ startScreen: b!.id, type: "tabs" });
+    expect(() => apply(doc, { type: "setStartScreen", screenId: "nope" })).toThrow();
+  });
+  it("sets tabs, rejecting unknown or repeated screens", () => {
+    const tabs = [{ screenId: a!.id, label: "Home", icon: "home" }];
+    expect(apply(doc, { type: "setTabs", tabs }).doc.navigation.tabs).toEqual(tabs);
+    expect(() => apply(doc, { type: "setTabs", tabs: [...tabs, ...tabs] })).toThrow();
+    expect(() => apply(doc, { type: "setTabs", tabs: [{ screenId: "x" }] })).toThrow();
+  });
+  it("removing a screen also drops its tab and reassigns the start screen", () => {
+    const withTab = apply(doc, {
+      type: "setTabs",
+      tabs: [{ screenId: a!.id, label: "H", icon: "h" }],
+    }).doc;
+    const r = apply(withTab, { type: "removeScreen", screenId: a!.id });
+    expect(r.doc.navigation.tabs).toEqual([]);
+    expect(r.doc.navigation.startScreen).toBe(r.doc.screens[0]!.id);
+    expect(undo(r)).toEqual(withTab);
+  });
+  it("keeps the last screen", () => {
+    let d = doc;
+    for (const s of doc.screens.slice(1))
+      d = apply(d, { type: "removeScreen", screenId: s.id }).doc;
+    expect(() => apply(d, { type: "removeScreen", screenId: d.screens[0]!.id })).toThrow(
+      /at least one/,
+    );
+  });
+});

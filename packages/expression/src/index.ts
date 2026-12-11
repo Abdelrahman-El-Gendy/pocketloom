@@ -61,9 +61,11 @@ function lex(src: string): Tok[] {
       let j = i + 1;
       while (/[A-Za-z0-9_.]/.test(src[j] ?? "")) j++;
       const name = src.slice(i, j);
-      if (!name.startsWith("$state.") || name.length <= 7)
-        throw new ExprError("Expected $state.<name>", pos);
-      out.push({ t: "state", v: name.slice(7), pos });
+      const route = name.startsWith("$route.") && name.length > 7;
+      if (!route && (!name.startsWith("$state.") || name.length <= 7))
+        throw new ExprError("Expected $state.<name> or $route.<param>", pos);
+      // Route parameters share the state node under a "route." prefix (no variable name can contain a dot).
+      out.push({ t: "state", v: route ? `route.${name.slice(7)}` : name.slice(7), pos });
       i = j;
       continue;
     }
@@ -360,6 +362,14 @@ export function variableNameProblem(name: string, existing: readonly string[] = 
   if (existing.includes(name)) return `"${name}" already exists.`;
   return null;
 }
+
+/** Parameter names in a route pattern: "/item/:id" gives ["id"]. */
+export const routeParams = (route: string): string[] =>
+  [...route.matchAll(/:([A-Za-z_][A-Za-z0-9_]*)/g)].map((m) => m[1] as string);
+/** A route's parameters as pseudo variables (`route.<name>`, strings, empty at design time) for checking and previews. */
+export const routeVars = (route: string): StateVar[] =>
+  routeParams(route).map((p) => ({ name: `route.${p}`, type: "string", initial: "" }));
+export const isRouteVar = (name: string): boolean => name.startsWith("route.");
 
 export const typesOf = (vars: readonly StateVar[]): Record<string, Type> =>
   Object.fromEntries(vars.map((v) => [v.name, v.type]));

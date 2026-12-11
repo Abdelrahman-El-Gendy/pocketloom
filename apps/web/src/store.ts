@@ -1,6 +1,8 @@
 import { createNode } from "@pocketloom/component-specs";
+import { routeVars, type StateVar } from "@pocketloom/expression";
 import { fitly, type NodeType, type Project, type ThemeMode } from "@pocketloom/ppm";
 import { type Command, diffPatch, findNode, History } from "@pocketloom/ppm-commands";
+import { useMemo } from "react";
 import { create } from "zustand";
 import { collectNames, type Drag, type DropTarget } from "./dnd";
 
@@ -15,6 +17,12 @@ export interface EditorState {
   version: number;
   /** Active tab of the right-hand panel. Selecting a node switches it to the inspector. */
   rightTab: string;
+  /** Center area: the device canvas or the screen-flow graph. */
+  view: "design" | "flow";
+  setView: (v: "design" | "flow") => void;
+  /** The screen selected in the flow graph (null = the start screen). */
+  flowScreenId: string | null;
+  selectFlowScreen: (id: string | null) => void;
   setRightTab: (t: string) => void;
   /** Which half of the user theme the canvas previews (editor-only, not saved). */
   previewMode: ThemeMode;
@@ -54,6 +62,10 @@ export const useEditor = create<EditorState>((set, get) => ({
   saveState: "saved",
   version: 0,
   rightTab: "inspector",
+  view: "design",
+  setView: (view) => set({ view, ...(view === "flow" ? { rightTab: "flow" } : {}) }),
+  flowScreenId: null,
+  selectFlowScreen: (flowScreenId) => set({ flowScreenId, rightTab: "flow" }),
   setRightTab: (rightTab) => set({ rightTab }),
   previewMode: "light",
   setPreviewMode: (previewMode) => set({ previewMode }),
@@ -133,4 +145,14 @@ export const useEditor = create<EditorState>((set, get) => ({
 
 export function resetEditor(doc: Project = fitly) {
   useEditor.getState().load(doc);
+}
+
+/** Variables an expression can read where the selection is: project state plus the screen's route params. */
+export function useScopeVars(): StateVar[] {
+  const doc = useEditor((s) => s.doc);
+  const selectedId = useEditor((s) => s.selectedId);
+  return useMemo(() => {
+    const screen = selectedId ? findNode(doc, selectedId)?.screen : undefined;
+    return screen ? [...doc.state, ...routeVars(screen.route)] : doc.state;
+  }, [doc, selectedId]);
 }

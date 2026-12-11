@@ -1,4 +1,4 @@
-import { fitly } from "@pocketloom/ppm";
+import { fitly, fitlyFlow } from "@pocketloom/ppm";
 import { describe, expect, it } from "vitest";
 import { lint } from "./index";
 
@@ -108,5 +108,47 @@ describe("state, bindings and actions", () => {
     const d = withState();
     greeting(d).props.text = "==not an expression";
     expect(ruleSet(d).has("binding-error")).toBe(false);
+  });
+});
+
+describe("flow-lint: tabs and route params", () => {
+  const nav = (d: typeof fitlyFlow) =>
+    d.screens[0]!.root.children.find((n) => n.id === "nd_home_b")!.events.onClick!.find(
+      (a) => a.type === "navigate",
+    )!;
+  it("the flow fixture is clean of errors and warnings about params and tabs", () => {
+    const bad = lint(fitlyFlow).filter(
+      (i) => ["error"].includes(i.severity) || /param|tab|arg/.test(i.rule),
+    );
+    expect(bad).toEqual([]);
+  });
+  it("$route.<name> is only valid in a screen whose route declares it", () => {
+    const d = structuredClone(fitlyFlow);
+    d.screens.find((s) => s.id === "scr_detail")!.route = "/workout/detail";
+    expect(rules(d)).toContain("binding-error");
+  });
+  it("navigate must pass each param, and only declared ones", () => {
+    const d = structuredClone(fitlyFlow);
+    const a = nav(d);
+    if (a.type !== "navigate") throw new Error("fixture");
+    a.args = {};
+    expect(rules(d)).toContain("missing-route-param");
+    a.args = { id: "`1`", extra: "`2`" };
+    expect(rules(d)).toContain("unknown-route-arg");
+    a.args = { id: "$state.nope" };
+    expect(rules(d)).toContain("action-expression");
+  });
+  it("tabs and the start screen cannot need parameters; tabs need two entries", () => {
+    const d = structuredClone(fitlyFlow);
+    d.navigation.tabs.push({ screenId: "scr_detail", label: "D", icon: "d" });
+    expect(rules(d)).toContain("tab-needs-params");
+    const e = structuredClone(fitlyFlow);
+    e.navigation.startScreen = "scr_detail";
+    expect(rules(e)).toContain("start-needs-params");
+    const f = structuredClone(fitlyFlow);
+    f.navigation.tabs = f.navigation.tabs.slice(0, 1);
+    expect(rules(f)).toContain("tabs-too-few");
+    f.navigation.tabs = [{ screenId: "gone", label: "x", icon: "x" }];
+    expect(rules(f)).toContain("dangling-tab");
   });
 });

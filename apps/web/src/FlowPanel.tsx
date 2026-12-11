@@ -1,0 +1,264 @@
+import { createNode } from "@pocketloom/component-specs";
+import { routeParams } from "@pocketloom/expression";
+import { newId, type Project } from "@pocketloom/ppm";
+import { type Command, CommandError } from "@pocketloom/ppm-commands";
+import { Button, InspectorSection } from "@pocketloom/ui";
+import { useEffect, useState } from "react";
+import { useEditor } from "./store";
+
+type Tab = Project["navigation"]["tabs"][number];
+
+/** A text field that commits on blur or Enter and shows the command's error instead of throwing. */
+function CommitField({
+  label,
+  value,
+  onCommit,
+  mono,
+}: {
+  label: string;
+  value: string;
+  onCommit: (v: string) => string | null;
+  mono?: boolean;
+}) {
+  const [draft, setDraft] = useState(value);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    setDraft(value);
+    setError(null);
+  }, [value]);
+  const commit = () => {
+    if (draft === value) return;
+    const e = onCommit(draft);
+    setError(e);
+    if (e) setDraft(value);
+  };
+  return (
+    <div className="field">
+      <label>
+        {label}
+        <input
+          className="pl-input"
+          style={mono ? { fontFamily: "var(--font-mono)" } : undefined}
+          value={draft}
+          aria-invalid={error !== null}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => e.key === "Enter" && commit()}
+        />
+      </label>
+      {error && (
+        <span role="alert" className="field-error">
+          {error}
+        </span>
+      )}
+    </div>
+  );
+}
+
+const slug = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "") || "screen";
+
+/** Screens, navigation type, tabs and routes. Everything goes through commands, so it is all undoable. */
+export function FlowPanel() {
+  const doc = useEditor((s) => s.doc);
+  const run = useEditor((s) => s.run);
+  const selectedId = useEditor((s) => s.flowScreenId ?? s.doc.navigation.startScreen);
+  const select = useEditor((s) => s.selectFlowScreen);
+  const screen = doc.screens.find((s) => s.id === selectedId) ?? doc.screens[0];
+  const nav = doc.navigation;
+  const [error, setError] = useState<string | null>(null);
+
+  /** Runs a command; a rejected one becomes a message rather than a crash. Returns the message or null. */
+  const tryRun = (cmd: Command): string | null => {
+    try {
+      run(cmd);
+      setError(null);
+      return null;
+    } catch (e) {
+      const m = e instanceof CommandError ? e.message : "That change is not allowed.";
+      setError(m);
+      return m;
+    }
+  };
+
+  const addScreen = () => {
+    const names = new Set(doc.screens.map((s) => s.name));
+    const routes = new Set(doc.screens.map((s) => s.route));
+    let n = doc.screens.length + 1;
+    while (names.has(`Screen ${n}`) || routes.has(`/screen-${n}`)) n++;
+    const id = newId("scr");
+    const root = createNode("Column", new Set());
+    if (
+      tryRun({
+        type: "addScreen",
+        screen: { id, name: `Screen ${n}`, route: `/screen-${n}`, root },
+      }) === null
+    )
+      select(id);
+  };
+
+  if (!screen) return null;
+  const params = routeParams(screen.route);
+  const tabIndex = nav.tabs.findIndex((t) => t.screenId === screen.id);
+  const tab: Tab | undefined = nav.tabs[tabIndex];
+  const setTab = (patch: Partial<Tab>) =>
+    tryRun({
+      type: "setTabs",
+      tabs: nav.tabs.map((t) => (t.screenId === screen.id ? { ...t, ...patch } : t)),
+    });
+  const move = (from: number, to: number) => {
+    const tabs = [...nav.tabs];
+    const [t] = tabs.splice(from, 1);
+    if (t) tabs.splice(to, 0, t);
+    tryRun({ type: "setTabs", tabs });
+  };
+
+  return (
+    <div className="flow-panel" data-testid="flow-panel">
+      <InspectorSection title="Navigation">
+        <fieldset className="seg" aria-label="Navigation type">
+          {(["stack", "tabs"] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              className="pl-btn"
+              aria-pressed={nav.type === t}
+              onClick={() => tryRun({ type: "setNavigationType", navType: t })}
+            >
+              {t === "stack" ? "Stack" : "Tabs"}
+            </button>
+          ))}
+        </fieldset>
+        <p className="muted">
+          {nav.type === "tabs"
+            ? "A bottom bar switches between the tab screens; other screens open on top of it."
+            : "Screens open on top of each other; Back returns."}
+        </p>
+      </InspectorSection>
+
+      <InspectorSection title="Screens">
+        <ul className="flow-list">
+          {doc.screens.map((s) => (
+            <li key={s.id}>
+              <button
+                type="button"
+                className="flow-list-item"
+                aria-pressed={s.id === screen.id}
+                onClick={() => select(s.id)}
+              >
+                {s.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <Button onClick={addScreen}>Add screen</Button>
+      </InspectorSection>
+
+      <InspectorSection title={`Screen: ${screen.name}`}>
+        <CommitField
+          key={`${screen.id}:Name`}
+          label="Name"
+          value={screen.name}
+          onCommit={(name) => tryRun({ type: "updateScreen", screenId: screen.id, name })}
+        />
+        <CommitField
+          key={`${screen.id}:Route`}
+          label="Route"
+          value={screen.route}
+          mono
+          onCommit={(route) => tryRun({ type: "updateScreen", screenId: screen.id, route })}
+        />
+        <p className="muted">
+          {params.length
+            ? `Parameters: ${params.map((p) => `$route.${p}`).join(", ")}. Pass them from a Navigate action.`
+            : `Add a parameter like /${slug(screen.name)}/:id to pass data in.`}
+        </p>
+        <div className="row-actions">
+          <Button
+            disabled={nav.startScreen === screen.id}
+            onClick={() => tryRun({ type: "setStartScreen", screenId: screen.id })}
+          >
+            {nav.startScreen === screen.id ? "Start screen" : "Set as start"}
+          </Button>
+          <Button
+            disabled={doc.screens.length === 1}
+            onClick={() => tryRun({ type: "removeScreen", screenId: screen.id })}
+          >
+            Delete screen
+          </Button>
+        </div>
+      </InspectorSection>
+
+      <InspectorSection title="Tab bar">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={tab !== undefined}
+            onChange={(e) =>
+              tryRun({
+                type: "setTabs",
+                tabs: e.target.checked
+                  ? [...nav.tabs, { screenId: screen.id, label: screen.name, icon: "home" }]
+                  : nav.tabs.filter((t) => t.screenId !== screen.id),
+              })
+            }
+          />
+          Show this screen as a tab
+        </label>
+        {tab && (
+          <>
+            <CommitField
+              key={`${screen.id}:tab-label`}
+              label="Tab label"
+              value={tab.label ?? ""}
+              onCommit={(label) => setTab({ label })}
+            />
+            <CommitField
+              key={`${screen.id}:tab-icon`}
+              label="Tab icon"
+              value={tab.icon ?? ""}
+              onCommit={(icon) => setTab({ icon })}
+            />
+          </>
+        )}
+        {nav.tabs.length > 0 && (
+          <ol className="flow-list" aria-label="Tab order">
+            {nav.tabs.map((t, i) => (
+              <li key={t.screenId} className="flow-tab">
+                <span>{t.label || doc.screens.find((s) => s.id === t.screenId)?.name}</span>
+                <span>
+                  <button
+                    type="button"
+                    className="pl-btn pl-icon-btn"
+                    aria-label={`Move ${t.label ?? "tab"} up`}
+                    disabled={i === 0}
+                    onClick={() => move(i, i - 1)}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="pl-btn pl-icon-btn"
+                    aria-label={`Move ${t.label ?? "tab"} down`}
+                    disabled={i === nav.tabs.length - 1}
+                    onClick={() => move(i, i + 1)}
+                  >
+                    ↓
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </InspectorSection>
+      {error && (
+        <p role="alert" className="field-error" data-testid="flow-error">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

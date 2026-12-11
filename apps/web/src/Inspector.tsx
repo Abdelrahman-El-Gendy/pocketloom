@@ -3,7 +3,7 @@ import { bindingSource, check, displayText, isBinding } from "@pocketloom/expres
 import { findNode } from "@pocketloom/ppm-commands";
 import { InspectorSection, NumberField, Select } from "@pocketloom/ui";
 import { ActionsEditor } from "./ActionsEditor";
-import { useEditor } from "./store";
+import { useEditor, useScopeVars } from "./store";
 
 /** Text prop: a literal, or an `=expression` bound to state with live validation and preview. */
 function TextProp({
@@ -15,7 +15,7 @@ function TextProp({
   value: string;
   onChange: (v: string) => void;
 }) {
-  const vars = useEditor((s) => s.doc.state);
+  const vars = useScopeVars();
   const bound = isBinding(value);
   const r = bound ? check(bindingSource(value), vars) : null;
   return (

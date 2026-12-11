@@ -527,6 +527,18 @@ WS     /v1/preview/{code}                 IR patches ↔ companion
 - In-browser simulator with device panel
 - Compile verification in CI
 
+**Status (Phase 1 tracker).**
+
+| Item | State |
+|---|---|
+| Flow builder (stack and tabs), route params, flow lint | Done (Flow view, `$route.<param>`, tabs in generated Compose); companion preview ignores tabs and params |
+| Theme and tokens, dark mode | Done (typography, spacing, elevation not yet) |
+| State variables, basic actions | Done (mock data not started) |
+| Capabilities with permission wizard | Capability toggles and runtime flow in generated code; wizard UI not started |
+| Compose Multiplatform generator, code preview | Done; ZIP export not started |
+| In-browser simulator | Not started |
+| Compile verification in CI | Job written, never run (no remote) |
+
 **Exit criteria:** an exported project builds and runs on Android and iOS and matches the design.
 
 ### Phase 2: Beta (8 to 10 weeks)

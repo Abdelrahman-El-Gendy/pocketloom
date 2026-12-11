@@ -1,4 +1,5 @@
 export * from "./fixtures/fitly";
+export * from "./fixtures/fitlyFlow";
 export * from "./fixtures/fitlyStateful";
 export * from "./ids";
 export * from "./migrate";

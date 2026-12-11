@@ -124,3 +124,82 @@ fun HomeScreen(navigator: Navigator, vm: HomeViewModel = remember { HomeViewMode
 }
 "
 `;
+
+exports[`flow: tabs and route params > Navigation.kt matches the golden snapshot 1`] = `
+"package com.example.fitly
+
+import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import com.example.fitly.screens.HomeScreen
+import com.example.fitly.screens.WorkoutScreen
+import com.example.fitly.screens.StatsScreen
+import com.example.fitly.screens.ProfileScreen
+import com.example.fitly.screens.SettingsScreen
+import com.example.fitly.screens.WorkoutDetailScreen
+
+class Navigator(start: String) {
+    class Entry(val route: String, val args: Map<String, String> = emptyMap())
+    val stack = mutableStateListOf(Entry(start))
+    val route: String get() = stack.last().route
+    fun arg(name: String): String = stack.last().args[name] ?: ""
+    fun navigate(route: String, args: Map<String, String> = emptyMap()) { stack.add(Entry(route, args)) }
+    fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
+    /** Switches tab: tabs are roots, so the back stack restarts there. */
+    fun selectTab(route: String) { stack.clear(); stack.add(Entry(route)) }
+}
+
+private data class Tab(val route: String, val label: String)
+
+private val tabs = listOf(
+    Tab("/home", "Home"),
+    Tab("/stats", "Stats"),
+    Tab("/profile", "Profile"),
+)
+
+@Composable
+private fun TabScaffold(navigator: Navigator, content: @Composable () -> Unit) {
+    val onTab = tabs.any { it.route == navigator.route }
+    if (!onTab) { content(); return }
+    Scaffold(
+        contentWindowInsets = WindowInsets(0),
+        bottomBar = {
+            NavigationBar {
+                tabs.forEach { tab ->
+                    NavigationBarItem(
+                        selected = tab.route == navigator.route,
+                        onClick = { navigator.selectTab(tab.route) },
+                        icon = { Text("•") },
+                        label = { Text(tab.label) },
+                    )
+                }
+            }
+        },
+    ) { inner -> Box(Modifier.padding(inner)) { content() } }
+}
+
+@Composable
+fun AppNavHost(navigator: Navigator) {
+    TabScaffold(navigator) { ScreenHost(navigator) }
+}
+
+@Composable
+private fun ScreenHost(navigator: Navigator) {
+    when (navigator.route) {
+        "/home" -> HomeScreen(navigator)
+        "/workout" -> WorkoutScreen(navigator)
+        "/stats" -> StatsScreen(navigator)
+        "/profile" -> ProfileScreen(navigator)
+        "/settings" -> SettingsScreen(navigator)
+        "/workout/:id" -> WorkoutDetailScreen(navigator)
+        else -> {}
+    }
+}
+"
+`;

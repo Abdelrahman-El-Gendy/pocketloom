@@ -7,6 +7,8 @@ import { api } from "./api";
 import { Canvas } from "./Canvas";
 import { CodeDrawer } from "./CodeDrawer";
 import { useChrome } from "./chrome";
+import { FlowPanel } from "./FlowPanel";
+import { FlowView } from "./FlowView";
 import { Inspector } from "./Inspector";
 import { PairingQr } from "./PairingQr";
 import { Palette } from "./Palette";
@@ -51,6 +53,8 @@ export function Editor() {
   const chrome = useChrome();
   const rightTab = useEditor((s) => s.rightTab);
   const setRightTab = useEditor((s) => s.setRightTab);
+  const view = useEditor((s) => s.view);
+  const setView = useEditor((s) => s.setView);
   useEffect(() => {
     api
       .me()
@@ -142,6 +146,19 @@ export function Editor() {
         ) : (
           <Link to="/login">Sign in</Link>
         )}
+        <fieldset className="seg" aria-label="View">
+          {(["design", "flow"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              className="pl-btn"
+              aria-pressed={view === v}
+              onClick={() => setView(v)}
+            >
+              {v === "design" ? "Design" : "Flow"}
+            </button>
+          ))}
+        </fieldset>
         <Button onClick={() => setDrawer((d) => !d)} aria-pressed={drawer}>
           Code
         </Button>
@@ -162,9 +179,7 @@ export function Editor() {
           ))}
         </ul>
       </nav>
-      <main className="main">
-        <Canvas />
-      </main>
+      <main className="main">{view === "flow" ? <FlowView /> : <Canvas />}</main>
       <aside className="side" aria-label="Properties">
         <Tabs
           value={rightTab}
@@ -172,6 +187,7 @@ export function Editor() {
           tabs={[
             { value: "inspector", label: "Inspector", content: <Inspector /> },
             { value: "state", label: "State", content: <StatePanel /> },
+            { value: "flow", label: "Flow", content: <FlowPanel /> },
             { value: "theme", label: "Theme", content: <ThemePanel /> },
           ]}
         />

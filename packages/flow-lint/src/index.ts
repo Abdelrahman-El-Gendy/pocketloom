@@ -3,6 +3,8 @@ import {
   check,
   isBinding,
   RESERVED_NAMES,
+  routeParams,
+  routeVars,
   typesOf,
   VAR_NAME,
 } from "@pocketloom/expression";
@@ -62,14 +64,16 @@ function lintState(doc: Project, issues: Issue[]) {
         message: `${v.name} should start as a ${v.type}`,
       });
   }
-  for (const s of doc.screens)
+  for (const s of doc.screens) {
+    // Inside a screen, its route parameters are readable as $route.<name>.
+    const scope = [...doc.state, ...routeVars(s.route)];
     walk(s.root, (n) => {
       const at = { screenId: s.id, nodeId: n.id };
       for (const [key, val] of Object.entries(n.props)) {
         if (!isBinding(val)) continue;
         const src = bindingSource(val);
         scan(src);
-        const r = check(src, doc.state);
+        const r = check(src, scope);
         if (!r.ok)
           issues.push({
             rule: "binding-error",
@@ -87,6 +91,7 @@ function lintState(doc: Project, issues: Issue[]) {
               message: `${n.name}.${ev} navigates to a missing screen`,
               ...at,
             });
+          if (a.type === "navigate") lintArgs(doc, a, `${n.name}.${ev}`, scope, at, issues);
           if (a.type !== "setState") continue;
           scan(a.value);
           const want = types[a.variable];
@@ -99,7 +104,7 @@ function lintState(doc: Project, issues: Issue[]) {
             });
             continue;
           }
-          const r = check(a.value, doc.state);
+          const r = check(a.value, scope);
           if (!r.ok)
             issues.push({
               rule: "action-expression",
@@ -116,6 +121,7 @@ function lintState(doc: Project, issues: Issue[]) {
             });
         }
     });
+  }
   for (const v of doc.state)
     if (!used.has(v.name) && !doc.screens.some((s) => setsVariable(s.root, v.name)))
       issues.push({
@@ -123,6 +129,46 @@ function lintState(doc: Project, issues: Issue[]) {
         severity: "warning",
         message: `Variable ${v.name} is never used`,
       });
+}
+/** A navigate action must give every :param of its target a value, and only those. */
+function lintArgs(
+  doc: Project,
+  a: Extract<Action, { type: "navigate" }>,
+  where: string,
+  scope: Parameters<typeof check>[1],
+  at: { screenId: string; nodeId: string },
+  issues: Issue[],
+) {
+  const target = doc.screens.find((x) => x.id === a.to);
+  if (!target) return;
+  const params = routeParams(target.route);
+  for (const p of params)
+    if (!a.args?.[p]?.trim())
+      issues.push({
+        rule: "missing-route-param",
+        severity: "warning",
+        message: `${where} does not pass :${p} to ${target.route}`,
+        ...at,
+      });
+  for (const [k, src] of Object.entries(a.args ?? {})) {
+    if (!params.includes(k)) {
+      issues.push({
+        rule: "unknown-route-arg",
+        severity: "warning",
+        message: `${where} passes ${k}, which ${target.route} does not declare`,
+        ...at,
+      });
+      continue;
+    }
+    const r = check(src, scope);
+    if (!r.ok)
+      issues.push({
+        rule: "action-expression",
+        severity: "error",
+        message: `${where} arg ${k}: ${r.message}`,
+        ...at,
+      });
+  }
 }
 function setsVariable(n: PpmNode, name: string): boolean {
   for (const acts of Object.values(n.events))
@@ -210,17 +256,6 @@ export function lint(doc: Project): Issue[] {
         screenId: s.id,
       });
     routes.set(s.route, s.id);
-    for (const m of s.route.matchAll(/:(\w+)/g)) {
-      const p = m[1]!;
-      const provided = doc.navigation.edges.some((e) => e.to === s.id && e.trigger?.includes(p));
-      if (!provided)
-        issues.push({
-          rule: "missing-route-param",
-          severity: "warning",
-          message: `Route param :${p} has no provider`,
-          screenId: s.id,
-        });
-    }
   }
   for (const t of doc.navigation.tabs)
     if (!t.label || !t.icon)
@@ -230,6 +265,44 @@ export function lint(doc: Project): Issue[] {
         message: "Tab needs label and icon",
         screenId: t.screenId,
       });
+  const screenById = new Map(doc.screens.map((s) => [s.id, s]));
+  for (const t of doc.navigation.tabs) {
+    const sc = screenById.get(t.screenId);
+    if (!sc)
+      issues.push({
+        rule: "dangling-tab",
+        severity: "error",
+        message: "Tab points at a missing screen",
+        screenId: t.screenId,
+      });
+    else if (routeParams(sc.route).length)
+      issues.push({
+        rule: "tab-needs-params",
+        severity: "error",
+        message: `${sc.name} is a tab but its route ${sc.route} needs parameters`,
+        screenId: sc.id,
+      });
+  }
+  if (doc.navigation.type === "tabs" && doc.navigation.tabs.length < 2)
+    issues.push({
+      rule: "tabs-too-few",
+      severity: "warning",
+      message: "Tab navigation needs at least two tabs; the app will use a plain stack",
+    });
+  const start = screenById.get(doc.navigation.startScreen);
+  if (!start)
+    issues.push({
+      rule: "missing-start-screen",
+      severity: "error",
+      message: "The start screen does not exist",
+    });
+  else if (routeParams(start.route).length)
+    issues.push({
+      rule: "start-needs-params",
+      severity: "error",
+      message: `${start.name} is the start screen but its route needs parameters`,
+      screenId: start.id,
+    });
   for (const c of doc.capabilities)
     if (c.enabled && !c.reason && ["camera", "location", "notifications"].includes(c.id))
       issues.push({

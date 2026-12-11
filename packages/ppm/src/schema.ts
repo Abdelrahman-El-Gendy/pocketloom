@@ -7,7 +7,12 @@ export const PropValue = z.union([z.string(), z.number(), z.boolean(), z.null()]
 export type PropValue = z.infer<typeof PropValue>;
 
 export const Action = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("navigate"), to: id }),
+  z.object({
+    type: z.literal("navigate"),
+    to: id,
+    /** Values for the target route's `:params`, as expressions; read there as `$route.<name>`. */
+    args: z.record(z.string(), z.string()).optional(),
+  }),
   z.object({ type: z.literal("goBack") }),
   z.object({ type: z.literal("setState"), variable: z.string(), value: z.string() }),
   z.object({ type: z.literal("requestPermission"), capability: z.string() }),

@@ -30,7 +30,15 @@ describe("expression", () => {
   });
 });
 
-import { check, displayText, initialEnv, isBinding, literalText } from "./index";
+import {
+  check,
+  displayText,
+  initialEnv,
+  isBinding,
+  literalText,
+  routeParams,
+  routeVars,
+} from "./index";
 
 describe("bindings", () => {
   const vars = [
@@ -61,5 +69,25 @@ describe("bindings", () => {
       ok: false,
       message: expect.stringContaining("Unknown state"),
     });
+  });
+});
+
+describe("route parameters", () => {
+  it("lists :params", () => {
+    expect(routeParams("/a/:id/b/:slug")).toEqual(["id", "slug"]);
+    expect(routeParams("/plain")).toEqual([]);
+  });
+  it("$route.<name> type-checks as a string and evaluates", () => {
+    const vars = routeVars("/w/:id");
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: expression syntax, not a JS template
+    expect(check("`#${$route.id}`", vars)).toMatchObject({ ok: true, type: "string" });
+    expect(check("$route.nope", vars).ok).toBe(false);
+    expect(check("$route.id + 1", vars)).toMatchObject({ ok: true, type: "string" });
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: expression syntax, not a JS template
+    expect(displayText("=`Workout ${$route.id}`", vars)).toBe("Workout ");
+  });
+  it("rejects a bare $route and unknown namespaces", () => {
+    expect(check("$route.", []).ok).toBe(false);
+    expect(check("$other.x", []).ok).toBe(false);
   });
 });

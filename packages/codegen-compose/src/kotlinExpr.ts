@@ -3,6 +3,7 @@ import {
   bindingSource,
   type Expr,
   isBinding,
+  isRouteVar,
   literalText,
   parse,
   typeCheck,
@@ -36,6 +37,8 @@ export function toKotlin(e: Expr, types: Record<string, KType>): KExpr {
     case "bool":
       return { code: String(e.v), type: "boolean" };
     case "state":
+      if (isRouteVar(e.name))
+        return { code: `navigator.arg(${kotlinString(e.name.slice(6))})`, type: "string" };
       return { code: FIELD(e.name), type: types[e.name] ?? "string" };
     case "tpl": {
       const parts = e.parts.map((p) =>

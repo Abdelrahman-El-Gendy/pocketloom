@@ -7,6 +7,7 @@ import {
   type VFS,
 } from "@pocketloom/codegen-core";
 import { getSpec } from "@pocketloom/component-specs";
+import { routeParams, routeVars } from "@pocketloom/expression";
 import {
   type Action,
   type PpmNode,
@@ -39,8 +40,19 @@ interface Ctx {
 
 function action(a: Action, ctx: Ctx): string {
   switch (a.type) {
-    case "navigate":
-      return `navigator.navigate(${kotlinString(ctx.routeOf.get(a.to) ?? "/")})`;
+    case "navigate": {
+      const route = kotlinString(ctx.routeOf.get(a.to) ?? "/");
+      const params = routeParams(ctx.routeOf.get(a.to) ?? "");
+      // Every :param of the target route gets a value; an invalid or missing expression becomes "".
+      const args = params.map((p) => {
+        const src = a.args?.[p];
+        const c = src ? compile(src, ctx.doc, "string") : null;
+        return `${kotlinString(p)} to ${c?.ok ? c.expr.code : '""'}`;
+      });
+      return args.length
+        ? `navigator.navigate(${route}, mapOf(${args.join(", ")}))`
+        : `navigator.navigate(${route})`;
+    }
     case "goBack":
       return "navigator.back()";
     case "setState": {
@@ -186,6 +198,50 @@ function screenFiles(doc: Project, s: Screen, name: string, ctx0: Ctx, out: VFS,
   );
 }
 
+/** Tab navigation applies when it is selected and at least two tabs exist. */
+const tabbed = (doc: Project): boolean =>
+  doc.navigation.type === "tabs" && doc.navigation.tabs.length >= 2;
+
+/** The bottom bar shown while a tab screen is on top; other screens (pushed details) fill the window. */
+function tabsSource(doc: Project, _names: Map<string, string>): string[] {
+  if (!tabbed(doc)) return [];
+  const routeOf = new Map(doc.screens.map((s) => [s.id, s.route]));
+  const tabs = doc.navigation.tabs.filter((t) => routeOf.has(t.screenId));
+  const screenOf = new Map(doc.screens.map((s) => [s.id, s]));
+  return [
+    "private data class Tab(val route: String, val label: String)",
+    "",
+    "private val tabs = listOf(",
+    ...tabs.map((t) => {
+      const label = t.label || screenOf.get(t.screenId)?.name || "";
+      return `    Tab(${kotlinString(routeOf.get(t.screenId) ?? "/")}, ${kotlinString(label)}),`;
+    }),
+    ")",
+    "",
+    "@Composable",
+    "private fun TabScaffold(navigator: Navigator, content: @Composable () -> Unit) {",
+    "    val onTab = tabs.any { it.route == navigator.route }",
+    "    if (!onTab) { content(); return }",
+    "    Scaffold(",
+    "        contentWindowInsets = WindowInsets(0),",
+    "        bottomBar = {",
+    "            NavigationBar {",
+    "                tabs.forEach { tab ->",
+    "                    NavigationBarItem(",
+    "                        selected = tab.route == navigator.route,",
+    "                        onClick = { navigator.selectTab(tab.route) },",
+    '                        icon = { Text("•") },',
+    "                        label = { Text(tab.label) },",
+    "                    )",
+    "                }",
+    "            }",
+    "        },",
+    "    ) { inner -> Box(Modifier.padding(inner)) { content() } }",
+    "}",
+    "",
+  ];
+}
+
 export const composeTarget: CodegenTarget = {
   id: "compose",
   emit(doc: Project): VFS {
@@ -241,7 +297,12 @@ export const composeTarget: CodegenTarget = {
         doc,
         s,
         names.get(s.id)!,
-        { doc, routeOf, vmFields: [], used: new Set() },
+        {
+          doc: { ...doc, state: [...doc.state, ...routeVars(s.route)] },
+          routeOf,
+          vmFields: [],
+          used: new Set(),
+        },
         out,
         base,
       );
@@ -253,17 +314,42 @@ export const composeTarget: CodegenTarget = {
         `package ${pkg}`,
         "",
         "import androidx.compose.runtime.*",
+        ...(tabbed(doc)
+          ? [
+              "import androidx.compose.foundation.layout.Box",
+              "import androidx.compose.foundation.layout.WindowInsets",
+              "import androidx.compose.foundation.layout.padding",
+              "import androidx.compose.material3.NavigationBar",
+              "import androidx.compose.material3.NavigationBarItem",
+              "import androidx.compose.material3.Scaffold",
+              "import androidx.compose.material3.Text",
+              "import androidx.compose.ui.Modifier",
+            ]
+          : []),
         ...doc.screens.map((s) => `import ${pkg}.screens.${names.get(s.id)}Screen`),
         "",
         "class Navigator(start: String) {",
-        "    val stack = mutableStateListOf(start)",
-        "    fun navigate(route: String) { stack.add(route) }",
+        "    class Entry(val route: String, val args: Map<String, String> = emptyMap())",
+        "    val stack = mutableStateListOf(Entry(start))",
+        "    val route: String get() = stack.last().route",
+        '    fun arg(name: String): String = stack.last().args[name] ?: ""',
+        "    fun navigate(route: String, args: Map<String, String> = emptyMap()) { stack.add(Entry(route, args)) }",
         "    fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }",
+        "    /** Switches tab: tabs are roots, so the back stack restarts there. */",
+        "    fun selectTab(route: String) { stack.clear(); stack.add(Entry(route)) }",
+        "}",
+        "",
+        ...tabsSource(doc, names),
+        "@Composable",
+        "fun AppNavHost(navigator: Navigator) {",
+        ...(tabbed(doc)
+          ? ["    TabScaffold(navigator) { ScreenHost(navigator) }"]
+          : ["    ScreenHost(navigator)"]),
         "}",
         "",
         "@Composable",
-        "fun AppNavHost(navigator: Navigator) {",
-        "    when (navigator.stack.last()) {",
+        "private fun ScreenHost(navigator: Navigator) {",
+        "    when (navigator.route) {",
         ...doc.screens.map(
           (s) => `        ${kotlinString(s.route)} -> ${names.get(s.id)}Screen(navigator)`,
         ),

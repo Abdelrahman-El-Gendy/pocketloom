@@ -1,5 +1,5 @@
 import { generate } from "@pocketloom/codegen-core";
-import { fitly, fitlyStateful, THEME_PRESETS } from "@pocketloom/ppm";
+import { fitly, fitlyFlow, fitlyStateful, THEME_PRESETS } from "@pocketloom/ppm";
 import { describe, expect, it } from "vitest";
 import { composeTarget } from "./index";
 
@@ -182,5 +182,36 @@ describe("codegen-compose", () => {
     it("the developer's rationale text is escaped into the activity", () => {
       expect(get(withCaps(), "MainActivity.kt")).toContain('"camera" to "Scan \\"labels\\""');
     });
+  });
+});
+
+describe("flow: tabs and route params", () => {
+  const f = (name: string) =>
+    [...generate(composeTarget, fitlyFlow)].find(([k]) => k.endsWith(name))![1];
+  it("Navigation.kt matches the golden snapshot", () =>
+    expect(f("Navigation.kt")).toMatchSnapshot());
+  it("passes args and reads $route in the target screen", () => {
+    expect(f("HomeScreen.kt")).toContain('navigator.navigate("/workout/:id", mapOf("id" to ');
+    expect(f("WorkoutDetailScreen.kt")).toContain('navigator.arg("id")');
+  });
+  it("only builds a tab bar when tabs are selected and there are at least two", () => {
+    expect(f("Navigation.kt")).toContain("NavigationBarItem");
+    const stack = structuredClone(fitlyFlow);
+    stack.navigation.type = "stack";
+    const one = structuredClone(fitlyFlow);
+    one.navigation.tabs = one.navigation.tabs.slice(0, 1);
+    for (const d of [stack, one])
+      expect(
+        [...generate(composeTarget, d)].find(([k]) => k.endsWith("Navigation.kt"))![1],
+      ).not.toContain("NavigationBar");
+  });
+  it("a missing or invalid arg degrades to an empty string, never broken Kotlin", () => {
+    const d = structuredClone(fitlyFlow);
+    const a = d.screens[0]!.root.children.find((n) => n.id === "nd_home_b")!.events.onClick!.find(
+      (x) => x.type === "navigate",
+    )!;
+    if (a.type === "navigate") a.args = { id: "$state.nope +" };
+    const home = [...generate(composeTarget, d)].find(([k]) => k.endsWith("HomeScreen.kt"))![1];
+    expect(home).toContain('mapOf("id" to "")');
   });
 });

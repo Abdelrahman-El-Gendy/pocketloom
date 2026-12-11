@@ -1,7 +1,7 @@
-import { check } from "@pocketloom/expression";
+import { check, routeParams } from "@pocketloom/expression";
 import type { Action, Project } from "@pocketloom/ppm";
 import { useEffect, useState } from "react";
-import { useEditor } from "./store";
+import { useEditor, useScopeVars } from "./store";
 
 const KINDS: { value: Action["type"]; label: string }[] = [
   { value: "navigate", label: "Go to screen" },
@@ -39,7 +39,7 @@ function ExprInput({
   onCommit: (v: string) => void;
   expect?: "string" | "number" | "boolean" | undefined;
 }) {
-  const vars = useEditor((s) => s.doc.state);
+  const vars = useScopeVars();
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
   const r = draft.trim() === "" ? null : check(draft, vars);
@@ -107,21 +107,41 @@ function ActionRow({
         </button>
       </div>
       {action.type === "navigate" && (
-        <select
-          className="pl-input"
-          aria-label={`Action ${n} screen`}
-          value={action.to}
-          onChange={(e) => onChange({ type: "navigate", to: e.target.value })}
-        >
-          {!doc.screens.some((s) => s.id === action.to) && (
-            <option value={action.to}>(missing)</option>
-          )}
-          {doc.screens.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
+        <>
+          <select
+            className="pl-input"
+            aria-label={`Action ${n} screen`}
+            value={action.to}
+            onChange={(e) => onChange({ type: "navigate", to: e.target.value })}
+          >
+            {!doc.screens.some((s) => s.id === action.to) && (
+              <option value={action.to}>(missing)</option>
+            )}
+            {doc.screens.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+          {routeParams(doc.screens.find((s) => s.id === action.to)?.route ?? "").map((p) => (
+            <ExprInput
+              key={p}
+              label={`Action ${n} :${p}`}
+              value={action.args?.[p] ?? ""}
+              expect="string"
+              onCommit={(v) => {
+                const args = { ...(action.args ?? {}) };
+                if (v.trim()) args[p] = v;
+                else delete args[p];
+                onChange({
+                  type: "navigate",
+                  to: action.to,
+                  ...(Object.keys(args).length ? { args } : {}),
+                });
+              }}
+            />
           ))}
-        </select>
+        </>
       )}
       {action.type === "setState" &&
         (doc.state.length === 0 ? (

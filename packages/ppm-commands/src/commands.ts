@@ -11,6 +11,10 @@ import type {
 export type Command =
   | { type: "addScreen"; screen: Screen; index?: number }
   | { type: "removeScreen"; screenId: string }
+  | { type: "updateScreen"; screenId: string; name?: string; route?: string }
+  | { type: "setStartScreen"; screenId: string }
+  | { type: "setNavigationType"; navType: "stack" | "tabs" }
+  | { type: "setTabs"; tabs: Project["navigation"]["tabs"] }
   | { type: "addNode"; screenId: string; parentId: string; node: PpmNode; index?: number }
   | { type: "removeNode"; nodeId: string }
   | { type: "moveNode"; nodeId: string; parentId: string; index: number }
@@ -116,10 +120,53 @@ function mutate(doc: Project, cmd: Command): Project {
     case "removeScreen": {
       const i = d.screens.findIndex((s) => s.id === cmd.screenId);
       if (i < 0) throw new CommandError("Screen not found");
+      if (d.screens.length === 1) throw new CommandError("A project needs at least one screen");
       d.screens.splice(i, 1);
       d.navigation.edges = d.navigation.edges.filter(
         (e) => e.from !== cmd.screenId && e.to !== cmd.screenId,
       );
+      d.navigation.tabs = d.navigation.tabs.filter((t) => t.screenId !== cmd.screenId);
+      if (d.navigation.startScreen === cmd.screenId) d.navigation.startScreen = d.screens[0]!.id;
+      return d;
+    }
+    case "updateScreen": {
+      const s = d.screens.find((x) => x.id === cmd.screenId);
+      if (!s) throw new CommandError("Screen not found");
+      if (cmd.name !== undefined) {
+        if (!cmd.name.trim()) throw new CommandError("Screen name is required");
+        s.name = cmd.name;
+      }
+      if (cmd.route !== undefined) {
+        if (
+          !/^\/([A-Za-z0-9_-]+|:[A-Za-z_][A-Za-z0-9_]*)(\/([A-Za-z0-9_-]+|:[A-Za-z_][A-Za-z0-9_]*))*$|^\/$/.test(
+            cmd.route,
+          )
+        )
+          throw new CommandError("Route must look like /name or /item/:id");
+        if (d.screens.some((x) => x.id !== s.id && x.route === cmd.route))
+          throw new CommandError(`Route ${cmd.route} is already used`);
+        s.route = cmd.route;
+      }
+      return d;
+    }
+    case "setStartScreen": {
+      if (!d.screens.some((s) => s.id === cmd.screenId)) throw new CommandError("Screen not found");
+      d.navigation.startScreen = cmd.screenId;
+      return d;
+    }
+    case "setNavigationType": {
+      d.navigation.type = cmd.navType;
+      return d;
+    }
+    case "setTabs": {
+      const seen = new Set<string>();
+      for (const t of cmd.tabs) {
+        if (!d.screens.some((s) => s.id === t.screenId))
+          throw new CommandError("Tab screen not found");
+        if (seen.has(t.screenId)) throw new CommandError("A screen can be a tab only once");
+        seen.add(t.screenId);
+      }
+      d.navigation.tabs = clone(cmd.tabs);
       return d;
     }
     case "addNode": {

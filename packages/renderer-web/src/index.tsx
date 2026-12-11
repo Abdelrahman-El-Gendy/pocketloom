@@ -1,5 +1,5 @@
 import { getSpec } from "@pocketloom/component-specs";
-import { displayText, type StateVar } from "@pocketloom/expression";
+import { displayText, routeVars, type StateVar } from "@pocketloom/expression";
 import {
   type PpmNode,
   type Project,
@@ -340,7 +340,7 @@ export function ScreenView({
     ...(ctx.onSelect ? { onSelect: ctx.onSelect } : {}),
     ...(ctx.editing ? { editing: true } : {}),
     drop: ctx.drop ?? null,
-    vars: ctx.vars ?? doc.state ?? [],
+    vars: ctx.vars ?? [...(doc.state ?? []), ...routeVars(screen.route)],
   };
   return (
     <DeviceFrame

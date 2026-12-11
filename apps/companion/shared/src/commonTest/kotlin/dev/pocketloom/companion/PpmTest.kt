@@ -91,4 +91,25 @@ class PpmTest {
         assertEquals("wss://api.example.com/v1/preview/ws?code=ABC234", previewWsUrl("https://api.example.com", "ABC234"))
         assertEquals("ws://localhost:8081/v1/preview/ws?code=ABC234", previewWsUrl("localhost:8081", "abc234"))
     }
+
+    @Test fun parsesCollectionsAndCoercesRowsToTheirFields() {
+        val text =
+            """{"type":"snapshot","rev":1,"doc":{"name":"A","navigation":{"startScreen":"s1"},
+            "collections":[{"id":"c","name":"tasks","fields":[{"name":"title","type":"string"},{"name":"points","type":"number"},{"name":"done","type":"boolean"}],
+            "rows":[{"title":"Run","points":3,"done":true},{"title":"Rest","extra":9},{"points":"oops"}]}],
+            "screens":[{"id":"s1","name":"S1","route":"/s1","root":{"id":"r","type":"Column","name":"R","props":{},"events":{},"children":[]}}]}}"""
+        val d = assertNotNull(PpmInterpreter.parseMessage(text)).doc
+        val rows = assertNotNull(d.collection("tasks")).rows
+        assertEquals(mapOf("title" to "Run", "points" to 3.0, "done" to true), rows[0])
+        // Missing fields get the type's zero, undeclared ones are dropped, a wrong type falls back to zero.
+        assertEquals(mapOf("title" to "Rest", "points" to 0.0, "done" to false), rows[1])
+        assertEquals(mapOf("title" to "", "points" to 0.0, "done" to false), rows[2])
+        assertNull(d.collection("nope"))
+    }
+
+    @Test fun documentsWithoutCollectionsStillParse() {
+        val m = PpmInterpreter.parseMessage(msg("snapshot", 1))
+        assertIs<PreviewMessage.Snapshot>(m)
+        assertEquals(emptyList(), m.doc.collections)
+    }
 }

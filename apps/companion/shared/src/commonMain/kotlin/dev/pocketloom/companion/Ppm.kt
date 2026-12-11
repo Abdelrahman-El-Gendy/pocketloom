@@ -72,6 +72,12 @@ internal data class PpmVar(
     val initial: Any,
 )
 
+/** A mock-data table: each row maps field name to a String, Double or Boolean. */
+internal data class PpmCollection(
+    val name: String,
+    val rows: List<Map<String, Any>>,
+)
+
 internal data class PpmTab(
     val screenId: String,
     val label: String,
@@ -86,8 +92,11 @@ internal data class PpmDoc(
     val tabs: List<PpmTab> = emptyList(),
     /** Enabled capabilities and their user-facing reasons. */
     val capabilities: Map<String, String> = emptyMap(),
+    val collections: List<PpmCollection> = emptyList(),
 ) {
     fun screen(id: String): PpmScreen? = screens.firstOrNull { it.id == id }
+
+    fun collection(name: String): PpmCollection? = collections.firstOrNull { it.name == name }
 }
 
 internal sealed interface PreviewMessage {
@@ -172,6 +181,7 @@ internal object PpmInterpreter {
                     it["enabled"]?.jsonPrimitive?.booleanOrNull == true
                 }.associate { it.str("id") to it.str("reason") }
         return PpmDoc(
+            collections = parseCollections(o),
             name = o["name"]?.jsonPrimitive?.contentOrNull ?: "Untitled",
             startScreenId = start ?: screens.firstOrNull()?.id.orEmpty(),
             screens = screens,
@@ -181,6 +191,27 @@ internal object PpmInterpreter {
             capabilities = caps,
         )
     }
+
+    /** Rows keep exactly the declared fields, each coerced to its type (a missing or wrong value becomes the type's zero). */
+    private fun parseCollections(o: JsonObject): List<PpmCollection> =
+        (o["collections"] as? JsonArray).orEmpty().map {
+            val c = it.jsonObject
+            val fields = (c["fields"] as? JsonArray).orEmpty().map { f -> f.jsonObject.str("name") to f.jsonObject.str("type") }
+            val rows =
+                (c["rows"] as? JsonArray).orEmpty().map { r ->
+                    val row = r.jsonObject
+                    fields.associate { (name, type) ->
+                        val raw = row[name] as? JsonPrimitive
+                        name to
+                            when (type) {
+                                "number" -> raw?.doubleOrNull ?: 0.0
+                                "boolean" -> raw?.booleanOrNull ?: false
+                                else -> raw?.contentOrNull?.takeIf { raw.isString } ?: ""
+                            }
+                    }
+                }
+            PpmCollection(c.str("name"), rows)
+        }
 
     private fun parseScreen(o: JsonObject) =
         PpmScreen(

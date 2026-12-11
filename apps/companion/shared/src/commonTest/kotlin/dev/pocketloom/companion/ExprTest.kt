@@ -49,4 +49,13 @@ class ExprTest {
         // A broken binding shows its source rather than disappearing.
         assertEquals("=\$state.nope", Expr.text("=\$state.nope", env))
     }
+
+    @Test fun itemFieldsReadTheListRow() {
+        val row = mapOf<String, Any>("item.title" to "Run", "item.points" to 3.0)
+        assertEquals("Run", Expr.evaluate("\$item.title", row))
+        assertEquals("Run (3)", Expr.evaluate("`\${\$item.title} (\${\$item.points})`", row))
+        assertEquals(4.0, Expr.evaluate("\$item.points + 1", row))
+    }
+
+    @Test fun itemOutsideAListEvaluatesToNothing() = assertNull(Expr.evaluate("\$item.title", env))
 }

@@ -124,7 +124,8 @@ internal object Expr {
                     when {
                         name.startsWith("\$route.") && name.length > 7 -> out.add(Tok(T.STATE, "route." + name.substring(7)))
                         name.startsWith("\$state.") && name.length > 7 -> out.add(Tok(T.STATE, name.substring(7)))
-                        else -> throw ExprError("Expected \$state.<name> or \$route.<param>")
+                        name.startsWith("\$item.") && name.length > 6 -> out.add(Tok(T.STATE, "item." + name.substring(6)))
+                        else -> throw ExprError("Expected \$state.<name>, \$route.<param> or \$item.<field>")
                     }
                     i = j
                 }

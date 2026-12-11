@@ -18,6 +18,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +31,9 @@ import androidx.compose.ui.unit.sp
 
 /** Dev menu > Show layout bounds: every rendered node gets a dashed outline. */
 internal val LocalShowBounds = compositionLocalOf { false }
+
+/** The list row the node is drawn for (field name to value), empty outside a bound List. */
+internal val LocalItem = compositionLocalOf<Map<String, Any>> { emptyMap() }
 
 @Composable
 internal fun PpmNodeView(
@@ -48,10 +52,30 @@ private fun PpmNodeBody(
     node: PpmNode,
     rt: AppRuntime,
 ) {
-    val env = rt.env()
+    val item = LocalItem.current
+    val env = rt.env() + item.mapKeys { "item.${it.key}" }
     val pad = node.number("padding").toInt().dp
     when (node.type) {
-        "Column", "List" ->
+        "List" -> {
+            val rows =
+                node
+                    .string("source")
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { rt.doc.collection(it) }
+                    ?.rows
+            val template = node.children.firstOrNull()
+            if (rows != null && template != null) {
+                // The first child is the row template, drawn once per row with that row's values.
+                Column(Modifier.padding(pad), verticalArrangement = Arrangement.spacedBy(node.number("gap", 8.0).dp)) {
+                    rows.forEach { row -> CompositionLocalProvider(LocalItem provides row) { PpmNodeView(template, rt) } }
+                }
+            } else {
+                Column(Modifier.padding(pad), verticalArrangement = Arrangement.spacedBy(node.number("gap", 8.0).dp)) {
+                    node.children.forEach { PpmNodeView(it, rt) }
+                }
+            }
+        }
+        "Column" ->
             Column(Modifier.padding(pad), verticalArrangement = Arrangement.spacedBy(node.number("gap", 8.0).dp)) {
                 node.children.forEach { PpmNodeView(it, rt) }
             }
@@ -73,7 +97,7 @@ private fun PpmNodeBody(
                 modifier = Modifier.padding(vertical = 12.dp),
             )
         "Button" -> {
-            val onClick = { rt.run(node.events["onClick"]) }
+            val onClick = { rt.run(node.events["onClick"], item) }
             val label: @Composable () -> Unit = { Text(Expr.text(node.string("label"), env)) }
             when (node.string("variant", "filled")) {
                 "outlined" -> OutlinedButton(onClick = onClick) { label() }

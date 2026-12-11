@@ -133,14 +133,18 @@ internal class AppRuntime(
         prompt = null
     }
 
-    fun run(actions: List<PpmAction>?) {
+    /** Runs [actions]; [item] is the list row the event came from, readable as `$item.<field>`. */
+    fun run(
+        actions: List<PpmAction>?,
+        item: Map<String, Any> = emptyMap(),
+    ) {
         if (prompt != null) return
         for (a in actions.orEmpty()) {
             if (prompt != null) break
             when (a) {
                 is PpmAction.Navigate -> {
                     if (doc.screen(a.toScreenId) == null) continue
-                    val env = env()
+                    val env = env() + item.mapKeys { "item.${it.key}" }
                     val args = a.args.mapNotNull { (k, src) -> Expr.evaluate(src, env)?.let { k to Expr.show(it) } }.toMap()
                     log.info("Navigation", "push ${current.screenId} → ${a.toScreenId}")
                     stack.add(Entry(a.toScreenId, args))
@@ -151,7 +155,7 @@ internal class AppRuntime(
                 }
                 is PpmAction.SetState -> {
                     val v = doc.state.firstOrNull { it.name == a.variable } ?: continue
-                    val value = Expr.evaluate(a.value, env()) ?: continue
+                    val value = Expr.evaluate(a.value, env() + item.mapKeys { "item.${it.key}" }) ?: continue
                     val ok =
                         when (v.type) {
                             "number" -> value is Double

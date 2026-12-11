@@ -192,4 +192,14 @@ class RuntimeTest {
         assertEquals(listOf(PpmVar("n", "number", 3.0), PpmVar("t", "string", "x"), PpmVar("b", "boolean", true)), d.state)
         assertEquals(mapOf("camera" to "Scan"), d.capabilities)
     }
+
+    @Test fun aListRowsValuesReachTheActionsOfItsTemplate() {
+        val rt = AppRuntime(doc())
+        rt.run(
+            listOf(PpmAction.Navigate("detail", mapOf("id" to "`\${\$item.id}`"))),
+            mapOf("id" to 3.0, "title" to "Core"),
+        )
+        assertEquals("detail", rt.current.screenId)
+        assertEquals("3", rt.current.args["id"])
+    }
 }

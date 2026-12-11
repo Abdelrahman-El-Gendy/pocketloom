@@ -83,3 +83,4 @@ Web 5173, server 8081, Postgres 5432, Redis 6379. If 8081 is taken locally, star
 | [0011](adr/0011-flow-builder.md)                  | Flow builder, tabs, route params    |
 | [0012](adr/0012-simulator-export-capabilities.md) | Simulator, ZIP export, capabilities |
 | [0013](adr/0013-handset-design-port.md)           | Handset app follows the design      |
+| [0014](adr/0014-mock-data-collections.md)         | Mock data as collections            |

@@ -24,6 +24,7 @@
       "!apps/companion",
       "!.sample",
       "!docs/DESIGN.md",
+      "!docs/design-inventory",
       "!apps/server/drizzle",
       "!apps/server/openapi.json",
       "!**/*.snap",

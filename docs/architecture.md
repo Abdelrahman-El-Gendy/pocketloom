@@ -68,15 +68,18 @@ Web 5173, server 8081, Postgres 5432, Redis 6379. If 8081 is taken locally, star
 
 ## ADR index
 
-| #                                       | Decision                          |
-| --------------------------------------- | --------------------------------- |
-| [0001](adr/0001-monorepo.md)            | pnpm + Turborepo monorepo         |
-| [0002](adr/0002-ppm-zod.md)             | Zod is the PPM source of truth    |
-| [0003](adr/0003-commands.md)            | Invertible commands               |
-| [0004](adr/0004-server.md)              | Fastify, Drizzle, Postgres, Redis |
-| [0005](adr/0005-codegen.md)             | Deterministic emitters            |
-| [0006](adr/0006-gradle-layout.md)       | AGP 9 layout, versions            |
-| [0007](adr/0007-dependencies.md)        | Extra dependencies                |
-| [0008](adr/0008-companion.md)           | Companion interpreter             |
-| [0009](adr/0009-state-and-bindings.md)  | State, bindings, agent workspace  |
-| [0010](adr/0010-qr-pairing-and-lint.md) | QR pairing, camera deps, ktlint   |
+| #                                                 | Decision                            |
+| ------------------------------------------------- | ----------------------------------- |
+| [0001](adr/0001-monorepo.md)                      | pnpm + Turborepo monorepo           |
+| [0002](adr/0002-ppm-zod.md)                       | Zod is the PPM source of truth      |
+| [0003](adr/0003-commands.md)                      | Invertible commands                 |
+| [0004](adr/0004-server.md)                        | Fastify, Drizzle, Postgres, Redis   |
+| [0005](adr/0005-codegen.md)                       | Deterministic emitters              |
+| [0006](adr/0006-gradle-layout.md)                 | AGP 9 layout, versions              |
+| [0007](adr/0007-dependencies.md)                  | Extra dependencies                  |
+| [0008](adr/0008-companion.md)                     | Companion interpreter               |
+| [0009](adr/0009-state-and-bindings.md)            | State, bindings, agent workspace    |
+| [0010](adr/0010-qr-pairing-and-lint.md)           | QR pairing, camera deps, ktlint     |
+| [0011](adr/0011-flow-builder.md)                  | Flow builder, tabs, route params    |
+| [0012](adr/0012-simulator-export-capabilities.md) | Simulator, ZIP export, capabilities |
+| [0013](adr/0013-handset-design-port.md)           | Handset app follows the design      |

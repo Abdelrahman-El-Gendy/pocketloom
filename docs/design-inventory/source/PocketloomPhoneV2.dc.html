@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600&family=Lora:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+[data-pl="light"]{--bg:#f7f7f9;--sf:#eeeef2;--tx:#1c1c24;--mut:#55556a;--dv:rgba(28,28,36,.14);--ac:#4f46e5;--act:#4338ca;--tint:rgba(79,70,229,.08);--tint2:rgba(79,70,229,.16);--tag:#e0e3ff;--tagfg:#312e81;--err:#b91c1c;--scrim:rgba(28,28,36,.45);--osf:#fcfcfd;--sh:0 12px 32px rgba(28,28,36,.18);--hov:rgba(28,28,36,.05);--thr:#d97706}
+[data-pl="dark"]{--bg:#18181c;--sf:#1f1f25;--tx:#ededf2;--mut:#b4b4c0;--dv:rgba(237,237,242,.14);--ac:#a3a9fb;--act:#c6cbff;--tint:rgba(129,140,248,.14);--tint2:rgba(129,140,248,.24);--tag:rgba(129,140,248,.18);--tagfg:#c6cbff;--err:#f87171;--scrim:rgba(0,0,0,.6);--osf:#26262d;--sh:0 12px 32px rgba(0,0,0,.5);--hov:rgba(237,237,242,.06);--thr:#fbbf24}
+[data-pl="light"] [data-ut]{--ac:#0f766e;--act:#0f766e;--tint:rgba(15,118,110,.08);--tint2:rgba(15,118,110,.18);--bg:#ffffff;--sf:#f1f5f4;--tx:#111827;--mut:#4b5563;--dv:rgba(17,24,39,.12)}
+[data-pl="dark"] [data-ut]{--ac:#5eead4;--act:#5eead4;--tint:rgba(94,234,212,.1);--tint2:rgba(94,234,212,.2);--bg:#0f1514;--sf:#1a2321;--tx:#e6edeb;--mut:#9fb0ab;--dv:rgba(230,237,235,.12)}
+[data-ut],[data-ut] *{font-family:-apple-system,"SF Pro Text",Roboto,system-ui,sans-serif !important;letter-spacing:0 !important}
+[data-bounds="on"] [data-n]{outline:1px dashed var(--ac);outline-offset:-1px}
+[data-pl] input::placeholder{color:var(--mut)}
+[data-pl] button:focus-visible,[data-pl] input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+[data-pl] ::-webkit-scrollbar{display:none}
+@keyframes plspin{to{transform:rotate(360deg)}}
+@keyframes plpulse{0%,100%{opacity:1}50%{opacity:.3}}
+@keyframes plscan{0%{top:10%}50%{top:86%}100%{top:10%}}
+@keyframes plup{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+</style>
+</helmet>
+<div data-pl="{{ theme }}" data-bounds="{{ boundsAttr }}" data-frame="{{ frameName }}" style="width:{{ frameW }};height:{{ frameH }};padding:{{ framePad }};border-radius:{{ frameR }};background:{{ frameBg }};box-shadow:{{ frameSh }};box-sizing:border-box;flex:none">
+<div style="width:390px;height:844px;border-radius:{{ screenR }};overflow:hidden;position:relative;display:flex;flex-direction:column;background:var(--bg);color:var(--tx);font-family:Lora,Georgia,serif;font-size:15px;line-height:1.5">
+
+<sc-if value="{{ isIOS }}" hint-placeholder-val="{{ true }}">
+<div style="height:54px;flex:none;position:relative;display:flex;align-items:center;justify-content:space-between;padding:8px 32px 0 40px;font:600 16px -apple-system,system-ui,sans-serif;color:var(--tx)">
+<span>9:41</span>
+<div style="position:absolute;left:50%;top:11px;width:122px;height:35px;margin-left:-61px;border-radius:20px;background:#000"></div>
+<div style="display:flex;align-items:center;gap:7px">
+<div style="display:flex;align-items:flex-end;gap:2px;height:11px"><div style="width:3px;height:4px;background:var(--tx);border-radius:1px"></div><div style="width:3px;height:6px;background:var(--tx);border-radius:1px"></div><div style="width:3px;height:8px;background:var(--tx);border-radius:1px"></div><div style="width:3px;height:11px;background:var(--tx);border-radius:1px"></div></div>
+<div style="width:25px;height:12px;border:1px solid var(--tx);border-radius:4px;padding:1.5px;box-sizing:border-box"><div style="width:75%;height:100%;background:var(--tx);border-radius:1.5px"></div></div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ isAndroid }}" hint-placeholder-val="{{ false }}">
+<div style="height:40px;flex:none;position:relative;display:flex;align-items:center;justify-content:space-between;padding:4px 24px 0 26px;font:500 14px Roboto,system-ui,sans-serif;color:var(--tx)">
+<span>9:41</span>
+<div style="position:absolute;left:50%;top:12px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#000"></div>
+<div style="display:flex;align-items:center;gap:6px">
+<div style="width:0;height:0;border-left:11px solid transparent;border-bottom:11px solid var(--tx)"></div>
+<div style="width:9px;height:15px;border:1.5px solid var(--tx);border-radius:2px;padding:1px;box-sizing:border-box;display:flex;align-items:flex-end"><div style="width:100%;height:70%;background:var(--tx)"></div></div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ sSignin }}" hint-placeholder-val="{{ true }}">
+<div style="flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:0 28px;display:flex;flex-direction:column">
+<div style="padding-top:64px;display:flex;flex-direction:column;align-items:flex-start;gap:18px">
+<div style="width:44px;height:62px;border:1.5px solid var(--ac);border-radius:10px;position:relative;box-sizing:border-box;overflow:hidden">
+<div style="position:absolute;left:14px;top:8px;bottom:8px;width:1px;background:var(--ac)"></div><div style="position:absolute;left:27px;top:8px;bottom:8px;width:1px;background:var(--ac)"></div>
+<div style="position:absolute;top:20px;left:7px;right:7px;height:1px;background:var(--thr)"></div><div style="position:absolute;top:32px;left:7px;right:7px;height:1px;background:var(--thr)"></div><div style="position:absolute;top:44px;left:7px;right:7px;height:1px;background:var(--thr)"></div>
+</div>
+<div>
+<div style="font:400 46px/1 'Cormorant Garamond',serif;letter-spacing:-0.02em">Pocketloom</div>
+<div style="font-style:italic;color:var(--mut);margin-top:8px">Design it. Weave it. Ship it.</div>
+</div>
+</div>
+<div style="height:1px;background:var(--dv);margin:32px 0 28px"></div>
+<sc-if value="{{ linkNotSent }}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;flex-direction:column;gap:14px">
+<label style="display:flex;flex-direction:column;gap:6px">
+<span style="font-size:12px;color:var(--mut)">Work email</span>
+<input type="email" value="{{ email }}" onChange="{{ onEmail }}" placeholder="you@studio.com" style="height:46px;padding:0 12px;font:15px Lora,serif;color:var(--tx);background:transparent;border:1px solid var(--dv);border-radius:4px;caret-color:var(--ac);outline:none"></input>
+</label>
+<sc-if value="{{ emailErr }}" hint-placeholder-val="{{ false }}"><div style="font-size:13px;color:var(--err);margin-top:-6px">{{ emailErr }}</div></sc-if>
+<button onClick="{{ sendLink }}" style="height:48px;border:1px solid var(--ac);border-radius:4px;background:transparent;color:var(--act);font:600 17px 'Cormorant Garamond',serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px" style-hover="background:var(--tint)" style-active="background:var(--tint2)">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>Send magic link</button>
+<div style="display:flex;align-items:center;gap:12px;margin:6px 0;font-size:12px;color:var(--mut)"><div style="flex:1;height:1px;background:var(--dv)"></div>or<div style="flex:1;height:1px;background:var(--dv)"></div></div>
+<button onClick="{{ goProjects }}" style="height:48px;border:1px solid var(--dv);border-radius:4px;background:transparent;color:var(--tx);font:600 17px 'Cormorant Garamond',serif;cursor:pointer" style-hover="background:var(--hov)">Continue with Google</button>
+<button onClick="{{ goProjects }}" style="height:48px;border:1px solid var(--dv);border-radius:4px;background:transparent;color:var(--tx);font:600 17px 'Cormorant Garamond',serif;cursor:pointer" style-hover="background:var(--hov)">Continue with GitHub</button>
+</div>
+</sc-if>
+<sc-if value="{{ linkSent }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-direction:column;gap:14px;animation:plup .3s ease-out">
+<div style="font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--act)">Link sent</div>
+<div style="font:600 28px/1.15 'Cormorant Garamond',serif">Check your inbox</div>
+<p style="margin:0;color:var(--mut);text-wrap:pretty">We sent a sign-in link to <span style="color:var(--tx)">{{ email }}</span>. It expires in 15 minutes.</p>
+<button onClick="{{ goProjects }}" style="height:48px;border:1px solid var(--ac);border-radius:4px;background:transparent;color:var(--act);font:600 17px 'Cormorant Garamond',serif;cursor:pointer;margin-top:6px" style-hover="background:var(--tint)">Open mail app</button>
+<button onClick="{{ resetLink }}" style="height:44px;border:0;background:transparent;color:var(--act);font:15px Lora,serif;cursor:pointer;text-decoration:underline;text-underline-offset:3px">Use a different email</button>
+</div>
+</sc-if>
+<div style="margin-top:auto;padding:24px 0 12px;font-size:11.5px;line-height:1.5;color:var(--mut);text-align:center;text-wrap:pretty">By continuing you agree to the <span style="text-decoration:underline;text-underline-offset:2px">Terms</span> and <span style="text-decoration:underline;text-underline-offset:2px">Privacy Policy</span>.</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ sProjects }}" hint-placeholder-val="{{ false }}">
+<div style="flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:0 20px 24px">
+<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0 4px">
+<button onClick="{{ toggleWs }}" style="display:flex;align-items:center;gap:6px;background:none;border:0;padding:8px 0;min-height:44px;color:var(--tx);font:15px Lora,serif;cursor:pointer">Fitly Studio<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></button>
+<span style="font-size:11px;padding:3px 10px;border-radius:3px;background:var(--tag);color:var(--tagfg)">Team · Pro</span>
+</div>
+<sc-if value="{{ wsOpen }}" hint-placeholder-val="{{ false }}">
+<div style="border:1px solid var(--dv);border-radius:4px;margin-bottom:8px;animation:plup .2s ease-out">
+<sc-for list="{{ workspaces }}" as="w" hint-placeholder-count="2">
+<button onClick="{{ w.pick }}" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;min-height:48px;background:none;border:0;border-bottom:1px solid var(--dv);color:var(--tx);font:14px Lora,serif;cursor:pointer;text-align:left" style-hover="background:var(--hov)"><span>{{ w.name }}</span><span style="font-size:12px;color:var(--mut)">{{ w.meta }}</span></button>
+</sc-for>
+</div>
+</sc-if>
+<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px">
+<h1 style="font:600 36px/1.1 'Cormorant Garamond',serif;letter-spacing:-0.015em;margin:0">Projects</h1>
+<button aria-label="Search" style="width:44px;height:44px;display:grid;place-items:center;background:none;border:1px solid var(--dv);border-radius:4px;color:var(--tx);cursor:pointer" style-hover="background:var(--hov)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg></button>
+</div>
+<div style="height:1px;background:var(--dv);margin:16px 0 4px"></div>
+<sc-for list="{{ projects }}" as="p" hint-placeholder-count="4">
+<button onClick="{{ p.open }}" style="width:100%;display:flex;gap:14px;align-items:center;padding:14px 0;background:none;border:0;border-bottom:1px solid var(--dv);color:var(--tx);cursor:pointer;text-align:left" style-hover="background:var(--hov)">
+<div style="width:42px;height:76px;flex:none;border:1px solid var(--dv);border-radius:8px;background:repeating-linear-gradient(135deg,var(--dv) 0 1px,transparent 1px 7px);display:grid;place-items:center;font:9px 'JetBrains Mono',monospace;color:var(--mut)">{{ p.initial }}</div>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="font:600 20px/1.15 'Cormorant Garamond',serif">{{ p.name }}</span><span style="font-size:11px;padding:2px 9px;border-radius:3px;background:{{ p.tagBg }};color:{{ p.tagFg }};border:1px solid {{ p.tagBd }}">{{ p.status }}</span></div>
+<span style="font-size:13px;color:var(--mut)">{{ p.meta }}</span>
+<span style="font-size:12px;color:var(--mut)">{{ p.edited }}</span>
+</div>
+</button>
+</sc-for>
+<div style="font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--act);margin:28px 0 6px">Recent exports</div>
+<sc-for list="{{ recentExports }}" as="r" hint-placeholder-count="2">
+<button onClick="{{ goExport }}" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;min-height:48px;background:none;border:0;border-bottom:1px solid var(--dv);color:var(--tx);font:14px Lora,serif;cursor:pointer;text-align:left"><span>{{ r.name }}</span><span style="font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums">{{ r.meta }}</span></button>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ sProject }}" hint-placeholder-val="{{ false }}">
+<div style="flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:0 20px 24px">
+<button onClick="{{ goProjects }}" style="display:flex;align-items:center;gap:2px;background:none;border:0;color:var(--act);font:15px Lora,serif;padding:8px 0;min-height:44px;cursor:pointer;margin-left:-6px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg>Projects</button>
+<h1 style="font:600 36px/1.1 'Cormorant Garamond',serif;letter-spacing:-0.015em;margin:4px 0 4px">Fitly</h1>
+<div style="font-size:13px;color:var(--mut)">app.fitly · iOS and Android · Compose Multiplatform</div>
+<div style="display:flex;flex-direction:column;gap:10px;margin-top:20px">
+<button onClick="{{ startPreview }}" style="height:48px;border:1px solid var(--ac);border-radius:4px;background:transparent;color:var(--act);font:600 17px 'Cormorant Garamond',serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px" style-hover="background:var(--tint)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>Preview on this phone</button>
+<button onClick="{{ goScan }}" style="height:46px;border:1px solid var(--dv);border-radius:4px;background:transparent;color:var(--tx);font:600 16px 'Cormorant Garamond',serif;cursor:pointer" style-hover="background:var(--hov)">Scan a code from the editor</button>
+</div>
+<div style="font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--act);margin:28px 0 10px">Screens · 5</div>
+<div style="display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding-bottom:4px">
+<sc-for list="{{ fitlyScreens }}" as="fs" hint-placeholder-count="5">
+<div style="flex:none;display:flex;flex-direction:column;gap:6px;align-items:center">
+<div style="width:62px;height:112px;border:1px solid {{ fs.bd }};border-radius:9px;background:repeating-linear-gradient(135deg,var(--dv) 0 1px,transparent 1px 7px)"></div>
+<span style="font-size:11.5px;color:var(--mut)">{{ fs.name }}</span>
+</div>
+</sc-for>
+</div>
+<div style="font-size:11.5px;color:var(--mut);margin-top:6px;font-style:italic">Splash is the start screen.</div>
+<div style="height:1px;background:var(--dv);margin:22px 0 0"></div>
+<button onClick="{{ goComments }}" style="width:100%;display:flex;align-items:center;gap:12px;padding:14px 0;min-height:56px;background:none;border:0;border-bottom:1px solid var(--dv);color:var(--tx);font:15px Lora,serif;cursor:pointer;text-align:left" style-hover="background:var(--hov)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg><span style="flex:1">Open comments</span><span style="font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums">{{ openCount }}</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color:var(--mut)"><path d="m9 18 6-6-6-6"></path></svg></button>
+<button onClick="{{ goExport }}" style="width:100%;display:flex;align-items:center;gap:12px;padding:14px 0;min-height:56px;background:none;border:0;border-bottom:1px solid var(--dv);color:var(--tx);font:15px Lora,serif;cursor:pointer;text-align:left" style-hover="background:var(--hov)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"></path><path d="M12 22V12"></path><path d="m3.3 7 8.7 5 8.7-5"></path></svg><span style="flex:1">Export v13</span><span style="font-size:13px;color:var(--mut)">{{ exportShort }}</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color:var(--mut)"><path d="m9 18 6-6-6-6"></path></svg></button>
+<div style="font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--act);margin:24px 0 10px">Capabilities</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px">
+<span style="font-size:12px;padding:4px 10px;border:1px solid var(--ac);color:var(--act);border-radius:3px">Camera</span>
+<span style="font-size:12px;padding:4px 10px;border:1px solid var(--ac);color:var(--act);border-radius:3px">Location · when in use</span>
+<span style="font-size:12px;padding:4px 10px;border:1px solid var(--ac);color:var(--act);border-radius:3px">Push notifications</span>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ sScan }}" hint-placeholder-val="{{ false }}">
+<div style="flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:0 20px 24px">
+<h1 style="font:600 36px/1.1 'Cormorant Garamond',serif;letter-spacing:-0.015em;margin:14px 0 6px">Preview</h1>
+<p style="margin:0 0 18px;color:var(--mut);font-size:14px;text-wrap:pretty">In the editor, choose Preview on device, then point the camera at the code.</p>
+<button onClick="{{ simScan }}" aria-label="Camera viewfinder, tap to simulate a scan" style="width:100%;height:290px;position:relative;border:0;border-radius:6px;background:#1d1c1b;cursor:pointer;overflow:hidden;padding:0">
+<div style="position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.06) 0 1px,transparent 1px 9px)"></div>
+<div style="position:absolute;left:50%;top:50%;width:180px;height:180px;margin:-90px 0 0 -90px">
+<div style="position:absolute;left:0;top:0;width:28px;height:28px;border-left:2px solid #f59e0b;border-top:2px solid #f59e0b"></div>
+<div style="position:absolute;right:0;top:0;width:28px;height:28px;border-right:2px solid #f59e0b;border-top:2px solid #f59e0b"></div>
+<div style="position:absolute;left:0;bottom:0;width:28px;height:28px;border-left:2px solid #f59e0b;border-bottom:2px solid #f59e0b"></div>
+<div style="position:absolute;right:0;bottom:0;width:28px;height:28px;border-right:2px solid #f59e0b;border-bottom:2px solid #f59e0b"></div>
+<div style="position:absolute;left:10px;right:10px;height:1px;background:#f59e0b;opacity:.8;animation:plscan 2.6s ease-in-out infinite"></div>
+</div>
+<div style="position:absolute;left:0;right:0;bottom:12px;font:10.5px 'JetBrains Mono',monospace;color:rgba(255,255,255,.65)">camera feed · tap to simulate a scan</div>
+</button>
+<div style="font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--act);margin:24px 0 10px">Or enter the 6-character code</div>
+<div style="position:relative;display:flex;gap:7px">
+<sc-for list="{{ codeChars }}" as="c" hint-placeholder-count="6">
+<div style="flex:1;height:54px;display:grid;place-items:center;border:1px solid {{ c.bd }};border-radius:4px;font:500 22px 'JetBrains Mono',monospace;color:var(--tx)">{{ c.ch }}</div>
+</sc-for>
+<input aria-label="Session code" value="{{ code }}" onChange="{{ onCode }}" maxlength="6" autocapitalize="characters" style="position:absolute;inset:0;width:100%;opacity:0;font-size:16px;cursor:text"></input>
+</div>
+<div style="font-size:12px;color:var(--mut);margin-top:8px">Codes expire after 10 minutes.</div>
+<button onClick="{{ connectCode }}" disabled="{{ codeIncomplete }}" style="width:100%;height:48px;margin-top:14px;border:1px solid var(--ac);border-radius:4px;background:transparent;color:var(--act);font:600 17px 'Cormorant Garamond',serif;cursor:pointer;opacity:{{ connectOpacity }}" style-hover="background:var(--tint)">Connect</button>
+<div style="font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--act);margin:26px 0 4px">Recent sessions</div>
+<button onClick="{{ startPreview }}" style="width:100%;display:flex;align-items:center;gap:12px;padding:12px 0;min-height:56px;background:none;border:0;border-bottom:1px solid var(--dv);color:var(--tx);cursor:pointer;text-align:left" style-hover="background:var(--hov)"><div style="flex:1;display:flex;flex-direction:column"><span style="font-size:15px">Fitly</span><span style="font-size:12px;color:var(--mut)">Mariam's MacBook Pro · 2 h ago</span></div><span style="font:600 15px 'Cormorant Garamond',serif;color:var(--act)">Reconnect</span></button>
+</div>
+</sc-if>
+
+<sc-if value="{{ sConnecting }}" hint-placeholder-val="{{ false }}">
+<div style="flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:0 24px 24px;display:flex;flex-direction:column">
+<button onClick="{{ goScan }}" style="align-self:flex-start;background:none;border:0;color:var(--act);font:15px Lora,serif;padding:8px 0;min-height:44px;cursor:pointer">Cancel</button>
+<div style="font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--act);margin-top:24px">Session <span style="font-family:'JetBrains Mono',monospace;letter-spacing:.06em">K7P-2QX</span></div>
+<h1 style="font:600 34px/1.1 'Cormorant Garamond',serif;letter-spacing:-0.015em;margin:8px 0 26px">{{ connTitle }}</h1>
+<sc-for list="{{ connSteps }}" as="st" hint-placeholder-count="3">
+<div style="display:flex;gap:14px;padding:14px 0;border-top:1px solid var(--dv);opacity:{{ st.op }}">
+<div style="width:24px;height:24px;flex:none;display:grid;place-items:center">
+<sc-if value="{{ st.done }}"><div style="width:22px;height:22px;border:1px solid var(--ac);border-radius:50%;display:grid;place-items:center;color:var(--act)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></div></sc-if>
+<sc-if value="{{ st.active }}"><div style="width:20px;height:20px;border:1.5px solid var(--dv);border-top-color:var(--ac);border-radius:50%;animation:plspin .8s linear infinite"></div></sc-if>
+<sc-if value="{{ st.pending }}"><div style="width:9px;height:9px;border:1px solid var(--mut);border-radius:50%"></div></sc-if>
+</div>
+<div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:15px">{{ st.label }}</span><span style="font-size:12.5px;color:var(--mut)">{{ st.detail }}</span></div>
+</div>
+</sc-for>
+<sc-if value="{{ connected }}" hint-placeholder-val="{{ false }}">
+<div style="border:1px solid var(--dv);border-radius:4px;padding:16px;margin-top:18px;display:flex;flex-direction:column;gap:10px;animation:plup .3s ease-out">
+<div style="display:flex;align-items:center;gap:8px;font-size:13px"><span style="width:8px;height:8px;border-radius:50%;background:var(--thr);animation:plpulse 1.6s ease-in-out infinite"></span>Connected to Mariam's MacBook Pro</div>
+<div style="display:flex;justify-content:space-between;font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums"><span>Edit to handset</span><span style="color:var(--tx)">0.31 s</span></div>
+<p style="margin:0;font-size:13px;color:var(--mut);text-wrap:pretty">Edits stream to this phone as you make them. Shake the phone to open the developer menu.</p>
+</div>
+<button onClick="{{ goPreview }}" style="height:48px;margin-top:16px;border:1px solid var(--ac);border-radius:4px;background:transparent;color:var(--act);font:600 17px 'Cormorant Garamond',serif;cursor:pointer" style-hover="background:var(--tint)">Open preview</button>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ sPreview }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ openDev }}" style="flex:none;display:flex;align-items:center;gap:8px;height:34px;padding:0 16px;background:var(--sf);border:0;border-bottom:1px solid var(--dv);color:var(--tx);font:12px Lora,serif;cursor:pointer;text-align:left">
+<span style="width:7px;height:7px;border-radius:50%;background:var(--thr);animation:plpulse 1.6s ease-in-out infinite"></span><span style="flex:1">Live · Fitly · <span style="font-variant-numeric:tabular-nums">0.31 s</span></span><span style="color:var(--act)">Shake for menu</span>
+<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="color:var(--act)"><rect width="14" height="20" x="5" y="2" rx="2"></rect><path d="M12 18h.01"></path></svg>
+</button>
+<div data-ut="fitly" style="flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:0 20px 20px;background:var(--bg);color:var(--tx)" data-n="root">
+<sc-if value="{{ fHome }}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;flex-direction:column;gap:16px;padding-top:18px">
+<div data-n="t"><div style="font-size:12px;color:var(--mut)">Thursday, 11 December</div><div style="font:600 32px/1.1 'Cormorant Garamond',serif;letter-spacing:-0.015em;margin-top:4px">Good morning, Sam</div></div>
+<div data-n="card" style="border:1px solid var(--dv);border-radius:4px;padding:16px;display:flex;flex-direction:column;gap:8px">
+<div style="font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--act)">Strength · 45 min</div>
+<div style="font:600 24px/1.15 'Cormorant Garamond',serif">Upper body</div>
+<div style="font-size:13px;color:var(--mut)">6 exercises · last done Monday</div>
+<button data-n="btn" onClick="{{ fGoDetail }}" style="height:46px;margin-top:6px;border:1px solid var(--ac);border-radius:4px;background:transparent;color:var(--act);font:600 17px 'Cormorant Garamond',serif;cursor:pointer" style-hover="background:var(--tint)">Start session</button>
+</div>
+<div data-n="week" style="display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;justify-content:space-between;font-size:13px"><span>This week</span><span style="color:var(--mut);font-variant-numeric:tabular-nums">3 of 4 workouts</span></div>
+<div style="display:flex;gap:6px"><div style="flex:1;height:6px;border:1px solid var(--ac);background:var(--tint2);border-radius:2px"></div><div style="flex:1;height:6px;border:1px solid var(--ac);background:var(--tint2);border-radius:2px"></div><div style="flex:1;height:6px;border:1px solid var(--ac);background:var(--tint2);border-radius:2px"></div><div style="flex:1;height:6px;border:1px solid var(--dv);border-radius:2px"></div></div>
+</div>
+<div data-n="photo" style="display:flex;gap:14px;align-items:center;padding-top:14px;border-top:1px solid var(--dv)">
+<div style="width:84px;height:84px;flex:none;border:5px solid var(--sf);outline:1px solid var(--dv);background:repeating-linear-gradient(135deg,var(--dv) 0 1px,transparent 1px 7px);display:grid;place-items:center;text-align:center;font:9px/1.3 'JetBrains Mono',monospace;color:var(--mut)">{{ photoLabel }}</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;color:var(--mut)">Progress photo, monthly</span>
+<button data-n="cam" onClick="{{ takePhoto }}" style="height:44px;border:1px solid var(--dv);border-radius:4px;background:transparent;color:var(--tx);font:600 16px 'Cormorant Garamond',serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px" style-hover="background:var(--hov)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path><circle cx="12" cy="13" r="3"></circle></svg>Take photo</button></div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ fDetail }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ fGoHome }}" style="display:flex;align-items:center;gap:2px;background:none;border:0;color:var(--act);font:15px Lora,serif;padding:8px 0;min-height:44px;cursor:pointer;margin-left:-6px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg>Today</button>
+<div data-n="t" style="font:600 32px/1.1 'Cormorant Garamond',serif;letter-spacing:-0.015em;margin:2px 0 14px">Upper body</div>
+<sc-for list="{{ exercises }}" as="ex" hint-placeholder-count="6">
+<div data-n="row" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:13px 0;border-top:1px solid var(--dv)"><span>{{ ex.name }}</span><span style="font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums">{{ ex.sets }}</span></div>
+</sc-for>
+<button data-n="btn" onClick="{{ finishSession }}" style="width:100%;height:46px;margin-top:16px;border:1px solid var(--ac);border-radius:4px;background:transparent;color:var(--act);font:600 17px 'Cormorant Garamond',serif;cursor:pointer" style-hover="background:var(--tint)">Finish session</button>
+</sc-if>
+<sc-if value="{{ fProfile }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:26px 0 18px">
+<div data-n="avatar" style="width:84px;height:84px;border-radius:50%;border:1px solid var(--dv);background:repeating-linear-gradient(135deg,var(--dv) 0 1px,transparent 1px 7px);display:grid;place-items:center;font:9px 'JetBrains Mono',monospace;color:var(--mut)">avatar</div>
+<div data-n="t" style="font:600 26px/1.2 'Cormorant Garamond',serif;margin-top:6px">Sam Aziz</div>
+<div style="font-size:12.5px;color:var(--mut)">Member since March</div>
+</div>
+<div data-n="row" style="display:flex;justify-content:space-between;padding:13px 0;border-top:1px solid var(--dv)"><span>Workouts this month</span><span style="font-variant-numeric:tabular-nums">14</span></div>
+<div data-n="row" style="display:flex;justify-content:space-between;padding:13px 0;border-top:1px solid var(--dv)"><span>Current streak</span><span style="font-variant-numeric:tabular-nums">5 days</span></div>
+<button data-n="row" onClick="{{ findGyms }}" style="width:100%;display:flex;align-items:center;gap:10px;padding:13px 0;min-height:48px;background:none;border:0;border-top:1px solid var(--dv);color:var(--tx);font:15px Lora,serif;cursor:pointer;text-align:left"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"></path><circle cx="12" cy="10" r="3"></circle></svg><span style="flex:1">Gyms near me</span><span style="color:var(--act);font-size:13px">Find</span></button>
+<button data-n="row" onClick="{{ reminders }}" style="width:100%;display:flex;align-items:center;gap:10px;padding:13px 0;min-height:48px;background:none;border:0;border-top:1px solid var(--dv);border-bottom:1px solid var(--dv);color:var(--tx);font:15px Lora,serif;cursor:pointer;text-align:left"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg><span style="flex:1">Workout reminders</span><span style="color:var(--act);font-size:13px">Turn on</span></button>
+</sc-if>
+</div>
+<div data-ut="fitly" style="flex:none;display:flex;border-top:1px solid var(--dv);background:var(--bg)" data-n="tabs">
+<button onClick="{{ fGoHome }}" style="flex:1;height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:none;border:0;color:{{ fTabHome }};font:11px Lora,serif;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>Today</button>
+<button onClick="{{ fGoProfile }}" style="flex:1;height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:none;border:0;color:{{ fTabProfile }};font:11px Lora,serif;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>Profile</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ sConsole }}" hint-placeholder-val="{{ false }}">
+<div style="flex:none;padding:0 20px">
+<button onClick="{{ backToPreview }}" style="display:flex;align-items:center;gap:2px;background:none;border:0;color:var(--act);font:15px Lora,serif;padding:8px 0;min-height:44px;cursor:pointer;margin-left:-6px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg>Preview</button>
+<div style="display:flex;align-items:flex-end;justify-content:space-between">
+<h1 style="font:600 34px/1.1 'Cormorant Garamond',serif;letter-spacing:-0.015em;margin:2px 0 0">Console</h1>
+<button onClick="{{ clearLogs }}" style="height:36px;padding:0 12px;border:1px solid var(--dv);border-radius:4px;background:none;color:var(--tx);font:13px Lora,serif;cursor:pointer" style-hover="background:var(--hov)">Clear</button>
+</div>
+<div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut);margin:8px 0 14px"><span style="width:7px;height:7px;border-radius:50%;background:var(--thr);animation:plpulse 1.6s ease-in-out infinite"></span>Streaming to the editor's Console panel</div>
+<div style="display:flex;border:1px solid var(--dv);border-radius:4px;overflow:hidden">
+<sc-for list="{{ logFilters }}" as="lf" hint-placeholder-count="3">
+<button onClick="{{ lf.pick }}" style="flex:1;height:38px;background:none;border:0;border-left:1px solid var(--dv);box-shadow:{{ lf.sh }};color:{{ lf.fg }};font:13px Lora,serif;cursor:pointer">{{ lf.label }}</button>
+</sc-for>
+</div>
+</div>
+<div style="flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:10px 20px 20px;font:11.5px/1.5 'JetBrains Mono',monospace">
+<sc-for list="{{ logsShown }}" as="l" hint-placeholder-count="6">
+<div style="display:grid;grid-template-columns:auto 44px 1fr;gap:8px;padding:9px 0;border-bottom:1px solid var(--dv);animation:plup .25s ease-out">
+<span style="color:var(--mut)">{{ l.t }}</span><span style="color:{{ l.c }};font-weight:500">{{ l.lv }}</span>
+<div style="min-width:0"><div style="color:var(--tx);word-break:break-word">{{ l.msg }}</div><div style="color:var(--mut)">{{ l.src }}</div></div>
+</div>
+</sc-for>
+<sc-if value="{{ logsEmpty }}" hint-placeholder-val="{{ false }}"><div style="padding:40px 0;text-align:center;font:italic 14px Lora,serif;color:var(--mut)">No entries for this filter yet.</div></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ sPerms }}" hint-placeholder-val="{{ false }}">
+<div style="flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:0 20px 24px">
+<button onClick="{{ backToPreview }}" style="display:flex;align-items:center;gap:2px;background:none;border:0;color:var(--act);font:15px Lora,serif;padding:8px 0;min-height:44px;cursor:pointer;margin-left:-6px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg>Preview</button>
+<h1 style="font:600 34px/1.1 'Cormorant Garamond',serif;letter-spacing:-0.015em;margin:2px 0 6px">Permissions</h1>
+<p style="margin:0 0 6px;font-size:14px;color:var(--mut);text-wrap:pretty">Set each state to test how Fitly behaves. Changes apply to this preview only.</p>
+<sc-for list="{{ permList }}" as="pm" hint-placeholder-count="3">
+<div style="padding:18px 0;border-bottom:1px solid var(--dv);display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span style="font:600 20px 'Cormorant Garamond',serif">{{ pm.name }}</span><span style="font:10.5px 'JetBrains Mono',monospace;color:var(--mut)">{{ pm.key }}</span></div>
+<div style="font-size:13px;font-style:italic;color:var(--mut)">“{{ pm.reason }}”</div>
+<div style="display:flex;border:1px solid var(--dv);border-radius:4px;overflow:hidden">
+<sc-for list="{{ pm.opts }}" as="o" hint-placeholder-count="3">
+<button onClick="{{ o.pick }}" style="flex:1;height:40px;background:none;border:0;border-left:1px solid var(--dv);box-shadow:{{ o.sh }};color:{{ o.fg }};font:13px Lora,serif;cursor:pointer">{{ o.label }}</button>
+</sc-for>
+</div>
+<sc-if value="{{ pm.isDenied }}"><div style="font-size:12.5px;color:var(--mut)">Fitly will show its rationale screen, then link to Settings.</div></sc-if>
+</div>
+</sc-for>
+<button onClick="{{ resetPerms }}" style="width:100%;height:46px;margin-top:18px;border:1px solid var(--dv);border-radius:4px;background:transparent;color:var(--tx);font:600 16px 'Cormorant Garamond',serif;cursor:pointer" style-hover="background:var(--hov)">Reset all to Not asked</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ sComments }}" hint-placeholder-val="{{ false }}">
+<div style="flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:0 20px 24px">
+<h1 style="font:600 36px/1.1 'Cormorant Garamond',serif;letter-spacing:-0.015em;margin:14px 0 4px">Review</h1>
+<div style="font-size:13px;color:var(--mut);margin-bottom:14px">Fitly · comments pinned in the editor</div>
+<div style="display:flex;border:1px solid var(--dv);border-radius:4px;overflow:hidden">
+<sc-for list="{{ cFilters }}" as="cf" hint-placeholder-count="3">
+<button onClick="{{ cf.pick }}" style="flex:1;height:38px;background:none;border:0;border-left:1px solid var(--dv);box-shadow:{{ cf.sh }};color:{{ cf.fg }};font:13px Lora,serif;cursor:pointer">{{ cf.label }}</button>
+</sc-for>
+</div>
+<sc-for list="{{ threads }}" as="th" hint-placeholder-count="3">
+<div style="border-bottom:1px solid var(--dv);padding:16px 0;display:flex;gap:12px">
+<div style="width:26px;height:26px;flex:none;border:1px solid var(--ac);border-radius:50%;display:grid;place-items:center;font:600 12px Lora,serif;color:var(--act)">{{ th.pin }}</div>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mut)"><span><span style="color:var(--tx)">{{ th.author }}</span> · {{ th.screen }}</span><span>{{ th.time }}</span></div>
+<button onClick="{{ th.toggle }}" style="background:none;border:0;padding:0;text-align:left;color:var(--tx);font:14.5px/1.5 Lora,serif;cursor:pointer;text-wrap:pretty">{{ th.text }}</button>
+<div style="display:flex;align-items:center;gap:14px;font-size:12.5px">
+<button onClick="{{ th.toggle }}" style="background:none;border:0;padding:6px 0;color:var(--mut);font:12.5px Lora,serif;cursor:pointer">{{ th.replyLabel }}</button>
+<button onClick="{{ th.resolve }}" style="background:none;border:0;padding:6px 0;color:var(--act);font:12.5px Lora,serif;cursor:pointer">{{ th.resolveLabel }}</button>
+</div>
+<sc-if value="{{ th.expanded }}">
+<div style="display:flex;flex-direction:column;gap:10px;padding-left:12px;border-left:1px solid var(--dv);animation:plup .2s ease-out">
+<sc-for list="{{ th.replies }}" as="rp">
+<div style="font-size:13.5px"><div style="font-size:12px;color:var(--mut)"><span style="color:var(--tx)">{{ rp.author }}</span> · {{ rp.time }}</div>{{ rp.text }}</div>
+</sc-for>
+<div style="display:flex;gap:8px">
+<input value="{{ reply }}" onChange="{{ onReply }}" placeholder="Reply, use @ to mention" style="flex:1;min-width:0;height:42px;padding:0 10px;font:14px Lora,serif;color:var(--tx);background:transparent;border:1px solid var(--dv);border-radius:4px;outline:none"></input>
+<button onClick="{{ th.send }}" aria-label="Send reply" style="width:42px;height:42px;display:grid;place-items:center;border:1px solid var(--ac);border-radius:4px;background:none;color:var(--act);cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"></path><path d="M22 2 11 13"></path></svg></button>
+</div>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-for>
+<sc-if value="{{ threadsEmpty }}" hint-placeholder-val="{{ false }}"><div style="padding:48px 0;text-align:center;font:italic 14px Lora,serif;color:var(--mut)">Nothing here. Open comments appear as your team pins them.</div></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ sExport }}" hint-placeholder-val="{{ false }}">
+<div style="flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:0 20px 24px">
+<button onClick="{{ goProject }}" style="display:flex;align-items:center;gap:2px;background:none;border:0;color:var(--act);font:15px Lora,serif;padding:8px 0;min-height:44px;cursor:pointer;margin-left:-6px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg>Fitly</button>
+<h1 style="font:600 34px/1.1 'Cormorant Garamond',serif;letter-spacing:-0.015em;margin:2px 0 4px">Exports</h1>
+<div style="font-size:13px;color:var(--mut);margin-bottom:16px">v13 · Compose Multiplatform · adaptive style</div>
+<div style="border:1px solid var(--dv);border-radius:4px;padding:4px 16px">
+<sc-for list="{{ exportSteps }}" as="es" hint-placeholder-count="4">
+<div style="display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--dv);opacity:{{ es.op }}">
+<div style="width:22px;height:22px;flex:none;display:grid;place-items:center">
+<sc-if value="{{ es.done }}"><div style="width:20px;height:20px;border:1px solid var(--ac);border-radius:50%;display:grid;place-items:center;color:var(--act)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></div></sc-if>
+<sc-if value="{{ es.active }}"><div style="width:18px;height:18px;border:1.5px solid var(--dv);border-top-color:var(--ac);border-radius:50%;animation:plspin .8s linear infinite"></div></sc-if>
+<sc-if value="{{ es.pending }}"><div style="width:8px;height:8px;border:1px solid var(--mut);border-radius:50%"></div></sc-if>
+</div>
+<span style="flex:1;font-size:14.5px">{{ es.label }}</span><span style="font-size:12px;color:var(--mut)">{{ es.detail }}</span>
+</div>
+</sc-for>
+<sc-if value="{{ exportDone }}" hint-placeholder-val="{{ false }}">
+<div style="padding:14px 0 12px;display:flex;flex-direction:column;gap:10px;animation:plup .3s ease-out">
+<div style="display:flex;justify-content:space-between;font-size:14px"><span>fitly-v13.zip</span><span style="color:var(--mut);font-variant-numeric:tabular-nums">2.4 MB</span></div>
+<div style="display:flex;gap:8px">
+<button onClick="{{ shareExport }}" style="flex:1;height:44px;border:1px solid var(--ac);border-radius:4px;background:transparent;color:var(--act);font:600 16px 'Cormorant Garamond',serif;cursor:pointer" style-hover="background:var(--tint)">Share link</button>
+<button onClick="{{ shareReport }}" style="flex:1;height:44px;border:1px solid var(--dv);border-radius:4px;background:transparent;color:var(--tx);font:600 16px 'Cormorant Garamond',serif;cursor:pointer" style-hover="background:var(--hov)">Permissions report</button>
+</div>
+</div>
+</sc-if>
+</div>
+<div style="font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--act);margin:24px 0 4px">2 warnings · export allowed</div>
+<div style="display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--dv);font-size:13.5px"><span style="font:500 11px 'JetBrains Mono',monospace;color:var(--act);padding-top:2px">WARN</span><span style="text-wrap:pretty">Profile: avatar image has no accessibility label.</span></div>
+<div style="display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--dv);font-size:13.5px"><span style="font:500 11px 'JetBrains Mono',monospace;color:var(--act);padding-top:2px">WARN</span><span style="text-wrap:pretty">Workout detail: touch target is 40dp, under 48dp.</span></div>
+<div style="font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--act);margin:24px 0 4px">History</div>
+<sc-for list="{{ exportHistory }}" as="eh" hint-placeholder-count="3">
+<div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--dv)">
+<div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px">{{ eh.v }} <span style="font-size:12px;color:var(--mut)">· {{ eh.date }}</span></span><span style="font-size:12.5px;color:{{ eh.c }}">{{ eh.status }}</span></div>
+<button onClick="{{ eh.act }}" style="height:36px;padding:0 12px;border:1px solid var(--dv);border-radius:4px;background:none;color:var(--tx);font:13px Lora,serif;cursor:pointer" style-hover="background:var(--hov)">{{ eh.actLabel }}</button>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ sSettings }}" hint-placeholder-val="{{ false }}">
+<div style="flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:0 20px 24px">
+<h1 style="font:600 36px/1.1 'Cormorant Garamond',serif;letter-spacing:-0.015em;margin:14px 0 16px">Settings</h1>
+<div style="display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--dv);border-bottom:1px solid var(--dv)">
+<div style="width:48px;height:48px;border:1px solid var(--ac);border-radius:50%;display:grid;place-items:center;font:600 18px 'Cormorant Garamond',serif;color:var(--act)">SA</div>
+<div style="flex:1;display:flex;flex-direction:column"><span style="font:600 19px 'Cormorant Garamond',serif">Sam Aziz</span><span style="font-size:12.5px;color:var(--mut)">sam@fitly.app · Fitly Studio, Pro</span></div>
+</div>
+<div style="font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--act);margin:24px 0 10px">Appearance</div>
+<div style="display:flex;border:1px solid var(--dv);border-radius:4px;overflow:hidden">
+<sc-for list="{{ appearanceOpts }}" as="ap" hint-placeholder-count="3">
+<button onClick="{{ ap.pick }}" style="flex:1;height:40px;background:none;border:0;border-left:1px solid var(--dv);box-shadow:{{ ap.sh }};color:{{ ap.fg }};font:13px Lora,serif;cursor:pointer">{{ ap.label }}</button>
+</sc-for>
+</div>
+<sc-for list="{{ toggleGroups }}" as="tg" hint-placeholder-count="2">
+<div style="font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--act);margin:24px 0 2px">{{ tg.title }}</div>
+<sc-for list="{{ tg.items }}" as="tt">
+<button onClick="{{ tt.flip }}" role="switch" aria-checked="{{ tt.on }}" style="width:100%;display:flex;align-items:center;gap:12px;padding:12px 0;min-height:52px;background:none;border:0;border-bottom:1px solid var(--dv);color:var(--tx);font:14.5px Lora,serif;cursor:pointer;text-align:left">
+<span style="flex:1">{{ tt.label }}</span>
+<span style="width:44px;height:26px;flex:none;position:relative;border:1px solid {{ tt.bd }};border-radius:13px;background:{{ tt.bg }};box-sizing:border-box;transition:all .18s"><span style="position:absolute;top:3px;left:{{ tt.left }};width:18px;height:18px;border-radius:50%;background:{{ tt.knob }};transition:left .18s"></span></span>
+</button>
+</sc-for>
+</sc-for>
+<div style="font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--act);margin:24px 0 2px">Paired editors</div>
+<div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--dv)"><div style="flex:1;display:flex;flex-direction:column"><span>Mariam's MacBook Pro</span><span style="font-size:12px;color:var(--mut)">Active session · Fitly</span></div><button onClick="{{ disconnect }}" style="height:36px;padding:0 12px;border:1px solid var(--dv);border-radius:4px;background:none;color:var(--err);font:13px Lora,serif;cursor:pointer">Disconnect</button></div>
+<button onClick="{{ signOut }}" style="width:100%;height:46px;margin-top:22px;border:1px solid var(--dv);border-radius:4px;background:transparent;color:var(--tx);font:600 16px 'Cormorant Garamond',serif;cursor:pointer" style-hover="background:var(--hov)">Sign out</button>
+<div style="text-align:center;font-size:11.5px;color:var(--mut);margin-top:14px">Companion 1.0 (214) · renders PPM schema 1.0</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ showTabs }}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{ isIOS }}" hint-placeholder-val="{{ true }}">
+<div style="flex:none;display:flex;border-top:1px solid var(--dv);background:var(--bg);padding-bottom:30px">
+<button onClick="{{ goProjects }}" style="flex:1;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:none;border:0;color:{{ tabProjects }};font:10.5px Lora,serif;cursor:pointer"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>Projects</button>
+<button onClick="{{ goScan }}" style="flex:1;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:none;border:0;color:{{ tabScan }};font:10.5px Lora,serif;cursor:pointer"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path><path d="M7 12h10"></path></svg>Preview</button>
+<button onClick="{{ goComments }}" style="flex:1;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:none;border:0;color:{{ tabReview }};font:10.5px Lora,serif;cursor:pointer"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>Review</button>
+<button onClick="{{ goSettings }}" style="flex:1;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:none;border:0;color:{{ tabSettings }};font:10.5px Lora,serif;cursor:pointer"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"></line><line x1="10" x2="3" y1="4" y2="4"></line><line x1="21" x2="12" y1="12" y2="12"></line><line x1="8" x2="3" y1="12" y2="12"></line><line x1="21" x2="16" y1="20" y2="20"></line><line x1="12" x2="3" y1="20" y2="20"></line><line x1="14" x2="14" y1="2" y2="6"></line><line x1="8" x2="8" y1="10" y2="14"></line><line x1="16" x2="16" y1="18" y2="22"></line></svg>Settings</button>
+</div>
+</sc-if>
+<sc-if value="{{ isAndroid }}" hint-placeholder-val="{{ false }}">
+<div style="flex:none;display:flex;border-top:1px solid var(--dv);background:var(--sf);padding:10px 0 26px">
+<button onClick="{{ goProjects }}" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;color:{{ tabProjects }};font:12px Lora,serif;cursor:pointer"><span style="width:58px;height:30px;display:grid;place-items:center;border:1px solid {{ pillProjects }};border-radius:15px"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg></span>Projects</button>
+<button onClick="{{ goScan }}" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;color:{{ tabScan }};font:12px Lora,serif;cursor:pointer"><span style="width:58px;height:30px;display:grid;place-items:center;border:1px solid {{ pillScan }};border-radius:15px"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path><path d="M7 12h10"></path></svg></span>Preview</button>
+<button onClick="{{ goComments }}" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;color:{{ tabReview }};font:12px Lora,serif;cursor:pointer"><span style="width:58px;height:30px;display:grid;place-items:center;border:1px solid {{ pillReview }};border-radius:15px"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg></span>Review</button>
+<button onClick="{{ goSettings }}" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;color:{{ tabSettings }};font:12px Lora,serif;cursor:pointer"><span style="width:58px;height:30px;display:grid;place-items:center;border:1px solid {{ pillSettings }};border-radius:15px"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"></line><line x1="10" x2="3" y1="4" y2="4"></line><line x1="21" x2="12" y1="12" y2="12"></line><line x1="8" x2="3" y1="12" y2="12"></line><line x1="21" x2="16" y1="20" y2="20"></line><line x1="12" x2="3" y1="20" y2="20"></line><line x1="14" x2="14" y1="2" y2="6"></line><line x1="8" x2="8" y1="10" y2="14"></line><line x1="16" x2="16" y1="18" y2="22"></line></svg></span>Settings</button>
+</div>
+</sc-if>
+</sc-if>
+<sc-if value="{{ noTabsPad }}" hint-placeholder-val="{{ true }}"><div style="height:30px;flex:none"></div></sc-if>
+
+<sc-if value="{{ devOpen }}" hint-placeholder-val="{{ false }}">
+<div onClick="{{ closeDev }}" style="position:absolute;inset:0;background:var(--scrim);z-index:20"></div>
+<div style="position:absolute;left:0;right:0;bottom:0;z-index:21;background:var(--bg);border-top:1px solid var(--dv);border-radius:14px 14px 0 0;box-shadow:var(--sh);padding:10px 20px 34px;animation:plup .25s ease-out">
+<div style="width:36px;height:4px;border-radius:2px;background:var(--dv);margin:0 auto 14px"></div>
+<div style="font:600 24px/1.1 'Cormorant Garamond',serif">Developer menu</div>
+<div style="font-size:12.5px;color:var(--mut);margin:4px 0 10px">Fitly · connected to Mariam's MacBook Pro</div>
+<sc-for list="{{ devItems }}" as="d" hint-placeholder-count="6">
+<button onClick="{{ d.act }}" style="width:100%;display:flex;align-items:center;gap:14px;padding:0;height:52px;background:none;border:0;border-top:1px solid var(--dv);color:{{ d.c }};font:15px Lora,serif;cursor:pointer;text-align:left" style-hover="background:var(--hov)">
+<span style="width:22px;display:grid;place-items:center;color:{{ d.ic }}">
+<sc-if value="{{ d.iReload }}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg></sc-if>
+<sc-if value="{{ d.iReset }}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg></sc-if>
+<sc-if value="{{ d.iBounds }}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 3"></rect></svg></sc-if>
+<sc-if value="{{ d.iConsole }}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" x2="20" y1="19" y2="19"></line></svg></sc-if>
+<sc-if value="{{ d.iPerms }}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path></svg></sc-if>
+<sc-if value="{{ d.iOut }}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" x2="9" y1="12" y2="12"></line></svg></sc-if>
+</span>
+<span style="flex:1">{{ d.label }}</span><span style="font-size:12.5px;color:var(--mut);font-variant-numeric:tabular-nums">{{ d.meta }}</span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ promptIOS }}" hint-placeholder-val="{{ false }}">
+<div style="position:absolute;inset:0;z-index:30;background:rgba(0,0,0,.35);display:grid;place-items:center">
+<div style="width:270px;border-radius:14px;background:var(--osf);box-shadow:var(--sh);font-family:-apple-system,system-ui,sans-serif;text-align:center;overflow:hidden;animation:plup .2s ease-out">
+<div style="padding:18px 16px 16px"><div style="font-weight:600;font-size:16px;line-height:1.3;color:var(--tx)">{{ promptTitle }}</div><div style="font-size:13px;line-height:1.35;margin-top:4px;color:var(--tx)">{{ promptBody }}</div></div>
+<div style="display:flex;border-top:1px solid var(--dv)">
+<button onClick="{{ denyPrompt }}" style="flex:1;height:44px;background:none;border:0;border-right:1px solid var(--dv);color:var(--act);font:16px -apple-system,system-ui,sans-serif;cursor:pointer">Don't Allow</button>
+<button onClick="{{ allowPrompt }}" style="flex:1;height:44px;background:none;border:0;color:var(--act);font:600 16px -apple-system,system-ui,sans-serif;cursor:pointer">Allow</button>
+</div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ promptAndroid }}" hint-placeholder-val="{{ false }}">
+<div style="position:absolute;inset:0;z-index:30;background:rgba(0,0,0,.4);display:grid;place-items:center">
+<div style="width:316px;border-radius:26px;background:var(--osf);box-shadow:var(--sh);font-family:Roboto,system-ui,sans-serif;padding:22px 22px 14px;text-align:center;animation:plup .2s ease-out">
+<div style="font-size:17px;line-height:1.35;color:var(--tx);margin-bottom:16px">{{ promptAndroidTitle }}</div>
+<div style="display:flex;flex-direction:column;gap:6px">
+<button onClick="{{ allowPrompt }}" style="height:46px;border:1px solid var(--dv);border-radius:23px;background:none;color:var(--act);font:500 14px Roboto,system-ui,sans-serif;cursor:pointer">While using the app</button>
+<button onClick="{{ allowPrompt }}" style="height:46px;border:1px solid var(--dv);border-radius:23px;background:none;color:var(--act);font:500 14px Roboto,system-ui,sans-serif;cursor:pointer">Only this time</button>
+<button onClick="{{ denyPrompt }}" style="height:46px;border:1px solid var(--dv);border-radius:23px;background:none;color:var(--act);font:500 14px Roboto,system-ui,sans-serif;cursor:pointer">Don't allow</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}">
+<div style="position:absolute;left:16px;right:16px;bottom:{{ toastBottom }};z-index:40;padding:12px 16px;border-radius:4px;background:var(--osf);border:1px solid var(--dv);box-shadow:var(--sh);font-size:13.5px;color:var(--tx);animation:plup .2s ease-out">{{ toast }}</div>
+</sc-if>
+
+<sc-if value="{{ isIOS }}" hint-placeholder-val="{{ true }}"><div style="position:absolute;left:50%;bottom:8px;width:134px;height:5px;margin-left:-67px;border-radius:3px;background:var(--tx);z-index:50;pointer-events:none"></div></sc-if>
+<sc-if value="{{ isAndroid }}" hint-placeholder-val="{{ false }}"><div style="position:absolute;left:50%;bottom:10px;width:108px;height:4px;margin-left:-54px;border-radius:2px;background:var(--tx);opacity:.7;z-index:50;pointer-events:none"></div></sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:414,&quot;height&quot;:868},&quot;startScreen&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;signin&quot;,&quot;projects&quot;,&quot;project&quot;,&quot;scan&quot;,&quot;connecting&quot;,&quot;connected&quot;,&quot;preview&quot;,&quot;prompt&quot;,&quot;devmenu&quot;,&quot;console&quot;,&quot;permissions&quot;,&quot;comments&quot;,&quot;export&quot;,&quot;settings&quot;],&quot;default&quot;:&quot;signin&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;platform&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;ios&quot;,&quot;android&quot;],&quot;default&quot;:&quot;ios&quot;,&quot;tsType&quot;:&quot;'ios'|'android'&quot;},&quot;theme&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;light&quot;,&quot;dark&quot;],&quot;default&quot;:&quot;light&quot;,&quot;tsType&quot;:&quot;'light'|'dark'&quot;},&quot;frozen&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;},&quot;bare&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;}}">
+const LOG_POOL = [
+  ['INFO', 'Patch', 'Applied 2 ops in 284 ms'],
+  ['INFO', 'Navigation', 'push scr_home → scr_detail'],
+  ['WARN', 'Layout', 'n_btn touch target 40dp on Workout detail'],
+  ['INFO', 'Patch', 'Theme token primary updated'],
+  ['INFO', 'State', '$streak = 5'],
+  ['ERROR', 'DataSource', 'ds_api GET /gyms timed out after 8 s'],
+];
+const CAPS = {
+  camera: { name: 'Camera', key: 'NSCameraUsageDescription', reason: 'Capture workout photos', ios: '“Fitly” Would Like to Access the Camera', android: 'Allow Fitly to take pictures and record video?' },
+  location: { name: 'Location · when in use', key: 'NSLocationWhenInUseUsageDescription', reason: 'Show nearby gyms on the map', ios: 'Allow “Fitly” to use your location?', android: "Allow Fitly to access this device's location?" },
+  push: { name: 'Push notifications', key: 'aps-environment', reason: 'Remind you about scheduled workouts', ios: '“Fitly” Would Like to Send You Notifications', android: 'Allow Fitly to send you notifications?' },
+};
+const now = () => { const d = new Date(); return [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, '0')).join(':'); };
+
+class Component extends DCLogic {
+  state = this.initial(this.props.startScreen);
+
+  initial(start) {
+    const s = start || 'signin';
+    const map = { connected: 'connecting', devmenu: 'preview', prompt: 'preview' };
+    return {
+      screen: map[s] || s,
+      dev: s === 'devmenu',
+      prompt: s === 'prompt' ? 'camera' : null,
+      pending: s === 'prompt' ? 'Photo captured into $photo' : null,
+      email: '', emailErr: '', linkSent: false, wsOpen: false,
+      code: s === 'scan' ? 'K7P' : '',
+      connStep: s === 'connected' ? 3 : (s === 'connecting' && this.props.frozen ? 1 : 0),
+      fitly: 'home', bounds: false, toast: '', photo: false,
+      perms: { camera: 'ask', location: 'granted', push: 'denied' },
+      logs: [
+        { id: 1, t: '09:41:02', lv: 'INFO', src: 'PreviewRuntime', msg: "Connected to Mariam's MacBook Pro (relay eu-1)" },
+        { id: 2, t: '09:41:02', lv: 'INFO', src: 'PPM', msg: 'Loaded schema 1.0 · 5 screens · 148 nodes' },
+        { id: 3, t: '09:41:05', lv: 'INFO', src: 'Navigation', msg: 'push scr_home → scr_detail' },
+        { id: 4, t: '09:41:09', lv: 'WARN', src: 'Profile', msg: 'Image n_avatar has no accessibility label' },
+        { id: 5, t: '09:41:12', lv: 'INFO', src: 'Patch', msg: 'Applied 3 ops in 212 ms' },
+        { id: 6, t: '09:41:20', lv: 'ERROR', src: 'DataSource', msg: 'ds_api GET /workouts failed: 503, using mock data' },
+      ],
+      logFilter: 'all', poolIdx: 0,
+      comments: [
+        { id: 1, pin: 1, screen: 'Home', author: 'Omar Haddad', time: '2 h', text: 'The Start button sits close to the card edge on the SE frame. Can we give it 16 of padding?', resolved: false, replies: [{ author: 'Mariam Fahmy', time: '1 h', text: 'Agreed. Fixing it in the Layout tab.' }] },
+        { id: 2, pin: 2, screen: 'Workout detail', author: 'Lina Saeed', time: 'Yesterday', text: 'Set counts should use tabular figures so the column lines up.', resolved: false, replies: [] },
+        { id: 3, pin: 3, screen: 'Profile', author: 'Mariam Fahmy', time: 'Yesterday', text: '@Sam does the avatar need a fallback when photo access is denied?', resolved: false, replies: [] },
+        { id: 4, pin: 4, screen: 'Splash', author: 'Sam Aziz', time: 'Tue', text: 'Splash holds for 1.2 s. Shorten to 600 ms?', resolved: false, replies: [] },
+        { id: 5, pin: 5, screen: 'Login', author: 'Omar Haddad', time: 'Mon', text: 'Magic link copy approved by legal.', resolved: true, replies: [] },
+      ],
+      cFilter: 'open', openThread: s === 'comments' ? 1 : null, reply: '',
+      exportStep: 3, retried: false,
+      appearance: 'system',
+      toggles: { shake: true, awake: true, stream: true, haptics: false, cm: true, ex: true },
+    };
+  }
+
+  componentDidMount() {
+    if (this.props.frozen) return;
+    this.tick = 0;
+    this.iv = setInterval(() => this.onTick(), 750);
+  }
+  componentWillUnmount() { clearInterval(this.iv); clearTimeout(this.tt); }
+  componentDidUpdate(pp) {
+    if (pp.startScreen !== this.props.startScreen) this.setState(this.initial(this.props.startScreen));
+  }
+
+  onTick() {
+    this.tick++;
+    const s = this.state;
+    if (s.screen === 'connecting' && s.connStep < 3) this.setState({ connStep: s.connStep + 1 });
+    if (s.screen === 'export' && s.exportStep < 4 && this.tick % 4 === 0) this.setState({ exportStep: s.exportStep + 1 });
+    if (s.screen === 'console' && s.toggles.stream && this.tick % 4 === 0) {
+      const [lv, src, msg] = LOG_POOL[s.poolIdx % LOG_POOL.length];
+      this.addLog(lv, src, msg, { poolIdx: s.poolIdx + 1 });
+    }
+  }
+
+  addLog(lv, src, msg, extra) {
+    this.setState(st => ({ ...extra, logs: [...st.logs, { id: Date.now() + Math.random(), t: now(), lv, src, msg }] }));
+  }
+  showToast(msg) {
+    clearTimeout(this.tt);
+    this.setState({ toast: msg });
+    if (!this.props.frozen) this.tt = setTimeout(() => this.setState({ toast: '' }), 2600);
+  }
+  go(screen, extra) { this.setState({ screen, dev: false, wsOpen: false, ...extra }); }
+
+  requestCap(cap, okMsg, onOk) {
+    const st = this.state.perms[cap];
+    if (st === 'ask') { this.setState({ prompt: cap, pending: okMsg, pendingFn: onOk }); return; }
+    if (st === 'denied') { this.showToast(`${CAPS[cap].name.split(' ·')[0]} is off for Fitly. Turn it on in Settings.`); this.addLog('WARN', 'Capability', `${cap} denied`); return; }
+    onOk && onOk(); this.showToast(okMsg); this.addLog('INFO', 'Capability', `${cap} → ${okMsg}`);
+  }
+
+  seg(opts, cur, setter) {
+    return opts.map(([v, label]) => ({
+      label, pick: () => setter(v),
+      sh: v === cur ? 'inset 0 0 0 1px var(--ac)' : 'none',
+      fg: v === cur ? 'var(--act)' : 'var(--tx)',
+    }));
+  }
+
+  renderVals() {
+    const s = this.state;
+    const platform = this.props.platform || 'ios';
+    const theme = s.appearance === 'system' ? (this.props.theme || 'light') : s.appearance;
+    const scr = s.screen;
+    const tabScreens = ['projects', 'project', 'scan', 'comments', 'export', 'settings'];
+    const showTabs = tabScreens.includes(scr);
+    const tabOf = { projects: 'p', project: 'p', export: 'p', scan: 's', comments: 'r', settings: 'g' }[scr];
+    const tc = k => tabOf === k ? 'var(--act)' : 'var(--mut)';
+    const pc = k => tabOf === k ? 'var(--ac)' : 'transparent';
+
+    const statusStyle = {
+      shared: ['transparent', 'var(--act)', 'var(--ac)'],
+      exported: ['var(--tag)', 'var(--tagfg)', 'transparent'],
+      draft: ['transparent', 'var(--mut)', 'var(--dv)'],
+    };
+    const projects = [
+      ['Fitly', 'shared', '5 screens · iOS and Android', 'Edited 12 min ago by Mariam'],
+      ['Bento Eats', 'draft', '9 screens · iOS and Android', 'Edited yesterday by you'],
+      ['Harbor Stays', 'exported', '7 screens · Android', 'Exported Dec 4 by Omar'],
+      ['Field Notes', 'draft', '3 screens · iOS', 'Edited Nov 28 by Lina'],
+    ].map(([name, status, meta, edited]) => ({
+      name, status, meta, edited, initial: name[0],
+      tagBg: statusStyle[status][0], tagFg: statusStyle[status][1], tagBd: statusStyle[status][2],
+      open: () => name === 'Fitly' ? this.go('project') : this.showToast(`${name} opens the same way as Fitly in this prototype.`),
+    }));
+
+    const connSteps = [
+      ['Session found', "Mariam's MacBook Pro · Pocketloom editor"],
+      ['Downloading project model', '5 screens · 148 nodes · 42 KB'],
+      ['Rendering native widgets', 'Compose runtime · iOS adaptive style'],
+    ].map(([label, detail], i) => ({
+      label, detail,
+      done: s.connStep > i, active: s.connStep === i, pending: s.connStep < i,
+      op: s.connStep < i ? 0.5 : 1,
+    }));
+
+    const expLabels = [['Queued', ''], ['Generating code', '42 files'], ['Formatting', 'ktlint'], ['Verifying build', 'Android and iOS']];
+    const exportSteps = expLabels.map(([label, detail], i) => ({
+      label, detail, done: s.exportStep > i, active: s.exportStep === i, pending: s.exportStep < i, op: s.exportStep < i ? 0.5 : 1,
+    }));
+
+    const lvColor = { INFO: 'var(--mut)', WARN: 'var(--act)', ERROR: 'var(--err)' };
+    const logsShown = s.logs
+      .filter(l => s.logFilter === 'all' || (s.logFilter === 'warn' ? l.lv === 'WARN' : l.lv === 'ERROR'))
+      .slice().reverse()
+      .map(l => ({ ...l, lv: l.lv === 'ERROR' ? 'ERR' : l.lv, c: lvColor[l.lv] }));
+
+    const threads = s.comments
+      .filter(c => s.cFilter === 'open' ? !c.resolved : s.cFilter === 'resolved' ? c.resolved : c.author === 'Sam Aziz' || c.text.includes('@Sam'))
+      .map(c => ({
+        ...c,
+        expanded: s.openThread === c.id,
+        replyLabel: s.openThread === c.id ? 'Hide replies' : (c.replies.length ? `${c.replies.length} ${c.replies.length > 1 ? 'replies' : 'reply'}` : 'Reply'),
+        resolveLabel: c.resolved ? 'Reopen' : 'Resolve',
+        toggle: () => this.setState({ openThread: s.openThread === c.id ? null : c.id, reply: '' }),
+        resolve: () => { this.setState(st => ({ comments: st.comments.map(x => x.id === c.id ? { ...x, resolved: !x.resolved } : x) })); this.showToast(c.resolved ? 'Thread reopened' : 'Thread resolved'); },
+        send: () => {
+          const t = this.state.reply.trim(); if (!t) return;
+          this.setState(st => ({ reply: '', comments: st.comments.map(x => x.id === c.id ? { ...x, replies: [...x.replies, { author: 'Sam Aziz', time: 'now', text: t }] } : x) }));
+        },
+      }));
+
+    const setPerm = (cap, v) => this.setState(st => ({ perms: { ...st.perms, [cap]: v } }));
+    const permList = Object.keys(CAPS).map(k => ({
+      ...CAPS[k], isDenied: s.perms[k] === 'denied',
+      opts: this.seg([['granted', 'Granted'], ['denied', 'Denied'], ['ask', 'Not asked']], s.perms[k], v => setPerm(k, v)),
+    }));
+
+    const flip = k => this.setState(st => ({ toggles: { ...st.toggles, [k]: !st.toggles[k] } }));
+    const tgl = (k, label) => {
+      const on = s.toggles[k];
+      return { label, on: String(on), flip: () => flip(k), bd: on ? 'var(--ac)' : 'var(--dv)', bg: on ? 'var(--tint2)' : 'transparent', knob: on ? 'var(--ac)' : 'var(--mut)', left: on ? '21px' : '3px' };
+    };
+    const toggleGroups = [
+      { title: 'Live preview', items: [tgl('shake', 'Shake to open developer menu'), tgl('awake', 'Keep screen awake'), tgl('stream', 'Stream logs to the editor'), tgl('haptics', 'Haptic tick on hot reload')] },
+      { title: 'Notifications', items: [tgl('cm', 'Comments and mentions'), tgl('ex', 'Export finished')] },
+    ];
+
+    const devItems = [
+      { label: 'Reload', meta: '', iReload: true, act: () => { this.setState({ dev: false, fitly: 'home' }); this.showToast('Reloaded from the editor in 0.28 s'); this.addLog('INFO', 'PreviewRuntime', 'Full reload'); } },
+      { label: 'Reset state', meta: '', iReset: true, act: () => { this.setState({ dev: false, fitly: 'home', photo: false }); this.showToast('State reset. Navigation and variables cleared.'); } },
+      { label: 'Show layout bounds', meta: s.bounds ? 'On' : 'Off', iBounds: true, act: () => this.setState({ bounds: !s.bounds, dev: false }) },
+      { label: 'Console logs', meta: String(s.logs.length), iConsole: true, act: () => this.go('console') },
+      { label: 'Permissions', meta: '', iPerms: true, act: () => this.go('permissions') },
+      { label: 'Disconnect', meta: '', iOut: true, danger: true, act: () => { this.go('scan', { code: '', connStep: 0 }); this.showToast('Disconnected from the session'); } },
+    ].map(d => ({ ...d, c: d.danger ? 'var(--err)' : 'var(--tx)', ic: d.danger ? 'var(--err)' : 'var(--act)' }));
+
+    const exportHistory = [
+      { v: 'v12', date: 'Dec 9', status: 'Succeeded · 2.3 MB', c: 'var(--mut)', actLabel: 'Download', act: () => this.showToast('fitly-v12.zip link copied') },
+      { v: 'v11', date: 'Dec 8', status: s.retried ? 'Retried as v13' : 'Failed · build error, reported as a generator bug', c: s.retried ? 'var(--mut)' : 'var(--err)', actLabel: 'Retry', act: () => { this.setState({ retried: true, exportStep: 0 }); this.showToast('Retrying as v13'); } },
+      { v: 'v10', date: 'Dec 2', status: 'Succeeded · 2.1 MB', c: 'var(--mut)', actLabel: 'Download', act: () => this.showToast('fitly-v10.zip link copied') },
+    ];
+
+    const codeChars = Array.from({ length: 6 }, (_, i) => ({ ch: s.code[i] || '', bd: i === s.code.length ? 'var(--ac)' : 'var(--dv)' }));
+    const pr = s.prompt;
+
+    const bare = !!this.props.bare;
+    return {
+      frameName: `${platform} / ${theme} / ${this.props.startScreen || 'signin'}`,
+      frameW: bare ? '390px' : '414px', frameH: bare ? '844px' : '868px', framePad: bare ? '0' : '12px',
+      frameR: bare ? '0' : '56px', frameBg: bare ? 'transparent' : '#141312',
+      frameSh: bare ? 'none' : '0 0 0 1.5px #3a3836, 0 24px 60px rgba(20,19,18,.28)', screenR: bare ? '0' : '44px',
+      theme, boundsAttr: s.bounds && scr === 'preview' ? 'on' : 'off',
+      isIOS: platform === 'ios', isAndroid: platform === 'android',
+      sSignin: scr === 'signin', sProjects: scr === 'projects', sProject: scr === 'project', sScan: scr === 'scan',
+      sConnecting: scr === 'connecting', sPreview: scr === 'preview', sConsole: scr === 'console', sPerms: scr === 'permissions',
+      sComments: scr === 'comments', sExport: scr === 'export', sSettings: scr === 'settings',
+      showTabs, noTabsPad: !showTabs,
+      tabProjects: tc('p'), tabScan: tc('s'), tabReview: tc('r'), tabSettings: tc('g'),
+      pillProjects: pc('p'), pillScan: pc('s'), pillReview: pc('r'), pillSettings: pc('g'),
+      goProjects: () => this.go('projects'), goProject: () => this.go('project'), goScan: () => this.go('scan'),
+      goComments: () => this.go('comments'), goSettings: () => this.go('settings'), goExport: () => this.go('export'),
+      goPreview: () => this.go('preview'),
+      startPreview: () => this.go('connecting', { connStep: 0 }),
+      // sign in
+      email: s.email, emailErr: s.emailErr, linkSent: s.linkSent, linkNotSent: !s.linkSent,
+      onEmail: e => this.setState({ email: e.target.value, emailErr: '' }),
+      sendLink: () => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.email) ? this.setState({ linkSent: true }) : this.setState({ emailErr: s.email ? 'That email looks incomplete. Check for typos.' : 'Enter your work email to get a sign-in link.' }),
+      resetLink: () => this.setState({ linkSent: false }),
+      // projects
+      wsOpen: s.wsOpen, toggleWs: () => this.setState({ wsOpen: !s.wsOpen }),
+      workspaces: [['Fitly Studio', 'Team · Pro · 6 members'], ['Personal', 'Free']].map(([name, meta]) => ({ name, meta, pick: () => this.setState({ wsOpen: false }) })),
+      projects,
+      recentExports: [{ name: 'Fitly v12', meta: 'Dec 9 · 2.3 MB' }, { name: 'Harbor Stays v4', meta: 'Dec 4 · 3.1 MB' }],
+      fitlyScreens: ['Splash', 'Login', 'Home', 'Workout', 'Profile'].map((name, i) => ({ name, bd: i === 0 ? 'var(--ac)' : 'var(--dv)' })),
+      openCount: String(s.comments.filter(c => !c.resolved).length),
+      exportShort: s.exportStep >= 4 ? 'Ready' : 'Verifying build',
+      // scan
+      code: s.code, codeChars, codeIncomplete: s.code.length < 6, connectOpacity: s.code.length < 6 ? 0.45 : 1,
+      onCode: e => this.setState({ code: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) }),
+      connectCode: () => s.code.length === 6 && this.go('connecting', { connStep: 0 }),
+      simScan: () => this.go('connecting', { code: 'K7P2QX', connStep: 0 }),
+      // connecting
+      connSteps, connected: s.connStep >= 3, connTitle: s.connStep >= 3 ? 'Connected to Fitly' : 'Connecting to Fitly',
+      // preview
+      fHome: s.fitly === 'home', fDetail: s.fitly === 'detail', fProfile: s.fitly === 'profile',
+      fTabHome: s.fitly === 'profile' ? 'var(--mut)' : 'var(--act)', fTabProfile: s.fitly === 'profile' ? 'var(--act)' : 'var(--mut)',
+      fGoHome: () => this.setState({ fitly: 'home' }), fGoDetail: () => { this.setState({ fitly: 'detail' }); this.addLog('INFO', 'Navigation', 'push scr_home → scr_detail'); },
+      fGoProfile: () => this.setState({ fitly: 'profile' }),
+      finishSession: () => { this.setState({ fitly: 'home' }); this.showToast('Session logged. 4 of 4 this week.'); },
+      exercises: [['Bench press', '4 × 8 · 60 kg'], ['Bent-over row', '4 × 10 · 40 kg'], ['Overhead press', '3 × 8 · 32.5 kg'], ['Pull-up', '3 × 6'], ['Dumbbell curl', '3 × 12 · 12 kg'], ['Plank', '3 × 45 s']].map(([name, sets]) => ({ name, sets })),
+      photoLabel: s.photo ? 'photo · just now' : 'progress photo',
+      takePhoto: () => this.requestCap('camera', 'Photo captured into $photo', () => this.setState({ photo: true })),
+      findGyms: () => this.requestCap('location', '3 gyms within 2 km'),
+      reminders: () => this.requestCap('push', 'Reminders on for 7:00'),
+      devOpen: s.dev && scr === 'preview', openDev: () => this.setState({ dev: true }), closeDev: () => this.setState({ dev: false }),
+      devItems,
+      backToPreview: () => this.go('preview'),
+      // prompt
+      promptIOS: !!pr && platform === 'ios', promptAndroid: !!pr && platform === 'android',
+      promptTitle: pr ? CAPS[pr].ios : '', promptBody: pr ? CAPS[pr].reason + '.' : '', promptAndroidTitle: pr ? CAPS[pr].android : '',
+      allowPrompt: () => { const cap = pr, msg = s.pending, fn = s.pendingFn; this.setState(st => ({ prompt: null, perms: { ...st.perms, [cap]: 'granted' } })); fn && fn(); this.showToast(msg); this.addLog('INFO', 'Capability', `${cap} granted`); },
+      denyPrompt: () => { const cap = pr; this.setState(st => ({ prompt: null, perms: { ...st.perms, [cap]: 'denied' } })); this.showToast(`${CAPS[cap].name.split(' ·')[0]} denied. Fitly will show its rationale next time.`); this.addLog('WARN', 'Capability', `${cap} denied by user`); },
+      // console
+      logsShown, logsEmpty: logsShown.length === 0, clearLogs: () => this.setState({ logs: [] }),
+      logFilters: this.seg([['all', 'All'], ['warn', 'Warnings'], ['error', 'Errors']], s.logFilter, v => this.setState({ logFilter: v })),
+      // permissions
+      permList, resetPerms: () => { this.setState({ perms: { camera: 'ask', location: 'ask', push: 'ask' } }); this.showToast('All permissions reset to Not asked'); },
+      // comments
+      threads, threadsEmpty: threads.length === 0, reply: s.reply, onReply: e => this.setState({ reply: e.target.value }),
+      cFilters: this.seg([['open', 'Open'], ['resolved', 'Resolved'], ['mine', 'Mine']], s.cFilter, v => this.setState({ cFilter: v, openThread: null })),
+      // export
+      exportSteps, exportDone: s.exportStep >= 4, exportHistory,
+      shareExport: () => this.showToast('Download link copied. It expires in 15 minutes.'),
+      shareReport: () => this.showToast('Permissions report opened'),
+      // settings
+      appearanceOpts: this.seg([['system', 'System'], ['light', 'Light'], ['dark', 'Dark']], s.appearance, v => this.setState({ appearance: v })),
+      toggleGroups,
+      disconnect: () => this.showToast("Disconnected from Mariam's MacBook Pro"),
+      signOut: () => this.go('signin', { linkSent: false, email: '' }),
+      toast: s.toast, toastBottom: showTabs ? (platform === 'ios' ? '96px' : '108px') : (scr === 'preview' ? '76px' : '44px'),
+    };
+  }
+}
+</script>
+</body>
+</html>

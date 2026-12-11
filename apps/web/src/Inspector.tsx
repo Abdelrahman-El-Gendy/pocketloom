@@ -106,6 +106,27 @@ export function Inspector() {
                 onChange={(x) => set(p.key, x)}
               />
             );
+          if (node.type === "List" && p.key === "source")
+            return (
+              <label key={p.key} className="field">
+                {p.label}
+                <select
+                  className="pl-input"
+                  value={typeof v === "string" ? v : ""}
+                  onChange={(e) => set(p.key, e.target.value)}
+                >
+                  <option value="">None (plain stack)</option>
+                  {doc.collections.map((c) => (
+                    <option key={c.id} value={c.name}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                {doc.collections.length === 0 && (
+                  <span className="muted">Add a collection on the Data tab first.</span>
+                )}
+              </label>
+            );
           return (
             <TextProp
               key={p.key}

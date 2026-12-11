@@ -1,6 +1,13 @@
 import { createNode } from "@pocketloom/component-specs";
-import { routeVars, type StateVar } from "@pocketloom/expression";
-import { fitly, type NodeType, type Project, type ThemeMode } from "@pocketloom/ppm";
+import { itemVars, routeVars, type StateVar } from "@pocketloom/expression";
+import {
+  fitly,
+  listScope,
+  migrate,
+  type NodeType,
+  type Project,
+  type ThemeMode,
+} from "@pocketloom/ppm";
 import { type Command, diffPatch, findNode, History } from "@pocketloom/ppm-commands";
 import { useMemo } from "react";
 import { create } from "zustand";
@@ -131,7 +138,9 @@ export const useEditor = create<EditorState>((set, get) => ({
       ...(id ? { rightTab: "inspector" } : {}),
     });
   },
-  load: (doc) => {
+  load: (raw) => {
+    // Documents saved before a schema addition lack its field: migrate fills the defaults.
+    const doc = migrate(raw);
     history = new History(doc);
     set({
       ...snap(history),
@@ -152,7 +161,14 @@ export function useScopeVars(): StateVar[] {
   const doc = useEditor((s) => s.doc);
   const selectedId = useEditor((s) => s.selectedId);
   return useMemo(() => {
-    const screen = selectedId ? findNode(doc, selectedId)?.screen : undefined;
-    return screen ? [...doc.state, ...routeVars(screen.route)] : doc.state;
+    const found = selectedId ? findNode(doc, selectedId) : undefined;
+    if (!found) return doc.state;
+    // Inside a list template the row's fields are readable too.
+    const row = selectedId ? listScope(doc, selectedId) : undefined;
+    return [
+      ...doc.state,
+      ...routeVars(found.screen.route),
+      ...(row ? itemVars(row.fields, row.rows[0]) : []),
+    ];
   }, [doc, selectedId]);
 }

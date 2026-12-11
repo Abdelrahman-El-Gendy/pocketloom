@@ -911,3 +911,28 @@ a.btn-link {
   align-items: center;
   text-decoration: none;
 }
+
+/* Data panel: sample collections */
+.coll-scroll {
+  overflow-x: auto;
+  margin: var(--gap) 0;
+}
+.coll-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: var(--fs-ui);
+}
+.coll-table th,
+.coll-table td {
+  padding: 2px var(--s-1);
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--bd);
+}
+.coll-table th {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.coll-table .pl-input {
+  min-width: 72px;
+}

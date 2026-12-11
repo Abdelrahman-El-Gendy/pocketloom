@@ -17,3 +17,24 @@ it("selecting a node updates the current screen", () => {
   useEditor.getState().select("nd_st_t");
   expect(useEditor.getState().selectedScreenId).toBe("scr_stats");
 });
+
+it("opens a project saved before collections existed", () => {
+  const { collections: _c, ...old } = structuredClone(useEditor.getState().doc);
+  useEditor.getState().load(old as never);
+  expect(useEditor.getState().doc.collections).toEqual([]);
+});
+it("adding a collection is undoable", () => {
+  const s = useEditor.getState();
+  s.run({
+    type: "addCollection",
+    collection: {
+      id: "col_t",
+      name: "tasks",
+      fields: [{ name: "title", type: "string" }],
+      rows: [],
+    },
+  });
+  expect(useEditor.getState().doc.collections).toHaveLength(1);
+  useEditor.getState().undo();
+  expect(useEditor.getState().doc.collections).toHaveLength(0);
+});

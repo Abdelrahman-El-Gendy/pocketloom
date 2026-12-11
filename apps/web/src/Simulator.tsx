@@ -72,7 +72,7 @@ export function Simulator() {
             ctx={{
               mode,
               vars,
-              onEvent: (id, event) => setSim((s) => dispatch(doc, s, id, event)),
+              onEvent: (id, event, item) => setSim((s) => dispatch(doc, s, id, event, item)),
             }}
             {...(footer ? { footer } : {})}
           />

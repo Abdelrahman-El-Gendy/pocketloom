@@ -8,6 +8,7 @@ import { Canvas } from "./Canvas";
 import { CapabilitiesPanel } from "./CapabilitiesPanel";
 import { CodeDrawer } from "./CodeDrawer";
 import { useChrome } from "./chrome";
+import { DataPanel } from "./DataPanel";
 import { downloadZip } from "./exportZip";
 import { FlowPanel } from "./FlowPanel";
 import { FlowView } from "./FlowView";
@@ -210,6 +211,7 @@ export function Editor() {
           tabs={[
             { value: "inspector", label: "Inspector", content: <Inspector /> },
             { value: "state", label: "State", content: <StatePanel /> },
+            { value: "data", label: "Data", content: <DataPanel /> },
             { value: "flow", label: "Flow", content: <FlowPanel /> },
             { value: "access", label: "Access", content: <CapabilitiesPanel /> },
             { value: "theme", label: "Theme", content: <ThemePanel /> },

@@ -7,7 +7,13 @@ import {
   type VFS,
 } from "@pocketloom/codegen-core";
 import { getSpec } from "@pocketloom/component-specs";
-import type { Action, PpmNode, Project, Screen } from "@pocketloom/ppm";
+import {
+  type Action,
+  type PpmNode,
+  type Project,
+  resolveTheme,
+  type Screen,
+} from "@pocketloom/ppm";
 
 export const VERSIONS = {
   agp: "9.5.3",
@@ -19,8 +25,7 @@ export const VERSIONS = {
 const asStr = (v: unknown, d = "") =>
   typeof v === "string" ? v : v === undefined || v === null ? d : String(v);
 const asNum = (v: unknown, d = 0) => (typeof v === "number" && Number.isFinite(v) ? v : d);
-const color = (hex: string | undefined, fallback: string) =>
-  `Color(0xFF${/^#[0-9a-fA-F]{6}$/.test(hex ?? "") ? hex!.slice(1).toUpperCase() : fallback})`;
+const argb = (hex: string) => `Color(0xFF${hex.slice(1).toUpperCase()})`;
 
 interface Ctx {
   routeOf: Map<string, string>;
@@ -201,19 +206,50 @@ export const composeTarget: CodegenTarget = {
         "}",
       ].join("\n"),
     );
+    const light = resolveTheme(doc.theme.tokens, "light");
+    const dark = resolveTheme(doc.theme.tokens, "dark");
+    const scheme = (fn: string, t: typeof light) =>
+      [
+        `private val ${fn === "lightColorScheme" ? "LightColors" : "DarkColors"} = ${fn}(`,
+        `    primary = ${argb(t.colors.primary)},`,
+        `    onPrimary = ${argb(t.colors.onPrimary)},`,
+        `    background = ${argb(t.colors.background)},`,
+        `    onBackground = ${argb(t.colors.onBackground)},`,
+        `    surface = ${argb(t.colors.surface)},`,
+        `    onSurface = ${argb(t.colors.onSurface)},`,
+        `    outline = ${argb(t.colors.outline)},`,
+        `    error = ${argb(t.colors.error)},`,
+        ")",
+      ].join("\n");
     out.set(
       `${base}/Theme.kt`,
       [
         `package ${pkg}`,
         "",
+        "import androidx.compose.foundation.isSystemInDarkTheme",
+        "import androidx.compose.foundation.shape.RoundedCornerShape",
         "import androidx.compose.material3.*",
         "import androidx.compose.runtime.Composable",
         "import androidx.compose.ui.graphics.Color",
+        "import androidx.compose.ui.unit.dp",
+        "",
+        scheme("lightColorScheme", light),
+        "",
+        scheme("darkColorScheme", dark),
+        "",
+        "private val AppShapes = Shapes(",
+        `    small = RoundedCornerShape(${Math.round(light.radius / 2)}.dp),`,
+        `    medium = RoundedCornerShape(${light.radius}.dp),`,
+        `    large = RoundedCornerShape(${Math.round((light.radius * 4) / 3)}.dp),`,
+        ")",
         "",
         "@Composable",
         "fun AppTheme(content: @Composable () -> Unit) {",
-        `    val colors = lightColorScheme(primary = ${color(doc.theme.tokens.primary, "4F46E5")}, background = ${color(doc.theme.tokens.background, "FFFFFF")}, onBackground = ${color(doc.theme.tokens.onBackground, "111827")})`,
-        "    MaterialTheme(colorScheme = colors, content = content)",
+        "    MaterialTheme(",
+        "        colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,",
+        "        shapes = AppShapes,",
+        "        content = content,",
+        "    )",
         "}",
       ].join("\n"),
     );

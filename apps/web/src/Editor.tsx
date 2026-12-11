@@ -1,6 +1,6 @@
 import { lint } from "@pocketloom/flow-lint";
 import type { PpmNode } from "@pocketloom/ppm";
-import { Button, Dialog, IconButton, type TreeItem, TreeView } from "@pocketloom/ui";
+import { Button, Dialog, IconButton, Tabs, type TreeItem, TreeView } from "@pocketloom/ui";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "./api";
@@ -11,6 +11,7 @@ import { Inspector } from "./Inspector";
 import { Palette } from "./Palette";
 import { useEditor } from "./store";
 import { useSync } from "./sync";
+import { ThemePanel } from "./ThemePanel";
 
 const toItem = (n: PpmNode): TreeItem => ({
   id: n.id,
@@ -149,7 +150,14 @@ export function Editor() {
       <main className="main">
         <Canvas />
       </main>
-      <Inspector />
+      <aside className="side" aria-label="Properties">
+        <Tabs
+          tabs={[
+            { value: "inspector", label: "Inspector", content: <Inspector /> },
+            { value: "theme", label: "Theme", content: <ThemePanel /> },
+          ]}
+        />
+      </aside>
       <Dialog
         open={preview !== null}
         onOpenChange={(o) => !o && setPreview(null)}

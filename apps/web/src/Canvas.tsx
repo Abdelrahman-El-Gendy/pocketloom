@@ -7,6 +7,7 @@ export function Canvas() {
   const doc = useEditor((s) => s.doc);
   const selectedId = useEditor((s) => s.selectedId);
   const select = useEditor((s) => s.select);
+  const previewMode = useEditor((s) => s.previewMode);
   const dragging = useEditor((s) => s.dragging);
   const dropTarget = useEditor((s) => s.dropTarget);
   const rectOf = (id: string) => {
@@ -95,6 +96,7 @@ export function Canvas() {
                 selectedId,
                 onSelect: select,
                 editing: true,
+                mode: previewMode,
                 drop: dragging ? dropTarget : null,
               }}
             />

@@ -1,5 +1,11 @@
 import { getSpec } from "@pocketloom/component-specs";
-import type { PpmNode, Project, Screen } from "@pocketloom/ppm";
+import {
+  type PpmNode,
+  type Project,
+  resolveTheme,
+  type Screen,
+  type ThemeMode,
+} from "@pocketloom/ppm";
 import type { CSSProperties, ReactNode } from "react";
 import { memo } from "react";
 
@@ -18,6 +24,8 @@ export interface RenderCtx {
   onSelect?: (id: string) => void;
   /** Editor mode: nodes are draggable and empty containers show a drop area. */
   editing?: boolean;
+  /** Which half of the user theme to render (default light). */
+  mode?: ThemeMode;
   /** Where a drag would land: highlights the container and shows an insertion line. */
   drop?: { parentId: string; index: number } | null;
 }
@@ -121,9 +129,10 @@ const NodeView = memo(function NodeView({
           style={{
             ...base,
             padding: n(p.padding, 12),
-            borderRadius: 12,
+            borderRadius: "var(--ppm-radius, 12px)",
             background: "var(--ppm-surface,#f3f4f6)",
-            boxShadow: "0 1px 3px #0002",
+            color: "var(--ppm-on-surface,#111827)",
+            border: "1px solid var(--ppm-outline, transparent)",
           }}
         >
           {kids}
@@ -170,9 +179,9 @@ const NodeView = memo(function NodeView({
             ...base,
             border: v === "outlined" ? "1px solid var(--ppm-primary,#4f46e5)" : "none",
             background: v === "filled" ? "var(--ppm-primary,#4f46e5)" : "transparent",
-            color: v === "filled" ? "#fff" : "var(--ppm-primary,#4f46e5)",
+            color: v === "filled" ? "var(--ppm-on-primary,#fff)" : "var(--ppm-primary,#4f46e5)",
             padding: "10px 18px",
-            borderRadius: radius,
+            borderRadius: `var(--ppm-radius-set, ${radius}px)`,
             font: "inherit",
             cursor: "pointer",
             alignSelf: "flex-start",
@@ -193,8 +202,8 @@ const NodeView = memo(function NodeView({
           style={{
             ...base,
             padding: 10,
-            borderRadius: 8,
-            border: "1px solid #9ca3af",
+            borderRadius: "var(--ppm-radius-set, 8px)",
+            border: "1px solid var(--ppm-outline, #9ca3af)",
             font: "inherit",
           }}
         />
@@ -256,9 +265,12 @@ const NodeView = memo(function NodeView({
   }
 });
 
-export function themeVars(doc: Pick<Project, "theme">): CSSProperties {
-  const v: Record<string, string> = {};
-  for (const [k, val] of Object.entries(doc.theme.tokens))
+export function themeVars(doc: Pick<Project, "theme">, mode: ThemeMode = "light"): CSSProperties {
+  const { colors, radius } = resolveTheme(doc.theme.tokens, mode);
+  const v: Record<string, string> = { "--ppm-radius": `${radius}px` };
+  // Only an explicit radius overrides the platform style's default corner.
+  if (doc.theme.tokens.radius !== undefined) v["--ppm-radius-set"] = `${radius}px`;
+  for (const [k, val] of Object.entries(colors))
     v[`--ppm-${k.replace(/([A-Z])/g, "-$1").toLowerCase()}`] = val;
   return v as CSSProperties;
 }
@@ -267,10 +279,13 @@ export function DeviceFrame({
   children,
   label,
   screenId,
+  background = "#fff",
 }: {
   children: ReactNode;
   label?: string;
   screenId?: string;
+  /** Colour behind the safe areas; ScreenView passes the theme background. */
+  background?: string;
 }) {
   return (
     <figure
@@ -284,7 +299,7 @@ export function DeviceFrame({
         border: "10px solid var(--bezel, #1c1c24)",
         borderRadius: 44,
         overflow: "hidden",
-        background: "#fff",
+        background,
         boxSizing: "content-box",
         position: "relative",
       }}
@@ -323,10 +338,14 @@ export function ScreenView({
     drop: ctx.drop ?? null,
   };
   return (
-    <DeviceFrame label={screen.name} screenId={screen.id}>
+    <DeviceFrame
+      label={screen.name}
+      screenId={screen.id}
+      background={resolveTheme(doc.theme.tokens, ctx.mode ?? "light").colors.background}
+    >
       <div
         style={{
-          ...themeVars(doc),
+          ...themeVars(doc, ctx.mode ?? "light"),
           minHeight: "100%",
           background: "var(--ppm-background,#fff)",
           // Layer B isolation: the user's app never inherits the editor chrome's colour or font.

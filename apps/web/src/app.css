@@ -84,7 +84,7 @@ a {
   min-height: 0;
   background: var(--bg-sunk);
 }
-.inspector {
+.side {
   grid-area: insp;
   overflow: auto;
   background: var(--bg);
@@ -240,4 +240,43 @@ a {
 }
 .palette-item:active {
   cursor: grabbing;
+}
+
+.color-field {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.color-field input[type="color"] {
+  width: var(--ctl-h);
+  height: var(--ctl-h);
+  padding: 0;
+  border: 1px solid var(--bd-strong);
+  border-radius: var(--r-3);
+  background: var(--sf);
+  cursor: pointer;
+  flex: none;
+}
+.color-field .pl-input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+}
+.mode-switch {
+  display: flex;
+  gap: var(--s-2);
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.mode-switch legend {
+  font-size: 12px;
+  color: var(--tx-2);
+  padding: 0;
+  margin-bottom: var(--s-1);
+}
+input[type="range"] {
+  accent-color: var(--pri);
+  width: 100%;
 }

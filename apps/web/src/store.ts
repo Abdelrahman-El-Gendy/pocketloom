@@ -1,5 +1,5 @@
 import { createNode } from "@pocketloom/component-specs";
-import { fitly, type NodeType, type Project } from "@pocketloom/ppm";
+import { fitly, type NodeType, type Project, type ThemeMode } from "@pocketloom/ppm";
 import { type Command, diffPatch, findNode, History } from "@pocketloom/ppm-commands";
 import { create } from "zustand";
 import { collectNames, type Drag, type DropTarget } from "./dnd";
@@ -13,6 +13,9 @@ export interface EditorState {
   canRedo: boolean;
   saveState: SaveState;
   version: number;
+  /** Which half of the user theme the canvas previews (editor-only, not saved). */
+  previewMode: ThemeMode;
+  setPreviewMode: (m: ThemeMode) => void;
   /** Transient drag state (not part of the document or history). */
   dragging: Drag | null;
   dropTarget: DropTarget | null;
@@ -47,6 +50,8 @@ export const useEditor = create<EditorState>((set, get) => ({
   canRedo: false,
   saveState: "saved",
   version: 0,
+  previewMode: "light",
+  setPreviewMode: (previewMode) => set({ previewMode }),
   dragging: null,
   dropTarget: null,
   setDrag: (dragging) => set({ dragging, ...(dragging ? {} : { dropTarget: null }) }),

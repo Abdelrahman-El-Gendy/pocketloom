@@ -537,7 +537,7 @@ WS     /v1/preview/{code}                 IR patches ↔ companion
 | Mock data (collections, List `source`, `$item`) | Done: Data tab, canvas and simulator, generated `MockData.kt`, companion app (see ADR 0014) |
 | Capabilities (Camera, Location, Push) with permission wizard | Done (Access tab; Android manifest and runtime flow; iOS usage strings and requests) |
 | Compose Multiplatform generator, code preview, ZIP export | Done (includes an iOS host project) |
-| In-browser simulator | Done (Run view) |
+| In-browser simulator | Done (Run view, device panel: online, location, camera, permission states; see ADR 0015) |
 | Projects dashboard and new-project wizard | Done (`/projects`, `/new`; sign-in now lands on the dashboard) |
 | Compile verification in CI | Jobs for Android and iOS written; never run (no git remote). Verified locally on emulator and simulator |
 

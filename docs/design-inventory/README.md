@@ -71,7 +71,7 @@ Summary: 5 Done (04, 05, 08, 09, 11), 9 Partial (01, 02, 03, 06, 07, 10, 12, 13,
 | S14       | State and actions                                     | **Done** (basic); no derived values or branches                                              |
 | S15       | Data sources, mock data                               | **Missing**                                                                                  |
 | S16, S17  | Capabilities, permission wizard                       | **Done** for Camera, Location, Push (`CapabilitiesPanel.tsx`); other 10 capabilities missing |
-| S18       | Simulator                                             | **Partial** (Run view; no device panel for fake location, camera, offline)                   |
+| S18       | Simulator                                             | **Partial** (Run view with device panel for online, location, camera and permission states; no map pin, route playback, webcam, test push)                   |
 | S19       | Handset preview (QR)                                  | **Partial** (QR + code; no device list, latency, remote console)                             |
 | S20       | Code view                                             | **Partial** (drawer; no file tree search, diff, jump-to-node)                                |
 | S21, S22  | Export wizard, history, GitHub                        | **Partial** (ZIP button only)                                                                |

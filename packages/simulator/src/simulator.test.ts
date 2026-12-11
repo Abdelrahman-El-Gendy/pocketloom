@@ -6,9 +6,14 @@ import {
   canGoBack,
   createSim,
   currentFrame,
+  DEFAULT_DEVICE,
   dispatch,
   liveVars,
   selectTab,
+  setCamera,
+  setLocation,
+  setOnline,
+  setPermission,
   tabBar,
 } from "./index";
 
@@ -127,5 +132,50 @@ describe("lists", () => {
     // Same as any bad argument: the navigation still happens, the argument stays empty, the log says why.
     expect(currentFrame(s)?.args).toEqual({});
     expect(s.log.some((l) => l.includes("argument id"))).toBe(true);
+  });
+});
+
+describe("device panel", () => {
+  it("starts online with a fixed sample position and survives a restart", () => {
+    const s = createSim(fitlyFlow);
+    expect(s.device).toEqual(DEFAULT_DEVICE);
+    let t = setOnline(s, false);
+    t = setCamera(t, "none");
+    const again = createSim(fitlyFlow, t.device);
+    expect(again.device.online).toBe(false);
+    expect(again.device.camera).toBe("none");
+    // The shared default is never mutated.
+    expect(DEFAULT_DEVICE.online).toBe(true);
+  });
+  it("logs a change once and ignores a repeat", () => {
+    const off = setOnline(createSim(fitly), false);
+    expect(off.log.at(-1)).toBe("network: offline");
+    expect(setOnline(off, false)).toBe(off);
+  });
+  it("accepts a valid position, drops the fix on null and ignores out-of-range input", () => {
+    const s = createSim(fitly);
+    const moved = setLocation(s, { lat: 30.0444, lng: 31.2357 });
+    expect(moved.device.location).toEqual({ lat: 30.0444, lng: 31.2357 });
+    expect(setLocation(moved, null).device.location).toBeNull();
+    expect(setLocation(moved, { lat: 91, lng: 0 })).toBe(moved);
+    expect(setLocation(moved, { lat: 0, lng: Number.NaN })).toBe(moved);
+  });
+  it("forces permission states: denied skips the dialog, not determined asks again", () => {
+    const doc = fitlyFlow;
+    let s = createSim(doc);
+    s = setPermission(s, "camera", "denied");
+    s = dispatch(doc, s, START_BTN);
+    expect(s.prompt).toBeNull();
+    s = setPermission(s, "camera", "notDetermined");
+    expect(s.permissions.camera).toBeUndefined();
+    s = setPermission(s, "camera", "granted");
+    expect(s.permissions.camera).toBe("granted");
+  });
+  it("resetting a permission closes its pending dialog", () => {
+    let s = createSim(fitlyFlow);
+    s = dispatch(fitlyFlow, s, START_BTN);
+    expect(s.prompt?.capability).toBe("camera");
+    s = setPermission(s, "camera", "granted");
+    expect(s.prompt).toBeNull();
   });
 });

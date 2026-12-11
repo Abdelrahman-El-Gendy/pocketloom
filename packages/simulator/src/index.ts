@@ -22,6 +22,24 @@ export interface Prompt {
   reason: string;
 }
 
+/** The pretend phone around the app: network, GPS position and camera. Survives Restart. */
+export interface Device {
+  online: boolean;
+  /** Where the fake GPS says the phone is; null = no fix. */
+  location: { lat: number; lng: number } | null;
+  /** `sample` hands the app a built-in test picture; `none` is a phone without a working camera. */
+  camera: "sample" | "none";
+}
+
+/** A fixed, public landmark, so a fresh simulator never shows anyone's real position. */
+export const DEFAULT_DEVICE: Device = {
+  online: true,
+  location: { lat: 37.7749, lng: -122.4194 },
+  camera: "sample",
+};
+
+export type PermissionState = "granted" | "denied" | "notDetermined";
+
 /** A running app: state values, the back stack, permission answers and a log of what the actions did. */
 export interface Sim {
   vars: Record<string, Value>;
@@ -29,19 +47,21 @@ export interface Sim {
   permissions: Record<string, "granted" | "denied">;
   /** A permission dialog waiting for the user (the app is blocked until it is answered). */
   prompt: Prompt | null;
+  device: Device;
   log: string[];
 }
 
 const MAX_LOG = 50;
 const say = (sim: Sim, line: string): Sim => ({ ...sim, log: [...sim.log, line].slice(-MAX_LOG) });
 
-export function createSim(doc: Project): Sim {
+export function createSim(doc: Project, device: Device = DEFAULT_DEVICE): Sim {
   const start = doc.screens.find((s) => s.id === doc.navigation.startScreen) ?? doc.screens[0];
   return {
     vars: initialEnv(doc.state),
     stack: start ? [{ screenId: start.id, args: {} }] : [],
     permissions: {},
     prompt: null,
+    device: { ...device },
     log: [],
   };
 }
@@ -207,4 +227,43 @@ export function tabBar(
     label: t.label || doc.screens.find((s) => s.id === t.screenId)?.name || "",
     active: t.screenId === top,
   }));
+}
+
+/** Goes online or offline. The app keeps running; its log records the change. */
+export function setOnline(sim: Sim, online: boolean): Sim {
+  if (sim.device.online === online) return sim;
+  return say(
+    { ...sim, device: { ...sim.device, online } },
+    online ? "network: online" : "network: offline",
+  );
+}
+
+const validLat = (n: number) => Number.isFinite(n) && n >= -90 && n <= 90;
+const validLng = (n: number) => Number.isFinite(n) && n >= -180 && n <= 180;
+
+/** Moves the fake GPS. Out-of-range coordinates are ignored; null drops the fix. */
+export function setLocation(sim: Sim, location: Device["location"]): Sim {
+  if (location && !(validLat(location.lat) && validLng(location.lng))) return sim;
+  const where = location ? `${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}` : "no fix";
+  return say({ ...sim, device: { ...sim.device, location } }, `location: ${where}`);
+}
+
+export function setCamera(sim: Sim, camera: Device["camera"]): Sim {
+  if (sim.device.camera === camera) return sim;
+  return say(
+    { ...sim, device: { ...sim.device, camera } },
+    `camera: ${camera === "none" ? "unavailable" : "sample image"}`,
+  );
+}
+
+/**
+ * Forces a capability's permission, to test every branch: granted and denied are remembered, and
+ * notDetermined forgets the answer so the next request asks again. Closes a pending dialog for it.
+ */
+export function setPermission(sim: Sim, capability: Capability["id"], state: PermissionState): Sim {
+  const permissions = { ...sim.permissions };
+  if (state === "notDetermined") delete permissions[capability];
+  else permissions[capability] = state;
+  const prompt = sim.prompt?.capability === capability ? null : sim.prompt;
+  return say({ ...sim, permissions, prompt }, `${capability} set to ${state}`);
 }

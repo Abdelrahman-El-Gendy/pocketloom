@@ -12,6 +12,7 @@ import {
   tabBar,
 } from "@pocketloom/simulator";
 import { useEffect, useMemo, useState } from "react";
+import { DevicePanel } from "./DevicePanel";
 import { useEditor } from "./store";
 
 /** Runs the design: tap buttons, change state, navigate, answer permission prompts. Nothing is saved. */
@@ -20,7 +21,7 @@ export function Simulator() {
   const mode = useEditor((s) => s.previewMode);
   const [sim, setSim] = useState<Sim>(() => createSim(doc));
   // Editing (or undoing) while the simulator is open starts the app over on the new design.
-  useEffect(() => setSim(createSim(doc)), [doc]);
+  useEffect(() => setSim((s) => createSim(doc, s.device)), [doc]);
 
   const frame = currentFrame(sim);
   const screen = doc.screens.find((s) => s.id === frame?.screenId);
@@ -57,7 +58,11 @@ export function Simulator() {
           >
             ← Back
           </button>
-          <button type="button" className="pl-btn" onClick={() => setSim(createSim(doc))}>
+          <button
+            type="button"
+            className="pl-btn"
+            onClick={() => setSim((s) => createSim(doc, s.device))}
+          >
             Restart
           </button>
           <code className="muted" data-testid="sim-route">
@@ -65,6 +70,11 @@ export function Simulator() {
             {frame && Object.keys(frame.args).length ? ` ${JSON.stringify(frame.args)}` : ""}
           </code>
         </div>
+        {!sim.device.online && (
+          <p className="sim-offline" role="status" data-testid="sim-offline">
+            Offline: the phone has no connection
+          </p>
+        )}
         <div className="sim-phone">
           <ScreenView
             screen={screen}
@@ -123,6 +133,7 @@ export function Simulator() {
             ))}
           </dl>
         )}
+        <DevicePanel sim={sim} setSim={setSim} capabilities={doc.capabilities} />
         <h2>Permissions</h2>
         <p className="muted" data-testid="sim-permissions">
           {Object.keys(sim.permissions).length

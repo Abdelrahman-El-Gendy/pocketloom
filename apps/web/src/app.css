@@ -936,3 +936,19 @@ a.btn-link {
 .coll-table .pl-input {
   min-width: 72px;
 }
+
+/* Simulator device panel */
+.sim-offline {
+  margin: 0;
+  padding: var(--s-1) var(--s-2);
+  border: 1px solid var(--bd);
+  border-radius: var(--s-1);
+  color: var(--tx);
+  background: var(--sf);
+  font-size: var(--fs-ui);
+}
+.coords {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-1);
+}

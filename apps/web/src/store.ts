@@ -1,4 +1,4 @@
-import { type Command, History, findNode } from "@pocketloom/ppm-commands";
+import { type Command, History, diffPatch, findNode } from "@pocketloom/ppm-commands";
 import { type Project, fitly } from "@pocketloom/ppm";
 import { create } from "zustand";
 
@@ -32,8 +32,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     set({ ...snap(history), saveState: "unsaved", version: get().version + 1 });
     listeners.forEach((l) => l(r.patch, history.doc));
   },
-  undo: () => { if (history.undo()) { set({ ...snap(history), saveState: "unsaved", version: get().version + 1 }); listeners.forEach((l) => l([], history.doc)); } },
-  redo: () => { if (history.redo()) { set({ ...snap(history), saveState: "unsaved", version: get().version + 1 }); listeners.forEach((l) => l([], history.doc)); } },
+  undo: () => { const prev = history.doc; if (history.undo()) { set({ ...snap(history), saveState: "unsaved", version: get().version + 1 }); const p = diffPatch(prev, history.doc); listeners.forEach((l) => l(p, history.doc)); } },
+  redo: () => { const prev = history.doc; if (history.redo()) { set({ ...snap(history), saveState: "unsaved", version: get().version + 1 }); const p = diffPatch(prev, history.doc); listeners.forEach((l) => l(p, history.doc)); } },
   select: (id) => {
     const f = id ? findNode(get().doc, id) : null;
     set({ selectedId: id, ...(f ? { selectedScreenId: f.screen.id } : {}) });

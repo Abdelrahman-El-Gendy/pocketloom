@@ -1,0 +1,71 @@
+package dev.pocketloom.companion
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class PpmTest {
+    private fun doc(title: String = "Hi", extra: String = "") = """
+      {"name":"Fitly","theme":{"tokens":{"primary":"#4F46E5"}},
+       "navigation":{"startScreen":"s1"},
+       "screens":[
+        {"id":"s1","name":"Home","route":"/home","root":{"id":"r","type":"Column","name":"Root","props":{"gap":4},"events":{},"children":[
+           {"id":"t","type":"Text","name":"T","props":{"text":"$title","size":18},"events":{},"children":[]},
+           {"id":"b","type":"Button","name":"B","props":{"label":"Go"},"events":{"onClick":[{"type":"navigate","to":"s2"},{"type":"setState","variable":"x","value":"1"}]},"children":[]}
+           $extra
+        ]}},
+        {"id":"s2","name":"Two","route":"/two","root":{"id":"r2","type":"Column","name":"R2","props":{},"events":{},"children":[]}}
+       ]}"""
+
+    private fun msg(type: String, rev: Int, title: String = "Hi") = """{"type":"$type","rev":$rev,"doc":${doc(title)}}"""
+
+    @Test fun parsesSnapshotIntoTree() {
+        val m = PpmInterpreter.parseMessage(msg("snapshot", 1))
+        assertIs<PreviewMessage.Snapshot>(m)
+        assertEquals("Fitly", m.doc.name)
+        assertEquals("s1", m.doc.startScreenId)
+        assertEquals(2, m.doc.screens.size)
+        val root = m.doc.screen("s1")!!.root
+        assertEquals("Column", root.type)
+        assertEquals(4.0, root.number("gap"))
+        assertEquals("Hi", root.children[0].string("text"))
+        assertEquals("#4F46E5", m.doc.tokens["primary"])
+    }
+
+    @Test fun parsesActionsAndMarksUnknownAsUnsupported() {
+        val m = PpmInterpreter.parseMessage(msg("snapshot", 1))!!
+        val actions = m.doc.screen("s1")!!.root.children[1].events.getValue("onClick")
+        assertEquals(PpmAction.Navigate("s2"), actions[0])
+        assertIs<PpmAction.Unsupported>(actions[1])
+    }
+
+    @Test fun patchMessageCarriesTheUpdatedDocument() {
+        val m = PpmInterpreter.parseMessage(msg("patch", 2, title = "Updated"))
+        assertIs<PreviewMessage.Patch>(m)
+        assertEquals(2, m.rev)
+        assertEquals("Updated", m.doc.screen("s1")!!.root.children[0].string("text"))
+    }
+
+    @Test fun ignoresMalformedAndUnknownMessages() {
+        assertNull(PpmInterpreter.parseMessage("not json"))
+        assertNull(PpmInterpreter.parseMessage("""{"type":"other","rev":1,"doc":{}}"""))
+        assertNull(PpmInterpreter.parseMessage("""{"type":"snapshot","rev":1}"""))
+    }
+
+    @Test fun unknownNodeTypesAndPropsDoNotBreakParsing() {
+        val extra = ""","""+"""{"id":"x","type":"HologramView","name":"X","props":{"weird":{"nested":1}},"events":{},"children":[]}"""
+        val m = PpmInterpreter.parseDoc(kotlinx.serialization.json.Json.parseToJsonElement(doc(extra = extra)).let { it as kotlinx.serialization.json.JsonObject })
+        val n = assertNotNull(m.screen("s1")).root.children.last()
+        assertEquals("HologramView", n.type)
+        assertTrue(n.props.isEmpty())
+    }
+
+    @Test fun buildsWebSocketUrls() {
+        assertEquals("ws://10.0.2.2:8081/v1/preview/ws?code=ABC234", previewWsUrl("http://10.0.2.2:8081/", " abc234 "))
+        assertEquals("wss://api.example.com/v1/preview/ws?code=ABC234", previewWsUrl("https://api.example.com", "ABC234"))
+        assertEquals("ws://localhost:8081/v1/preview/ws?code=ABC234", previewWsUrl("localhost:8081", "abc234"))
+    }
+}

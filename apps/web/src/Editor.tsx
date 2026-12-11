@@ -1,6 +1,8 @@
-import { Button, IconButton, TreeView, type TreeItem } from "@pocketloom/ui";
+import { Button, Dialog, IconButton, TreeView, type TreeItem } from "@pocketloom/ui";
 import { lint } from "@pocketloom/flow-lint";
 import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { api } from "./api";
 import { Canvas } from "./Canvas";
 import { CodeDrawer } from "./CodeDrawer";
 import { Inspector } from "./Inspector";
@@ -14,7 +16,13 @@ const SAVE_LABEL = { saved: "Saved", saving: "Saving…", unsaved: "Unsaved chan
 export function Editor() {
   const { doc, selectedId, canUndo, canRedo, undo, redo, select, saveState } = useEditor();
   const [drawer, setDrawer] = useState(true);
+  const { projectId } = useParams();
+  const nav = useNavigate();
+  const [user, setUser] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ code: string; wsUrl: string } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   useSync();
+  useEffect(() => { api.me().then((u) => setUser(u.email)).catch(() => setUser(null)); }, []);
   const issues = useMemo(() => lint(doc), [doc]);
   const tree = useMemo(() => doc.screens.map((s) => ({ id: s.root.id, label: s.name, children: s.root.children.map(toItem) })), [doc]);
   useEffect(() => {
@@ -32,6 +40,13 @@ export function Editor() {
         <span data-testid="save-state" className="muted" role="status">{SAVE_LABEL[saveState]}</span>
         <IconButton label="Undo" disabled={!canUndo} onClick={undo}>↶</IconButton>
         <IconButton label="Redo" disabled={!canRedo} onClick={redo}>↷</IconButton>
+        {projectId ? (
+          <Button onClick={async () => { try { setPreview(await api.createPreview(projectId)); } catch { setNotice("Could not start a preview session."); } }}>Preview on device</Button>
+        ) : user ? (
+          <Button onClick={async () => { try { const p = await api.createProject(doc); nav(`/p/${p.id}`); } catch { setNotice("Could not save to the cloud."); } }}>Save to cloud</Button>
+        ) : (
+          <Link to="/login">Sign in</Link>
+        )}
         <Button onClick={() => setDrawer((d) => !d)} aria-pressed={drawer}>Code</Button>
       </header>
       <nav className="rail" aria-label="Layers">
@@ -42,6 +57,12 @@ export function Editor() {
       </nav>
       <main className="main"><Canvas /></main>
       <Inspector />
+      <Dialog open={preview !== null} onOpenChange={(o) => !o && setPreview(null)} title="Preview on device">
+        <p>Enter this code in the Pocketloom companion app (valid 10 minutes):</p>
+        <p data-testid="preview-code" style={{ fontSize: 32, letterSpacing: 6, fontFamily: "monospace" }}>{preview?.code}</p>
+        <p className="muted">Android emulator server: http://10.0.2.2:8081 · iOS simulator: http://localhost:8081</p>
+      </Dialog>
+      {notice && <div role="alert" className="pl-toast" onClick={() => setNotice(null)}>{notice}</div>}
       {drawer && <section className="bottom" aria-label="Code"><CodeDrawer /></section>}
     </div>
   );

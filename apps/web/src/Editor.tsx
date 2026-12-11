@@ -96,6 +96,11 @@ export function Editor() {
     <div className="shell">
       <header className="topbar">
         <span className="brand">Pocketloom</span>
+        {user && (
+          <Link to="/projects" data-testid="to-projects">
+            Projects
+          </Link>
+        )}
         <span className="muted">{doc.name}</span>
         <span className="spacer" />
         <span data-testid="save-state" data-state={saveState} className="save-state" role="status">

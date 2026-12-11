@@ -62,7 +62,7 @@ export function Verify() {
     }
     api
       .verify(t)
-      .then(() => nav("/", { replace: true }))
+      .then(() => nav("/projects", { replace: true }))
       .catch(() => setErr("This link is invalid or expired."));
   }, [params, nav]);
   return (

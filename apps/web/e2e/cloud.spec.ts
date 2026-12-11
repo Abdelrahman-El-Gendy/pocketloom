@@ -8,6 +8,8 @@ test("sign in, save to cloud, autosave survives reload, preview code", async ({ 
   await page.getByLabel("Email").fill(`e2e-${Date.now()}@example.com`);
   await page.getByRole("button", { name: "Send magic link" }).click();
   await page.getByRole("button", { name: "Open dev magic link" }).click();
+  await expect(page).toHaveURL(/\/projects$/); // signing in lands on the dashboard
+  await page.goto("/");
   await expect(page.getByRole("button", { name: "Save to cloud" })).toBeVisible();
 
   await page.getByRole("button", { name: "Save to cloud" }).click();

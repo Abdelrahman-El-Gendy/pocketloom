@@ -10,11 +10,15 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { Login, Verify } from "./Auth";
+import { Dashboard } from "./Dashboard";
 import { Editor } from "./Editor";
+import { NewProject } from "./NewProject";
 
 const router = createBrowserRouter([
   { path: "/", element: <Editor /> },
   { path: "/p/:projectId", element: <Editor /> },
+  { path: "/projects", element: <Dashboard /> },
+  { path: "/new", element: <NewProject /> },
   { path: "/login", element: <Login /> },
   { path: "/auth/verify", element: <Verify /> },
 ]);

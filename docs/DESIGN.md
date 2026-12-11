@@ -537,6 +537,7 @@ WS     /v1/preview/{code}                 IR patches ↔ companion
 | Capabilities (Camera, Location, Push) with permission wizard | Done (Access tab; Android manifest and runtime flow; iOS usage strings and requests) |
 | Compose Multiplatform generator, code preview, ZIP export | Done (includes an iOS host project) |
 | In-browser simulator | Done (Run view) |
+| Projects dashboard and new-project wizard | Done (`/projects`, `/new`; sign-in now lands on the dashboard) |
 | Compile verification in CI | Jobs for Android and iOS written; never run (no git remote). Verified locally on emulator and simulator |
 
 **Exit criteria:** an exported project builds and runs on Android and iOS and matches the design.

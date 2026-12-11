@@ -5,4 +5,5 @@ export * from "./fixtures/fitlyStateful";
 export * from "./ids";
 export * from "./migrate";
 export * from "./schema";
+export * from "./templates";
 export * from "./theme";

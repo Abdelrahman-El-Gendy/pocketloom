@@ -1,4 +1,4 @@
-import type { Project } from "@pocketloom/ppm";
+import type { Project, Screen } from "@pocketloom/ppm";
 
 export const API_URL: string =
   (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:8081";
@@ -11,6 +11,18 @@ export class HttpError extends Error {
   }
 }
 export class NetworkError extends Error {}
+
+export interface ProjectSummary {
+  id: string;
+  name: string;
+  rev: number;
+  updatedAt: string;
+  appId: string;
+  screens: number;
+  theme: Project["theme"];
+  state: Project["state"];
+  startScreen?: Screen;
+}
 
 export type Fetch = typeof fetch;
 export function createApi(f: Fetch = (...a) => fetch(...a), base = API_URL) {
@@ -39,8 +51,13 @@ export function createApi(f: Fetch = (...a) => fetch(...a), base = API_URL) {
       }),
     verify: (token: string) => call<{ ok: true }>("POST", "/v1/auth/verify", { token }),
     logout: () => call<{ ok: true }>("POST", "/v1/auth/logout"),
-    listProjects: () =>
-      call<{ projects: { id: string; name: string; rev: number }[] }>("GET", "/v1/projects"),
+    listProjects: () => call<{ projects: ProjectSummary[] }>("GET", "/v1/projects"),
+    deleteProject: (id: string) => call<void>("DELETE", `/v1/projects/${id}`),
+    renameProject: (id: string, baseRev: number, name: string) =>
+      call<{ id: string; rev: number }>("PATCH", `/v1/projects/${id}`, {
+        baseRev,
+        ops: [{ op: "replace", path: "/name", value: name }],
+      }),
     createProject: (doc: Project) =>
       call<{ id: string; rev: number; doc: Project }>("POST", "/v1/projects", { doc }),
     getProject: (id: string) =>

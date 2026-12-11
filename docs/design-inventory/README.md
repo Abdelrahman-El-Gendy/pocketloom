@@ -59,8 +59,8 @@ Summary: 5 Done (04, 05, 08, 09, 11), 9 Partial (01, 02, 03, 06, 07, 10, 12, 13,
 | F0/F1     | App shell, store, command pattern, autosave           | **Done** (`Editor.tsx`, `store.ts`; no Data mode tab, no left rail "Assets")                 |
 | S01       | Sign in / sign up                                     | **Partial** (`Auth.tsx` magic link only; no Google/GitHub, no rate-limit state)              |
 | S02, S03  | Onboarding, workspace picker                          | **Missing**                                                                                  |
-| S04       | Projects dashboard                                    | **Missing** (route `/` opens the editor directly)                                            |
-| S05, S06  | Template gallery, new-project wizard                  | **Missing**                                                                                  |
+| S04       | Projects dashboard                                    | **Partial** (`/projects`: grid and list, search, sort, start-screen thumbnails, rename, duplicate, delete with confirm, empty, loading and error states; no filters, status tags or recent-exports strip) |
+| S05, S06  | Template gallery, new-project wizard                  | **Partial** (`/new`: name, bundle ID validation, theme preset, 4 templates, review; no gallery with previews; no platform or device step because the project model has no such fields) |
 | S07       | Design canvas                                         | **Partial** (one device frame; no multi-frame canvas, rulers, zoom/pan)                      |
 | S08       | Palette, layers, assets                               | **Partial** (palette + layers done; assets missing)                                          |
 | S09       | Inspector                                             | **Partial** (properties and events; no Layout/Style/Accessibility tabs)                      |
@@ -89,6 +89,6 @@ Order by visible impact; each step is a commit with tests.
 3. **Console and permission states** (10, 11): needs a small server log channel and a per-capability state override in `AppRuntime`.
 4. **Projects, Project hub, Settings** (02, 03, 14) using the existing API; **Sign in** (01).
 5. **Review and Export status** (12, 13): need new server models (comments, export records); decide scope first.
-6. **Editor gaps** in the order dashboard (S04) → new-project wizard (S06) → theme extras (S10) → multi-frame canvas (S07).
+6. **Editor gaps** in the order theme extras (S10) → multi-frame canvas (S07).
 
 Open questions: which palette (indigo, as built, or gold); whether comments and export history are in scope for Phase 2; Google/GitHub buttons need brand assets.

@@ -1,4 +1,5 @@
 ---
+
 name: phase-workflow
 description: Run one Pocketloom roadmap phase (a session in docs/PHASES.md) the safe way: read its brief, write a plan, stop for the user's approval, then orchestrate the build, verify, commit and update the tracker. Use when the user says "start phase", "next phase", names a session id like S2.3, or asks to plan then build a roadmap item.
 ---

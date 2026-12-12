@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 } # Sonar needs history to attribute new code
       - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version-file: .nvmrc, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - name: Unit tests with coverage

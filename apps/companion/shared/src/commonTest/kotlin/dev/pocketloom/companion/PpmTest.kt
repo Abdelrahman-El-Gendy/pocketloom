@@ -107,6 +107,27 @@ class PpmTest {
         assertNull(d.collection("nope"))
     }
 
+    @Test fun parsesDataSourcesAsSampleRowsAndFetchActions() {
+        val text =
+            """{"type":"snapshot","rev":1,"doc":{"name":"A","navigation":{"startScreen":"s1"},
+            "dataSources":[{"id":"d","name":"users","baseUrl":"https://x.dev","fields":[{"name":"name","type":"string"},{"name":"id","type":"number"}],
+            "sample":[{"name":"Ada","id":1},{"name":"Bo"}]}],
+            "screens":[{"id":"s1","name":"S1","route":"/s1","root":{"id":"r","type":"Button","name":"R","props":{},
+            "events":{"onClick":[{"type":"fetch","source":"users","onSuccess":[{"type":"goBack"}],"onError":[{"type":"goBack"},{"type":"goBack"}]}]},"children":[]}}]}}"""
+        val d = assertNotNull(PpmInterpreter.parseMessage(text)).doc
+        val rows = assertNotNull(d.collection("users")).rows
+        assertEquals(mapOf("name" to "Ada", "id" to 1.0), rows[0])
+        assertEquals(mapOf("name" to "Bo", "id" to 0.0), rows[1])
+        val fetch =
+            assertIs<PpmAction.Fetch>(
+                d.screens[0]
+                    .root.events
+                    .getValue("onClick")[0],
+            )
+        assertEquals(listOf(1, 2), listOf(fetch.onSuccess.size, fetch.onError.size))
+        assertEquals(emptyList(), d.collections)
+    }
+
     @Test fun documentsWithoutCollectionsStillParse() {
         val m = PpmInterpreter.parseMessage(msg("snapshot", 1))
         assertIs<PreviewMessage.Snapshot>(m)

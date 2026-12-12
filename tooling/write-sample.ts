@@ -10,6 +10,7 @@ import {
   fitlyGuard,
   fitlyLinks,
   fitlyModal,
+  fitlyRest,
   fitlyStateful,
 } from "@pocketloom/ppm";
 
@@ -20,6 +21,7 @@ const FIXTURES = [
   ["SAMPLE_MODAL", fitlyModal],
   ["SAMPLE_DRAWER", fitlyDrawer],
   ["SAMPLE_DATA", fitlyData],
+  ["SAMPLE_REST", fitlyRest],
   ["SAMPLE_FLOW", fitlyFlow],
   ["SAMPLE_STATE", fitlyStateful],
 ] as const;

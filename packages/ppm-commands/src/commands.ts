@@ -3,6 +3,8 @@ import {
   type Capability,
   type Collection,
   collectionProblem,
+  type DataSource,
+  dataSourceProblem,
   type Edge,
   type Guard,
   hostProblem,
@@ -50,6 +52,9 @@ export type Command =
   | { type: "toggleCapability"; capability: Capability["id"]; enabled: boolean }
   | { type: "setCapabilityReason"; capability: Capability["id"]; reason: string }
   | { type: "setEventActions"; nodeId: string; event: string; actions: Action[] }
+  | { type: "addDataSource"; dataSource: DataSource }
+  | { type: "removeDataSource"; dataSourceId: string }
+  | { type: "updateDataSource"; dataSourceId: string; patch: Partial<Omit<DataSource, "id">> }
   | { type: "addCollection"; collection: Collection }
   | { type: "removeCollection"; collectionId: string }
   | {
@@ -356,9 +361,65 @@ function mutate(doc: Project, cmd: Command): Project {
       } else if (reason) d.capabilities.push({ id: cmd.capability, enabled: false, reason });
       return d;
     }
+    case "addDataSource": {
+      if (d.dataSources.some((x) => x.id === cmd.dataSource.id))
+        throw new CommandError(`Data source id ${cmd.dataSource.id} is taken`);
+      const problem = dataSourceProblem(cmd.dataSource, d);
+      if (problem) throw new CommandError(problem);
+      d.dataSources.push(clone(cmd.dataSource));
+      return d;
+    }
+    case "removeDataSource": {
+      const s = d.dataSources.find((x) => x.id === cmd.dataSourceId);
+      if (!s) throw new CommandError(`No data source ${cmd.dataSourceId}`);
+      d.dataSources = d.dataSources.filter((x) => x !== s);
+      // Lists and fetch actions that used it fall back to nothing instead of pointing at nothing.
+      eachNode(d, (n) => {
+        if (n.type === "List" && n.props.source === s.name) n.props.source = "";
+        for (const [ev, acts] of Object.entries(n.events)) {
+          const kept = acts.filter((a) => !(a.type === "fetch" && a.source === s.name));
+          if (kept.length === 0) delete n.events[ev];
+          else n.events[ev] = kept;
+        }
+      });
+      return d;
+    }
+    case "updateDataSource": {
+      const s = d.dataSources.find((x) => x.id === cmd.dataSourceId);
+      if (!s) throw new CommandError(`No data source ${cmd.dataSourceId}`);
+      const oldName = s.name;
+      Object.assign(s, clone(cmd.patch));
+      // Sample rows always follow the declared fields, as collection rows do.
+      s.sample = normalizeRows(s.fields, s.sample);
+      const problem = dataSourceProblem(s, d);
+      if (problem) throw new CommandError(problem);
+      if (s.name !== oldName) {
+        // `$data.<old>.loading` in any expression follows the rename.
+        const re = new RegExp(`\\$data\\.${oldName}\\.(loading|error|count)`, "g");
+        const fix = (v: string) => v.replace(re, `$data.${s.name}.$1`);
+        const fixAction = (a: Action) => {
+          if (a.type === "fetch") {
+            if (a.source === oldName) a.source = s.name;
+            for (const f of [...(a.onSuccess ?? []), ...(a.onError ?? [])]) fixAction(f);
+          } else if (a.type === "setState") a.value = fix(a.value);
+          else if (a.type === "navigate" && a.args)
+            for (const k of Object.keys(a.args)) a.args[k] = fix(a.args[k]!);
+        };
+        eachNode(d, (n) => {
+          if (n.type === "List" && n.props.source === oldName) n.props.source = s.name;
+          for (const [k, v] of Object.entries(n.props))
+            if (typeof v === "string" && v.startsWith("=")) n.props[k] = fix(v);
+          for (const acts of Object.values(n.events)) for (const a of acts) fixAction(a);
+        });
+        for (const sc of d.screens) if (sc.guard) sc.guard.when = fix(sc.guard.when);
+      }
+      return d;
+    }
     case "addCollection": {
       const problem = collectionProblem(cmd.collection, d.collections);
       if (problem) throw new CommandError(problem);
+      if (d.dataSources.some((x) => x.name.toLowerCase() === cmd.collection.name.toLowerCase()))
+        throw new CommandError(`"${cmd.collection.name}" is already a data source.`);
       d.collections.push(clone(cmd.collection));
       return d;
     }
@@ -382,6 +443,8 @@ function mutate(doc: Project, cmd: Command): Project {
       c.rows = normalizeRows(c.fields, clone(cmd.rows ?? c.rows));
       const problem = collectionProblem(c, d.collections);
       if (problem) throw new CommandError(problem);
+      if (d.dataSources.some((x) => x.name.toLowerCase() === c.name.toLowerCase()))
+        throw new CommandError(`"${c.name}" is already a data source.`);
       if (c.name !== oldName)
         eachNode(d, (n) => {
           if (n.type === "List" && n.props.source === oldName) n.props.source = c.name;

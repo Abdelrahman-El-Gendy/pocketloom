@@ -63,13 +63,13 @@ export function normalizeRows(
  * `source`, when the node is that list's template (first child) or inside it.
  */
 export function listScope(
-  doc: Pick<Project, "screens" | "collections">,
+  doc: Pick<Project, "screens" | "collections"> & Partial<Pick<Project, "dataSources">>,
   nodeId: string,
 ): Collection | undefined {
   const find = (n: PpmNode, scope: Collection | undefined): Collection | undefined | null => {
     if (n.id === nodeId) return scope;
     const src = n.type === "List" && typeof n.props.source === "string" ? n.props.source : "";
-    const own = src ? doc.collections.find((c) => c.name === src) : undefined;
+    const own = src ? rowSets(doc).find((c) => c.name === src) : undefined;
     for (const [i, c] of n.children.entries()) {
       const r = find(c, own && i === 0 ? own : scope);
       if (r !== null) return r;
@@ -82,3 +82,16 @@ export function listScope(
   }
   return undefined;
 }
+
+/** Collections plus REST data sources (their sample rows) as one list: both feed a `List` rows and `$item` fields. */
+export const rowSets = (
+  doc: Pick<Project, "collections"> & Partial<Pick<Project, "dataSources">>,
+): Collection[] => [
+  ...doc.collections,
+  ...(doc.dataSources ?? []).map((d) => ({
+    id: d.id,
+    name: d.name,
+    fields: d.fields,
+    rows: d.sample,
+  })),
+];

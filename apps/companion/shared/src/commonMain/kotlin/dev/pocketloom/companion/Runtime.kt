@@ -100,7 +100,18 @@ internal class AppRuntime(
     val canGoBack: Boolean get() = stack.size > 1
 
     /** What expressions on the current screen can read. */
-    fun env(): Map<String, Any> = vars.toMap() + current.args.mapKeys { "route.${it.key}" }
+    fun env(): Map<String, Any> = vars.toMap() + current.args.mapKeys { "route.${it.key}" } + dataEnv()
+
+    /** `$data.<source>.loading|error|count`: preview sources answer at once with their sample rows. */
+    private fun dataEnv(): Map<String, Any> =
+        doc.dataSources
+            .flatMap {
+                listOf(
+                    "data.${it.name}.loading" to false,
+                    "data.${it.name}.error" to false,
+                    "data.${it.name}.count" to it.rows.size.toDouble(),
+                )
+            }.toMap()
 
     fun back() {
         if (prompt == null && canGoBack) stack.removeAt(stack.lastIndex)
@@ -205,6 +216,15 @@ internal class AppRuntime(
                         }
                         else -> if (a.capability !in answered) prompt = PermissionPrompt(a.capability, reason)
                     }
+                }
+                is PpmAction.Fetch -> {
+                    val src = doc.dataSources.firstOrNull { it.name == a.source }
+                    if (src == null) {
+                        log.warn("Data", "fetch of unknown data source ${a.source}")
+                        continue
+                    }
+                    log.info("Data", "fetch ${src.name}: ${src.rows.size} sample rows (preview does not call the network)")
+                    run(a.onSuccess, item)
                 }
                 is PpmAction.Unsupported -> Unit
             }

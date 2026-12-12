@@ -91,3 +91,4 @@ Web 5173, server 8081, Postgres 5432, Redis 6379. If 8081 is taken locally, star
 | [0019](adr/0019-screen-guards.md)                 | Screen guards                       |
 | [0020](adr/0020-ci-cd-sonar-coverage-delivery.md) | Sonar, coverage and delivery        |
 | [0021](adr/0021-deep-links.md)                    | Deep links                          |
+| [0022](adr/0022-rest-data-sources.md)             | REST data sources                   |

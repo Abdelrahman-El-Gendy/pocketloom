@@ -28,6 +28,13 @@ internal sealed interface PpmAction {
         val capability: String,
     ) : PpmAction
 
+    /** Calls a REST data source. Preview never touches the network: the source answers with its sample rows. */
+    data class Fetch(
+        val source: String,
+        val onSuccess: List<PpmAction>,
+        val onError: List<PpmAction>,
+    ) : PpmAction
+
     data object GoBack : PpmAction
 
     data class Unsupported(
@@ -106,6 +113,8 @@ internal data class PpmDoc(
     /** Enabled capabilities and their user-facing reasons. */
     val capabilities: Map<String, String> = emptyMap(),
     val collections: List<PpmCollection> = emptyList(),
+    /** REST data sources, as their sample rows; a `List` reads them like collections. */
+    val dataSources: List<PpmCollection> = emptyList(),
 ) {
     fun screen(id: String): PpmScreen? = screens.firstOrNull { it.id == id }
 
@@ -122,7 +131,8 @@ internal data class PpmDoc(
         default: Double,
     ): Double = tokens[key]?.toDoubleOrNull()?.takeIf { it.isFinite() }?.coerceIn(min, max) ?: default
 
-    fun collection(name: String): PpmCollection? = collections.firstOrNull { it.name == name }
+    fun collection(name: String): PpmCollection? =
+        collections.firstOrNull { it.name == name } ?: dataSources.firstOrNull { it.name == name }
 }
 
 internal sealed interface PreviewMessage {
@@ -208,7 +218,8 @@ internal object PpmInterpreter {
                     it["enabled"]?.jsonPrimitive?.booleanOrNull == true
                 }.associate { it.str("id") to it.str("reason") }
         return PpmDoc(
-            collections = parseCollections(o),
+            collections = parseCollections(o, "collections", "rows"),
+            dataSources = parseCollections(o, "dataSources", "sample"),
             name = o["name"]?.jsonPrimitive?.contentOrNull ?: "Untitled",
             startScreenId = start ?: screens.firstOrNull()?.id.orEmpty(),
             screens = screens,
@@ -221,12 +232,16 @@ internal object PpmInterpreter {
     }
 
     /** Rows keep exactly the declared fields, each coerced to its type (a missing or wrong value becomes the type's zero). */
-    private fun parseCollections(o: JsonObject): List<PpmCollection> =
-        (o["collections"] as? JsonArray).orEmpty().map {
+    private fun parseCollections(
+        o: JsonObject,
+        key: String,
+        rowsKey: String,
+    ): List<PpmCollection> =
+        (o[key] as? JsonArray).orEmpty().map {
             val c = it.jsonObject
             val fields = (c["fields"] as? JsonArray).orEmpty().map { f -> f.jsonObject.str("name") to f.jsonObject.str("type") }
             val rows =
-                (c["rows"] as? JsonArray).orEmpty().map { r ->
+                (c[rowsKey] as? JsonArray).orEmpty().map { r ->
                     val row = r.jsonObject
                     fields.associate { (name, type) ->
                         val raw = row[name] as? JsonPrimitive
@@ -282,6 +297,12 @@ internal object PpmInterpreter {
             "goBack" -> PpmAction.GoBack
             "setState" -> PpmAction.SetState(o.str("variable"), o.str("value"))
             "requestPermission" -> PpmAction.RequestPermission(o.str("capability"))
+            "fetch" ->
+                PpmAction.Fetch(
+                    o.str("source"),
+                    (o["onSuccess"] as? JsonArray).orEmpty().map(::parseAction),
+                    (o["onError"] as? JsonArray).orEmpty().map(::parseAction),
+                )
             else -> PpmAction.Unsupported(t)
         }
     }

@@ -1,5 +1,6 @@
 export * from "./capabilities";
 export * from "./collections";
+export * from "./dataSources";
 export * from "./fixtures/fitly";
 export * from "./fixtures/fitlyData";
 export * from "./fixtures/fitlyDrawer";
@@ -7,6 +8,7 @@ export * from "./fixtures/fitlyFlow";
 export * from "./fixtures/fitlyGuard";
 export * from "./fixtures/fitlyLinks";
 export * from "./fixtures/fitlyModal";
+export * from "./fixtures/fitlyRest";
 export * from "./fixtures/fitlyStateful";
 export * from "./ids";
 export * from "./linkRules";

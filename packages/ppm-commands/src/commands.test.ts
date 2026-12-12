@@ -1,4 +1,4 @@
-import { fitly, fitlyGuard, fitlyLinks, Project } from "@pocketloom/ppm";
+import { fitly, fitlyGuard, fitlyLinks, fitlyRest, Project } from "@pocketloom/ppm";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { apply, type Command, findNode, History } from "./commands";
@@ -449,5 +449,83 @@ describe("deep links", () => {
     expect(Project.safeParse(d).success).toBe(false);
     d.navigation.links = { scheme: "fitly", hosts: ['a"/><x'] };
     expect(Project.safeParse(d).success).toBe(false);
+  });
+});
+
+describe("data source commands", () => {
+  const ds = fitlyRest.dataSources[0]!;
+  it("add, update and remove are undoable", () => {
+    const h = new History(fitly);
+    h.run({ type: "addDataSource", dataSource: ds });
+    expect(h.doc.dataSources).toHaveLength(1);
+    h.run({ type: "updateDataSource", dataSourceId: ds.id, patch: { path: "/posts" } });
+    expect(h.doc.dataSources[0]!.path).toBe("/posts");
+    h.run({ type: "removeDataSource", dataSourceId: ds.id });
+    expect(h.doc.dataSources).toHaveLength(0);
+    h.undo();
+    h.undo();
+    h.undo();
+    expect(h.doc).toEqual(fitly);
+  });
+  it("refuses an invalid source, a duplicate name and a literal secret", () => {
+    expect(() =>
+      apply(fitly, { type: "addDataSource", dataSource: { ...ds, name: "class" } }),
+    ).toThrow();
+    const r = apply(fitly, { type: "addDataSource", dataSource: ds });
+    expect(() => apply(r.doc, { type: "addDataSource", dataSource: { ...ds, id: "x" } })).toThrow(
+      /exists/,
+    );
+    expect(() =>
+      apply(r.doc, {
+        type: "updateDataSource",
+        dataSourceId: ds.id,
+        patch: { headers: { Authorization: "Bearer abc" } },
+      }),
+    ).toThrow(/secret/);
+  });
+  it("rename follows lists and fetch actions; remove clears them", () => {
+    const renamed = apply(fitlyRest, {
+      type: "updateDataSource",
+      dataSourceId: ds.id,
+      patch: { name: "people" },
+    }).doc;
+    const json = JSON.stringify(renamed);
+    expect(json).toContain('"source":"people"');
+    expect(json).not.toContain('"source":"members"');
+    const removed = apply(fitlyRest, { type: "removeDataSource", dataSourceId: ds.id }).doc;
+    expect(JSON.stringify(removed)).not.toContain('"type":"fetch"');
+    expect(JSON.stringify(removed)).toContain('"source":""');
+  });
+  it("sample rows follow the declared fields", () => {
+    const d = apply(fitlyRest, {
+      type: "updateDataSource",
+      dataSourceId: ds.id,
+      patch: { fields: [{ name: "id", type: "number" }] },
+    }).doc;
+    expect(d.dataSources[0]!.sample).toEqual([{ id: 1 }, { id: 2 }]);
+  });
+  it("a collection cannot take a data source's name, in either direction", () => {
+    const r = apply(fitly, { type: "addDataSource", dataSource: ds });
+    expect(() =>
+      apply(r.doc, {
+        type: "addCollection",
+        collection: { id: "c1", name: "Members", fields: [], rows: [] },
+      }),
+    ).toThrow(/data source/);
+    expect(() =>
+      apply(r.doc, { type: "addDataSource", dataSource: { ...ds, name: "other" } }),
+    ).toThrow(/id/);
+  });
+  it("a rename follows $data bindings in props, actions and guards", () => {
+    const d = structuredClone(fitlyRest);
+    d.screens[0]!.guard = { when: "$data.members.count > 0", redirectTo: d.screens[1]!.id };
+    const out = apply(d, {
+      type: "updateDataSource",
+      dataSourceId: ds.id,
+      patch: { name: "people" },
+    }).doc;
+    const json = JSON.stringify(out);
+    expect(json).toContain("$data.people.count");
+    expect(json).not.toContain("$data.members");
   });
 });

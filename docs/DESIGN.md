@@ -560,7 +560,8 @@ WS     /v1/preview/{code}                 IR patches ↔ companion
 | Modal screens | Done (Flow panel, simulator, generated Compose, companion; see ADR 0018) |
 | Screen guards | Done (Flow panel, simulator, generated Compose, companion; see ADR 0019) |
 | Deep links | Done (Flow panel, simulator, generated Compose for Android and iOS; see ADR 0021) |
-| REST data sources, forms and validation | Not started |
+| REST data sources | Done (Data tab, `fetch` action, `$data` expressions, simulator states, generated Ktor client; see ADR 0022) |
+| Forms and validation | Not started |
 | Remaining capabilities | Not started |
 | GitHub export, reusable components, template gallery | Not started |
 | Accessibility overlay and responsive stress test | Not started |

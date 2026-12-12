@@ -121,9 +121,16 @@ export function Inspector() {
                       {c.name}
                     </option>
                   ))}
+                  {doc.dataSources.map((d) => (
+                    <option key={d.id} value={d.name}>
+                      {d.name} (REST)
+                    </option>
+                  ))}
                 </select>
-                {doc.collections.length === 0 && (
-                  <span className="muted">Add a collection on the Data tab first.</span>
+                {doc.collections.length + doc.dataSources.length === 0 && (
+                  <span className="muted">
+                    Add a collection or data source on the Data tab first.
+                  </span>
                 )}
               </label>
             );

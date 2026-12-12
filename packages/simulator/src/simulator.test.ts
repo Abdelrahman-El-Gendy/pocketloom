@@ -6,6 +6,7 @@ import {
   fitlyGuard,
   fitlyLinks,
   fitlyModal,
+  fitlyRest,
   fitlyStateful,
 } from "@pocketloom/ppm";
 import { describe, expect, it } from "vitest";
@@ -16,6 +17,7 @@ import {
   createSim,
   currentFrame,
   DEFAULT_DEVICE,
+  dataState,
   dispatch,
   drawerMenu,
   layers,
@@ -24,6 +26,7 @@ import {
   resolveGuards,
   selectTab,
   setCamera,
+  setDataForce,
   setDrawer,
   setLocation,
   setOnline,
@@ -363,5 +366,43 @@ describe("deep links", () => {
     const blocked = { ...s0, prompt: { capability: "camera" as const, reason: "" } };
     expect(openLink(d, blocked, "fitly://open/stats")).toBe(blocked);
     expect(openLink(d, { ...s0, drawerOpen: true }, "fitly://open/stats").drawerOpen).toBe(false);
+  });
+});
+
+describe("REST data sources", () => {
+  const doc = fitlyRest;
+  const reload = "nd_stats_reload";
+  it("answers with the sample rows, and exposes $data vars", () => {
+    const sim = createSim(doc);
+    expect(dataState(doc, sim, "members")).toMatchObject({ status: "ready" });
+    const v = (n: string) => liveVars(doc, sim).find((x) => x.name === n)?.initial;
+    expect(v("data.members.count")).toBe(2);
+    expect(v("data.members.loading")).toBe(false);
+    expect(v("data.members.error")).toBe(false);
+  });
+  it("fetch runs onSuccess, and onError when offline or forced to fail", () => {
+    let sim = dispatch(doc, createSim(doc), reload);
+    expect(sim.vars.lastFetch).toBe("ok");
+    sim = dispatch(doc, setDataForce(createSim(doc), "members", "error"), reload);
+    expect(sim.vars.lastFetch).toBe("failed");
+    const offline = createSim(doc, { ...DEFAULT_DEVICE, online: false });
+    expect(dataState(doc, offline, "members").status).toBe("error");
+    expect(dispatch(doc, offline, reload).vars.lastFetch).toBe("failed");
+  });
+  it("a request that never finishes runs neither follow-up", () => {
+    const sim = dispatch(doc, setDataForce(createSim(doc), "members", "loading"), reload);
+    expect(sim.vars.lastFetch).toBe("never");
+    expect(liveVars(doc, sim).find((x) => x.name === "data.members.loading")?.initial).toBe(true);
+  });
+  it("forced empty has no rows and releasing restores the sample", () => {
+    const sim = setDataForce(createSim(doc), "members", "empty");
+    expect(dataState(doc, sim, "members")).toEqual({ status: "empty", rows: [] });
+    expect(dataState(doc, setDataForce(sim, "members", null), "members").status).toBe("ready");
+  });
+  it("an unknown source is logged, not thrown", () => {
+    const d = structuredClone(doc);
+    d.dataSources = [];
+    const sim = dispatch(d, createSim(d), reload);
+    expect(sim.log.at(-1)).toContain("unknown data source");
   });
 });

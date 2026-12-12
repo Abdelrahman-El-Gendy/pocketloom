@@ -31,6 +31,28 @@ class RuntimeTest {
         capabilities = caps,
     )
 
+    @Test fun fetchAnswersFromSampleRowsAndExposesDataVariables() {
+        val users = PpmCollection("users", listOf(mapOf("name" to "Ada"), mapOf("name" to "Bo")))
+        val d = doc().copy(dataSources = listOf(users))
+        val rt = AppRuntime(d)
+        assertEquals(2.0, Expr.evaluate("\$data.users.count", rt.env()))
+        assertEquals(false, Expr.evaluate("\$data.users.loading", rt.env()))
+        assertEquals(false, Expr.evaluate("\$data.users.error", rt.env()))
+        rt.run(
+            listOf(
+                PpmAction.Fetch(
+                    "users",
+                    onSuccess = listOf(PpmAction.SetState("count", "\$data.users.count")),
+                    onError = listOf(PpmAction.SetState("count", "99")),
+                ),
+            ),
+        )
+        assertEquals(2.0, rt.vars["count"])
+        // A fetch of a source that does not exist does nothing, not even its follow-ups.
+        rt.run(listOf(PpmAction.Fetch("nope", listOf(PpmAction.SetState("count", "7")), emptyList())))
+        assertEquals(2.0, rt.vars["count"])
+    }
+
     @Test fun startsOnTheStartScreenWithInitialState() {
         val rt = AppRuntime(doc())
         assertEquals("home", rt.current.screenId)

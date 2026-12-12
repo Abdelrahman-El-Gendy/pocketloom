@@ -1,4 +1,13 @@
+import { existsSync } from "node:fs";
 import { z } from "zod";
+
+/**
+ * Loads a `.env` file into the environment when there is one. A container passes its settings as real
+ * environment variables and has no file, which must not be an error; variables already set always win.
+ */
+export function loadDotEnv(file: string): void {
+  if (existsSync(file)) process.loadEnvFile(file);
+}
 
 const Env = z.object({
   PORT: z.coerce.number().default(8081),

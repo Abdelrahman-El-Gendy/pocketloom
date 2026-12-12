@@ -20,6 +20,7 @@
     "includes": [
       "**",
       "!**/dist",
+      "!**/coverage",
       "!**/node_modules",
       "!apps/companion",
       "!.sample",

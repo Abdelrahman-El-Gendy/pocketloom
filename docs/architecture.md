@@ -89,3 +89,4 @@ Web 5173, server 8081, Postgres 5432, Redis 6379. If 8081 is taken locally, star
 | [0017](adr/0017-drawer-navigation.md)             | Drawer navigation                   |
 | [0018](adr/0018-modal-screens.md)                 | Modal screens                       |
 | [0019](adr/0019-screen-guards.md)                 | Screen guards                       |
+| [0020](adr/0020-ci-cd-sonar-coverage-delivery.md) | Sonar, coverage and delivery        |

@@ -1,0 +1,31 @@
+name: CodeQL
+# GitHub's code scanning for security problems. Results appear under Security > Code scanning.
+on:
+  push: { branches: [main, dev] }
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1" # weekly, so new queries also run on code that has not changed
+
+concurrency: { group: "codeql-${{ github.ref }}", cancel-in-progress: true }
+
+permissions:
+  contents: read
+  security-events: write
+  actions: read
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, java-kotlin]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"

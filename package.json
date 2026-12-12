@@ -16,7 +16,9 @@
     "changeset": "changeset",
     "new:package": "tsx tooling/scaffold-cli.ts package",
     "new:component-spec": "tsx tooling/scaffold-cli.ts component",
-    "test:tooling": "vitest run tooling"
+    "test:tooling": "vitest run tooling",
+    "test:coverage": "turbo run test --force -- --coverage --coverage.reporter=lcov --coverage.reporter=text-summary",
+    "coverage:merge": "tsx tooling/merge-lcov.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
@@ -26,6 +28,7 @@
     "@pocketloom/ppm": "workspace:*",
     "@swc/core": "^1.16.30",
     "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "5.1.2",
     "dependency-cruiser": "latest",
     "fast-check": "4.11.0",
     "lefthook": "^2.3.2",

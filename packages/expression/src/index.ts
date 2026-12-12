@@ -63,13 +63,23 @@ function lex(src: string): Tok[] {
       const name = src.slice(i, j);
       const route = name.startsWith("$route.") && name.length > 7;
       const item = name.startsWith("$item.") && name.length > 6;
-      if (!route && !item && (!name.startsWith("$state.") || name.length <= 7))
-        throw new ExprError("Expected $state.<name>, $route.<param> or $item.<field>", pos);
+      const data = /^\$data\.[A-Za-z_][A-Za-z0-9_]*\.(loading|error|count)$/.test(name);
+      if (!route && !item && !data && (!name.startsWith("$state.") || name.length <= 7))
+        throw new ExprError(
+          "Expected $state.<name>, $route.<param>, $item.<field> or $data.<source>.loading|error|count",
+          pos,
+        );
       // Route parameters and list-item fields share the state node under a "route." / "item."
       // prefix (no variable name can contain a dot).
       out.push({
         t: "state",
-        v: route ? `route.${name.slice(7)}` : item ? `item.${name.slice(6)}` : name.slice(7),
+        v: route
+          ? `route.${name.slice(7)}`
+          : item
+            ? `item.${name.slice(6)}`
+            : data
+              ? `data.${name.slice(6)}`
+              : name.slice(7),
         pos,
       });
       i = j;
@@ -395,6 +405,19 @@ export const itemVars = (
       initial: typeof v === f.type ? (v as never) : null,
     };
   });
+/**
+ * What a REST data source offers to expressions: `$data.<name>.loading` and `.error` (booleans) and
+ * `.count` (rows received). Values depend on the run, so the initial value stands for "not loading, no rows".
+ */
+export const dataVars = (
+  name: string,
+  state: { loading: boolean; error: boolean; count: number },
+): StateVar[] => [
+  { name: `data.${name}.loading`, type: "boolean", initial: state.loading },
+  { name: `data.${name}.error`, type: "boolean", initial: state.error },
+  { name: `data.${name}.count`, type: "number", initial: state.count },
+];
+export const isDataVar = (name: string): boolean => name.startsWith("data.");
 export const isItemVar = (name: string): boolean => name.startsWith("item.");
 
 export const typesOf = (vars: readonly StateVar[]): Record<string, Type> =>

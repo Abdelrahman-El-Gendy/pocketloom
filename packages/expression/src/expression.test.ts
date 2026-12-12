@@ -32,6 +32,7 @@ describe("expression", () => {
 
 import {
   check,
+  dataVars,
   displayText,
   initialEnv,
   isBinding,
@@ -137,5 +138,18 @@ describe("list item fields", () => {
   it("rejects a bare $item", () => {
     expect(check("$item.", [])).toMatchObject({ ok: false });
     expect(check("$item", [])).toMatchObject({ ok: false });
+  });
+});
+
+describe("$data variables", () => {
+  const vars = dataVars("users", { loading: true, error: false, count: 3 });
+  it("reads loading, error and count", () => {
+    expect(check("$data.users.loading", vars)).toMatchObject({ ok: true, type: "boolean" });
+    expect(check("$data.users.count + 1", vars)).toMatchObject({ ok: true, type: "number" });
+    expect(ev("$data.users.count * 2", { "data.users.count": 3 })).toBe(6);
+  });
+  it("rejects an unknown property or source", () => {
+    expect(() => parse("$data.users.rows")).toThrow(ExprError);
+    expect(check("$data.other.count", vars).ok).toBe(false);
   });
 });

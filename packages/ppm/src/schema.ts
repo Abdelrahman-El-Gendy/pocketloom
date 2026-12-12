@@ -7,7 +7,7 @@ const id = z.string().min(1);
 export const PropValue = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 export type PropValue = z.infer<typeof PropValue>;
 
-export const Action = z.discriminatedUnion("type", [
+const BaseAction = [
   z.object({
     type: z.literal("navigate"),
     to: id,
@@ -17,6 +17,19 @@ export const Action = z.discriminatedUnion("type", [
   z.object({ type: z.literal("goBack") }),
   z.object({ type: z.literal("setState"), variable: z.string(), value: z.string() }),
   z.object({ type: z.literal("requestPermission"), capability: z.string() }),
+] as const;
+/** What a `fetch` may run afterwards: any action except another fetch (no chains yet). */
+const FollowUp = z.discriminatedUnion("type", BaseAction);
+
+export const Action = z.discriminatedUnion("type", [
+  ...BaseAction,
+  /** Calls the REST data source named `source`, then runs `onSuccess` or `onError`. */
+  z.object({
+    type: z.literal("fetch"),
+    source: z.string(),
+    onSuccess: z.array(FollowUp).optional(),
+    onError: z.array(FollowUp).optional(),
+  }),
 ]);
 export type Action = z.infer<typeof Action>;
 
@@ -138,6 +151,29 @@ export const Collection = z.object({
 });
 export type Collection = z.infer<typeof Collection>;
 
+/** HTTP header names that carry credentials: never stored in a document, never emitted. */
+export const SECRET_HEADER =
+  /(authorization|cookie|api[-_]?key|token|secret|passw|credential|private|session|bearer|auth)/i;
+/^(authorization|proxy-authorization|cookie|x-api-key|api-key|apikey|x-auth-token|x-access-token)$/i;
+
+/**
+ * A REST endpoint. `baseUrl` + `path` is requested with `method`; `itemsPath` (dot path, empty = the
+ * response itself) locates the array of rows and `fields` says which keys of each row are read.
+ * `sample` is what the editor shows: the editor never touches the network.
+ */
+export const DataSource = z.object({
+  id,
+  name: z.string().regex(IDENT),
+  baseUrl: z.string(),
+  path: z.string().default(""),
+  method: z.enum(["GET", "POST"]).default("GET"),
+  headers: z.record(z.string(), z.string()).default({}),
+  itemsPath: z.string().default(""),
+  fields: z.array(CollectionField).default([]),
+  sample: z.array(z.record(z.string(), PropValue)).default([]),
+});
+export type DataSource = z.infer<typeof DataSource>;
+
 export const Project = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
   id,
@@ -154,7 +190,8 @@ export const Project = z.object({
   screens: z.array(Screen),
   navigation: Navigation,
   capabilities: z.array(Capability),
-  dataSources: z.array(z.object({ id, name: z.string(), baseUrl: z.string() })),
+  /** REST data sources. A `List` whose `source` names one shows its `sample` rows in the editor. */
+  dataSources: z.array(DataSource).default([]),
   /** Mock data sets for lists. Older documents have none. */
   collections: z.array(Collection).default([]),
 });

@@ -6,6 +6,8 @@ import {
   canGoBack,
   createSim,
   currentFrame,
+  type DataForce,
+  dataState,
   dispatch,
   drawerMenu,
   layers,
@@ -13,6 +15,7 @@ import {
   openLink,
   type Sim,
   selectTab,
+  setDataForce,
   setDrawer,
   tabBar,
 } from "@pocketloom/simulator";
@@ -39,6 +42,11 @@ export function Simulator() {
   const sheetVars = useMemo(
     () => (lay.modal ? liveVars(doc, sim, lay.modal) : []),
     [doc, sim, lay.modal],
+  );
+  const dataStatus = useMemo(
+    () =>
+      Object.fromEntries(doc.dataSources.map((d) => [d.name, dataState(doc, sim, d.name).status])),
+    [doc, sim],
   );
   const onEvent = (id: string, event: string, item?: Parameters<typeof dispatch>[4]) =>
     setSim((s) => dispatch(doc, s, id, event, item));
@@ -127,6 +135,7 @@ export function Simulator() {
             ctx={{
               mode,
               vars,
+              dataStatus,
               onEvent,
             }}
             {...(footer ? { footer } : {})}
@@ -141,7 +150,11 @@ export function Simulator() {
                 onClick={() => setSim(back)}
               />
               <section className="sim-sheet" aria-label={sheet.name} data-testid="sim-sheet">
-                <ScreenBody screen={sheet} doc={doc} ctx={{ mode, vars: sheetVars, onEvent }} />
+                <ScreenBody
+                  screen={sheet}
+                  doc={doc}
+                  ctx={{ mode, vars: sheetVars, dataStatus, onEvent }}
+                />
               </section>
             </div>
           )}
@@ -231,6 +244,32 @@ export function Simulator() {
               </div>
             ))}
           </dl>
+        )}
+        {doc.dataSources.length > 0 && (
+          <section data-testid="sim-data" aria-label="Data sources">
+            <h2>Data</h2>
+            <p className="muted">
+              The editor never calls the network: sources answer with their sample rows.
+            </p>
+            {doc.dataSources.map((d) => (
+              <label key={d.id} className="field">
+                {d.name}
+                <select
+                  className="pl-input"
+                  aria-label={`${d.name} response`}
+                  value={sim.dataForce[d.name] ?? ""}
+                  onChange={(e) =>
+                    setSim((s) => setDataForce(s, d.name, (e.target.value as DataForce) || null))
+                  }
+                >
+                  <option value="">Normal ({dataState(doc, sim, d.name).status})</option>
+                  <option value="loading">Still loading</option>
+                  <option value="error">Fails</option>
+                  <option value="empty">Returns nothing</option>
+                </select>
+              </label>
+            ))}
+          </section>
         )}
         <DevicePanel sim={sim} setSim={setSim} capabilities={doc.capabilities} />
         <h2>Permissions</h2>

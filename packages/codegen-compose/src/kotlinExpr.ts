@@ -3,6 +3,7 @@ import {
   bindingSource,
   type Expr,
   isBinding,
+  isDataVar,
   isItemVar,
   isRouteVar,
   literalText,
@@ -41,6 +42,16 @@ export function toKotlin(e: Expr, types: Record<string, KType>): KExpr {
       // A list row's field: `item` is the lambda parameter of the enclosing `items(...) { item -> }`.
       if (isItemVar(e.name))
         return { code: `item.${e.name.slice(5)}`, type: types[e.name] ?? "string" };
+      if (isDataVar(e.name)) {
+        // data.<source>.<loading|error|count>
+        const [, src, prop] = e.name.split(".");
+        const st = `Data.${src}`;
+        return prop === "loading"
+          ? { code: `(${st} is UiState.Loading)`, type: "boolean" }
+          : prop === "error"
+            ? { code: `(${st} is UiState.Error)`, type: "boolean" }
+            : { code: `((${st} as? UiState.Success)?.rows?.size ?: 0).toDouble()`, type: "number" };
+      }
       if (isRouteVar(e.name))
         return { code: `navigator.arg(${kotlinString(e.name.slice(6))})`, type: "string" };
       return { code: FIELD(e.name), type: types[e.name] ?? "string" };

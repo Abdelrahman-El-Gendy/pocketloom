@@ -1,4 +1,12 @@
-import { fitly, fitlyDrawer, fitlyFlow, fitlyGuard, fitlyLinks, fitlyModal } from "@pocketloom/ppm";
+import {
+  fitly,
+  fitlyDrawer,
+  fitlyFlow,
+  fitlyGuard,
+  fitlyLinks,
+  fitlyModal,
+  fitlyRest,
+} from "@pocketloom/ppm";
 import { describe, expect, it } from "vitest";
 import { lint } from "./index";
 
@@ -373,5 +381,53 @@ describe("deep links", () => {
       route: "/workout/:workoutId",
     });
     expect(lint(d).some((i) => i.rule === "link-ambiguous")).toBe(false);
+  });
+});
+
+describe("REST data sources", () => {
+  it("the fixture has no errors", () =>
+    expect(lint(fitlyRest).filter((i) => i.severity === "error")).toEqual([]));
+  it("flags a fetch of an unknown source and a list reading nothing real", () => {
+    const d = structuredClone(fitlyRest);
+    d.dataSources = [];
+    const r = rules(d);
+    expect(r).toContain("unknown-data-source");
+    expect(r).toContain("unknown-collection");
+  });
+  it("warns about a fetch with no error handling", () => {
+    const d = structuredClone(fitlyRest);
+    const btn = d.screens
+      .find((s) => s.id === "scr_stats")!
+      .root.children.find((c) => c.id === "nd_stats_reload")!;
+    delete (btn.events.onClick![0] as { onError?: unknown }).onError;
+    expect(rules(d)).toContain("fetch-no-error-handling");
+  });
+  it("checks $data expressions and the actions after a fetch", () => {
+    const d = structuredClone(fitlyRest);
+    const stats = d.screens.find((s) => s.id === "scr_stats")!.root.children;
+    stats.find((c) => c.id === "nd_stats_count")!.props.text = "=`${$data.nope.count}`";
+    const f = stats.find((c) => c.id === "nd_stats_reload")!.events.onClick![0] as {
+      onSuccess: unknown[];
+    };
+    f.onSuccess = [{ type: "navigate", to: "scr_missing" }];
+    const r = rules(d);
+    expect(r).toContain("binding-error");
+    expect(r).toContain("unknown-screen");
+  });
+  it("warns about plain http, a missing URL and missing fields", () => {
+    const d = structuredClone(fitlyRest);
+    d.dataSources[0]!.baseUrl = "http://example.com";
+    d.dataSources[0]!.fields = [];
+    d.dataSources[0]!.sample = [];
+    expect(rules(d)).toEqual(
+      expect.arrayContaining(["data-source-cleartext", "data-source-no-fields"]),
+    );
+    d.dataSources[0]!.baseUrl = "";
+    expect(rules(d)).toContain("data-source-no-url");
+  });
+  it("reports an invalid source", () => {
+    const d = structuredClone(fitlyRest);
+    d.dataSources[0]!.headers = { Authorization: "Bearer abc" };
+    expect(rules(d)).toContain("invalid-data-source");
   });
 });

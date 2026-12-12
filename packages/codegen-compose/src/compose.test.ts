@@ -8,6 +8,7 @@ import {
   fitlyGuard,
   fitlyLinks,
   fitlyModal,
+  fitlyRest,
   fitlyStateful,
   RESERVED,
   THEME_PRESETS,
@@ -562,5 +563,80 @@ describe("deep link settings that skipped the schema", () => {
     expect(() => composeTarget.emit(bad)).toThrow(/Invalid deep link/);
     bad.navigation.links = { scheme: "https", hosts: [] };
     expect(() => composeTarget.emit(bad)).toThrow(/Invalid deep link/);
+  });
+});
+
+describe("REST data sources", () => {
+  const out = () => generate(composeTarget, fitlyRest);
+  const f = (name: string) => [...out()].find(([k]) => k.endsWith(name))![1];
+  it("is deterministic and only emits data files when there are sources", () => {
+    expect([...out()]).toEqual([...out()]);
+    const plain = [...files().keys()];
+    expect(plain.some((k) => k.endsWith("Data.kt") || k.endsWith("BuildSecrets.kt"))).toBe(false);
+    expect(out().get("androidApp/src/main/AndroidManifest.xml")).toContain(
+      "android.permission.INTERNET",
+    );
+    expect(files().get("androidApp/src/main/AndroidManifest.xml")).not.toContain("INTERNET");
+    expect(files().get("gradle/libs.versions.toml")).not.toContain("ktor");
+  });
+  it("emits a typed row, a Ktor request with headers, and a state holder", () => {
+    const d = f("Data.kt");
+    expect(d).toContain("data class MembersRow(");
+    expect(d).toContain("val id: Double,");
+    expect(d).toContain('client.request("https://jsonplaceholder.typicode.com/users")');
+    expect(d).toContain('header("Accept", "application/json")');
+    expect(d).toContain("var members by mutableStateOf<UiState<MembersRow>>(UiState.Loading)");
+    expect(d).toContain("fun fetchMembers(onSuccess: () -> Unit, onError: () -> Unit)");
+  });
+  it("never emits a key: the header reads an empty build placeholder", () => {
+    expect(f("Data.kt")).toContain('header("X-Api-Key", BuildSecrets.MEMBERS_KEY)');
+    expect(f("BuildSecrets.kt")).toContain('const val MEMBERS_KEY: String = ""');
+    expect(f("Data.kt")).not.toContain("{{");
+    expect(JSON.stringify([...out()])).not.toContain("{{MEMBERS_KEY}}");
+  });
+  it("walks the items path and reads each field by type", () => {
+    const d = structuredClone(fitlyRest);
+    d.dataSources[0]!.itemsPath = "data.items";
+    const data = [...generate(composeTarget, d)].find(([k]) => k.endsWith("Data.kt"))![1];
+    expect(data).toContain('el = el.jsonObject["data"]');
+    expect(data).toContain('el = el.jsonObject["items"]');
+    expect(data).toContain('name = (o["name"] as? JsonPrimitive)?.contentOrNull ?: ""');
+    expect(data).toContain('id = (o["id"] as? JsonPrimitive)?.doubleOrNull ?: 0.0');
+  });
+  it("a list draws loading, error, empty and rows; a button fetches", () => {
+    const s = f("StatsScreen.kt");
+    expect(s).toContain("LaunchedEffect(Unit) { Data.loadMembers() }");
+    expect(s).toContain("is UiState.Loading -> Text(");
+    expect(s).toContain("is UiState.Error ->");
+    expect(s).toContain("state.rows.isEmpty()");
+    expect(s).toContain("items(state.rows) { item ->");
+    expect(s).toContain("Data.fetchMembers({ AppState.lastFetch =");
+    expect(s).toContain("(Data.members as? UiState.Success)");
+  });
+  it("sends a prefixed placeholder, checks the status and rethrows cancellation", () => {
+    const d = structuredClone(fitlyRest);
+    d.dataSources[0]!.headers = { Authorization: "Bearer {{MEMBERS_KEY}}" };
+    const data = [...generate(composeTarget, d)].find(([k]) => k.endsWith("Data.kt"))![1];
+    expect(data).toContain('header("Authorization", "Bearer " + BuildSecrets.MEMBERS_KEY)');
+    expect(data).toContain("response.status.isSuccess()");
+    expect(data).toContain("catch (e: CancellationException)");
+    expect(data).toContain("as? JsonPrimitive");
+  });
+  it("drops header names that are not plain tokens, and escapes the items path", () => {
+    const d = structuredClone(fitlyRest);
+    d.dataSources[0]!.headers = { 'Bad"Name': "x", Accept: "json" };
+    d.dataSources[0]!.itemsPath = 'a"b';
+    const data = [...generate(composeTarget, d)].find(([k]) => k.endsWith("Data.kt"))![1];
+    expect(data).not.toContain("Bad");
+    expect(data).toContain('error("No a\\"b in the response")');
+  });
+  it("adds Ktor only to the generated project that needs it", () => {
+    const toml = out().get("gradle/libs.versions.toml")!;
+    expect(toml).toContain('ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp"');
+    const gradle = out().get("shared/build.gradle.kts")!;
+    expect(gradle).toContain(
+      "androidMain.dependencies { implementation(libs.ktor.client.okhttp) }",
+    );
+    expect(gradle).toContain("iosMain.dependencies { implementation(libs.ktor.client.darwin) }");
   });
 });

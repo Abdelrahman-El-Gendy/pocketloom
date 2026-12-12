@@ -1,6 +1,7 @@
 import { type Collection, collectionProblem, identProblem, newId, zeroFor } from "@pocketloom/ppm";
 import { Button, InspectorSection } from "@pocketloom/ui";
 import { useState } from "react";
+import { RestSources } from "./RestSources";
 import { useEditor } from "./store";
 
 type FieldType = Collection["fields"][number]["type"];
@@ -282,6 +283,7 @@ export function DataPanel() {
           </p>
         )}
       </InspectorSection>
+      <RestSources />
       <InspectorSection title="Using collections">
         <p className="muted">
           Select a List, choose its <em>Data source</em>, and put one component inside it. Inside,

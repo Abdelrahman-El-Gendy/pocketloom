@@ -1,0 +1,21 @@
+# 0022. REST data sources
+
+Status: Accepted
+
+**Context.** A `List` could only read mock collections. Phase 2 lets it (and any text) read data fetched from an HTTP API, with loading, error and empty states, in generated apps.
+
+**Decision.**
+
+- `dataSources[]` entries are `{ id, name, baseUrl, path, method (GET | POST), headers, itemsPath, fields, sample }`. Older documents (which had `{ id, name, baseUrl }`) parse with defaults. `sample` is the rows the editor shows; `fields` says which keys of each item are read; `itemsPath` is a dot path to the array (empty: the response is the array). The author pastes a response and `inferFields` reads flat string, number and boolean keys from the first item. Nested objects are out of scope.
+- A `List` `source` names a collection or a data source (names are unique across both). `rowSets` in `packages/ppm` turns both into rows plus `$item` fields, so the renderer, lint and the companion share one path.
+- Action `fetch { source, onSuccess?, onError? }`. The follow-ups are any action except another fetch (no chains). Commands `addDataSource`, `updateDataSource`, `removeDataSource` are undoable; a rename follows lists and fetches, a removal clears them.
+- Expressions read `$data.<name>.loading`, `.error` (booleans) and `.count` (number).
+- **The editor never touches the network.** `dataState` in `packages/simulator` answers with the sample rows, fails while the pretend phone is offline, and each source can be forced to loading, error or empty from the Run view. A forced "still loading" runs neither follow-up. The companion preview answers at once with the sample rows.
+- **Secrets.** A header whose name carries credentials (`Authorization`, `Cookie`, `X-Api-Key` and similar) is refused unless its value is a placeholder such as `{{API_KEY}}`. Generated code reads `BuildSecrets.API_KEY`, an object with empty constants the developer fills in locally; no key is ever in a document or in generated output. A placeholder may follow a literal prefix (`Bearer {{TOKEN}}`). Header names matching `authorization|cookie|key|token|secret|passw|credential|private|session|auth` count as credentials. A base URL cannot hold `user:pass@`, and a path cannot contain `?` (query strings could carry a key; they are not supported yet). Known gap: `BuildSecrets.kt` is regenerated empty on every export, so a developer who fills it in must keep it out of regeneration (or move the values into their build system).
+- **Generated Compose.** When a document has data sources: `Data.kt` (typed row classes, a Ktor request per source, `UiState` = Loading | Error | Success, an `object Data` holding one `mutableStateOf<UiState<…>>` per source with `load…` and `fetch…`), `BuildSecrets.kt`, and a `List` that loads when it first shows and draws loading, error, empty or rows. Android gets the `INTERNET` permission. Documents without data sources produce exactly the output they did before.
+- **Dependency (approved).** Generated apps with a data source use Ktor client 3.6.2 (core in common, OkHttp on Android, Darwin on iOS), `kotlinx-serialization-json` 1.13.0 (no compiler plugin: responses are read as `JsonElement`) and `kotlinx-coroutines-core` 1.11.0. These are the versions the companion already uses. Nothing is added to documents without a data source.
+- Lint: `unknown-data-source`, `fetch-no-error-handling` (warning), `invalid-data-source`, `data-source-no-url`, `data-source-no-fields`, `data-source-cleartext` (http:// warning).
+
+Names: a data source may not be called `scope`, `client`, `data`, `uistate`, `buildsecrets` or `request` (they clash with generated declarations), and names must differ by more than capitals, also from collections (checked in both directions).
+
+**Consequences.** The editor cannot show a real API's response, only what the author pasted. Generated apps make real requests: CORS does not apply, but cleartext HTTP is blocked by the platforms, and a failing request shows the error state. A POST sends no body yet (S2.6 adds submit bodies). There is no caching, pagination, retry or auth flow; refresh is a `fetch` action. `Dispatchers.Main` is used for the loader scope, so Compose state is written on the main thread.

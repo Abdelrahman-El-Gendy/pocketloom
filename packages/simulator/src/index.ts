@@ -1,5 +1,6 @@
 import {
   check,
+  dataVars,
   evaluate,
   initialEnv,
   parse,
@@ -56,7 +57,38 @@ export interface Sim {
   /** The side menu is showing (drawer navigation only). */
   drawerOpen: boolean;
   device: Device;
+  /** Editor test switch per data source: pretend its request is still running, failed, or returned nothing. */
+  dataForce: Record<string, DataForce>;
   log: string[];
+}
+
+export type DataForce = "loading" | "error" | "empty";
+export type DataStatus = "loading" | "error" | "empty" | "ready";
+
+/**
+ * What a REST data source looks like right now. The editor never calls the network: a source answers
+ * with its sample rows, fails while the pretend phone is offline, and can be forced into any state.
+ */
+export function dataState(
+  doc: Project,
+  sim: Sim,
+  name: string,
+): { status: DataStatus; rows: Record<string, string | number | boolean | null>[] } {
+  const src = doc.dataSources.find((d) => d.name === name);
+  if (!src) return { status: "error", rows: [] };
+  const forced = sim.dataForce[name];
+  if (forced === "loading") return { status: "loading", rows: [] };
+  if (forced === "error" || !sim.device.online) return { status: "error", rows: [] };
+  if (forced === "empty" || src.sample.length === 0) return { status: "empty", rows: [] };
+  return { status: "ready", rows: src.sample };
+}
+
+/** Forces (or with null, releases) a data source's state for testing the screen around it. */
+export function setDataForce(sim: Sim, name: string, force: DataForce | null): Sim {
+  const dataForce = { ...sim.dataForce };
+  if (force) dataForce[name] = force;
+  else delete dataForce[name];
+  return say({ ...sim, dataForce }, `${name}: ${force ? `forced ${force}` : "back to normal"}`);
 }
 
 const MAX_LOG = 50;
@@ -71,6 +103,7 @@ export function createSim(doc: Project, device: Device = DEFAULT_DEVICE): Sim {
     prompt: null,
     drawerOpen: false,
     device: { ...device },
+    dataForce: {},
     log: [],
   };
   if (!start) return sim;
@@ -156,7 +189,15 @@ export function liveVars(
   const route = screen
     ? routeVars(screen.route).map((v) => ({ ...v, initial: frame?.args[v.name.slice(6)] ?? "" }))
     : [];
-  return [...state, ...route];
+  const data = doc.dataSources.flatMap((d) => {
+    const st = dataState(doc, sim, d.name);
+    return dataVars(d.name, {
+      loading: st.status === "loading",
+      error: st.status === "error",
+      count: st.rows.length,
+    });
+  });
+  return [...state, ...route, ...data];
 }
 
 /** Values of the list row an event came from, keyed by field name. */
@@ -233,6 +274,20 @@ function run(doc: Project, sim: Sim, a: Action, where: string, item: ItemValues 
       return canGoBack(sim)
         ? say({ ...sim, stack: sim.stack.slice(0, -1) }, "← back")
         : say(sim, "← back (already at the first screen)");
+    case "fetch": {
+      const src = doc.dataSources.find((d) => d.name === a.source);
+      if (!src) return say(sim, `${where}: fetch of unknown data source ${a.source || "(none)"}`);
+      const st = dataState(doc, sim, src.name);
+      let next = say(
+        sim,
+        `fetch ${src.method} ${src.baseUrl}${src.path}: ${st.status === "ready" ? `${st.rows.length} rows` : st.status}`,
+      );
+      // A request that never finishes runs neither follow-up.
+      if (st.status === "loading") return next;
+      for (const f of st.status === "error" ? (a.onError ?? []) : (a.onSuccess ?? []))
+        next = run(doc, next, f, `${where} fetch`, item);
+      return next;
+    }
     case "requestPermission": {
       const id = a.capability as Capability["id"];
       const cap = doc.capabilities.find((c) => c.id === id);

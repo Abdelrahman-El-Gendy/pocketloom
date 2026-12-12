@@ -8,7 +8,12 @@ const KINDS: { value: Action["type"]; label: string }[] = [
   { value: "goBack", label: "Go back" },
   { value: "setState", label: "Set variable" },
   { value: "requestPermission", label: "Ask for permission" },
+  { value: "fetch", label: "Fetch data" },
 ];
+
+/** What a fetch can run afterwards: everything but another fetch. */
+type FollowUp = NonNullable<Extract<Action, { type: "fetch" }>["onSuccess"]>[number];
+const isFollowUp = (a: Action): a is FollowUp => a.type !== "fetch";
 
 /** A valid starting action of `kind`: first screen, first variable, first enabled capability. */
 export function makeAction(kind: Action["type"], doc: Project): Action {
@@ -19,6 +24,8 @@ export function makeAction(kind: Action["type"], doc: Project): Action {
       return { type: "goBack" };
     case "setState":
       return { type: "setState", variable: doc.state[0]?.name ?? "", value: "" };
+    case "fetch":
+      return { type: "fetch", source: doc.dataSources[0]?.name ?? "" };
     case "requestPermission":
       return {
         type: "requestPermission",
@@ -72,11 +79,16 @@ function ActionRow({
   onChange,
   onRemove,
   n,
+  label = `Action ${n}`,
+  nested = false,
 }: {
   action: Action;
   onChange: (a: Action) => void;
   onRemove: () => void;
   n: number;
+  /** Prefix of the accessible names, so nested rows stay distinguishable. */
+  label?: string;
+  nested?: boolean;
 }) {
   const doc = useEditor((s) => s.doc);
   const caps = doc.capabilities.filter((c) => c.enabled);
@@ -87,11 +99,11 @@ function ActionRow({
       <div className="action-head">
         <select
           className="pl-input"
-          aria-label={`Action ${n} type`}
+          aria-label={`${label} type`}
           value={action.type}
           onChange={(e) => switchKind(e.target.value as Action["type"])}
         >
-          {KINDS.map((k) => (
+          {KINDS.filter((k) => !nested || k.value !== "fetch").map((k) => (
             <option key={k.value} value={k.value}>
               {k.label}
             </option>
@@ -100,7 +112,7 @@ function ActionRow({
         <button
           type="button"
           className="pl-btn pl-icon-btn"
-          aria-label={`Remove action ${n}`}
+          aria-label={`Remove ${label.toLowerCase()}`}
           onClick={onRemove}
         >
           ✕
@@ -110,7 +122,7 @@ function ActionRow({
         <>
           <select
             className="pl-input"
-            aria-label={`Action ${n} screen`}
+            aria-label={`${label} screen`}
             value={action.to}
             onChange={(e) => onChange({ type: "navigate", to: e.target.value })}
           >
@@ -126,7 +138,7 @@ function ActionRow({
           {routeParams(doc.screens.find((s) => s.id === action.to)?.route ?? "").map((p) => (
             <ExprInput
               key={p}
-              label={`Action ${n} :${p}`}
+              label={`${label} :${p}`}
               value={action.args?.[p] ?? ""}
               expect="string"
               onCommit={(v) => {
@@ -150,7 +162,7 @@ function ActionRow({
           <>
             <select
               className="pl-input"
-              aria-label={`Action ${n} variable`}
+              aria-label={`${label} variable`}
               value={action.variable}
               onChange={(e) => onChange({ ...action, variable: e.target.value })}
             >
@@ -164,11 +176,45 @@ function ActionRow({
               ))}
             </select>
             <ExprInput
-              label={`Action ${n} value`}
+              label={`${label} value`}
               value={action.value}
               expect={doc.state.find((v) => v.name === action.variable)?.type}
               onCommit={(v) => onChange({ ...action, value: v })}
             />
+          </>
+        ))}
+      {action.type === "fetch" &&
+        (doc.dataSources.length === 0 ? (
+          <span className="muted">Add a REST data source in the Data tab first.</span>
+        ) : (
+          <>
+            <select
+              className="pl-input"
+              aria-label={`${label} data source`}
+              value={action.source}
+              onChange={(e) => onChange({ ...action, source: e.target.value })}
+            >
+              {!doc.dataSources.some((d) => d.name === action.source) && (
+                <option value={action.source}>{action.source || "(choose)"}</option>
+              )}
+              {doc.dataSources.map((d) => (
+                <option key={d.id} value={d.name}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+            {(["onSuccess", "onError"] as const).map((k) => (
+              <FollowUps
+                key={k}
+                title={k === "onSuccess" ? "On success" : "On error"}
+                label={`${label} ${k === "onSuccess" ? "success" : "error"}`}
+                actions={action[k] ?? []}
+                onChange={(next) => {
+                  const { [k]: _drop, ...rest } = action;
+                  onChange(next.length ? { ...rest, [k]: next } : rest);
+                }}
+              />
+            ))}
           </>
         ))}
       {action.type === "requestPermission" &&
@@ -177,7 +223,7 @@ function ActionRow({
         ) : (
           <select
             className="pl-input"
-            aria-label={`Action ${n} capability`}
+            aria-label={`${label} capability`}
             value={action.capability}
             onChange={(e) => onChange({ type: "requestPermission", capability: e.target.value })}
           >
@@ -192,6 +238,57 @@ function ActionRow({
           </select>
         ))}
     </li>
+  );
+}
+
+/** The actions a fetch runs after it succeeds or fails. */
+function FollowUps({
+  title,
+  label,
+  actions,
+  onChange,
+}: {
+  title: string;
+  label: string;
+  actions: FollowUp[];
+  onChange: (next: FollowUp[]) => void;
+}) {
+  const doc = useEditor((s) => s.doc);
+  return (
+    <fieldset className="action-follow">
+      <legend>{title}</legend>
+      <ol className="action-list">
+        {actions.map((a, i) => (
+          <ActionRow
+            // biome-ignore lint/suspicious/noArrayIndexKey: actions have no id; order is the identity
+            key={i}
+            n={i + 1}
+            nested
+            label={`${label} ${i + 1}`}
+            action={a}
+            onChange={(x) => isFollowUp(x) && onChange(actions.map((y, j) => (j === i ? x : y)))}
+            onRemove={() => onChange(actions.filter((_, j) => j !== i))}
+          />
+        ))}
+      </ol>
+      <select
+        className="pl-input"
+        aria-label={`Add action to ${label}`}
+        value=""
+        onChange={(e) => {
+          const k = e.target.value as Action["type"];
+          const a = k ? makeAction(k, doc) : null;
+          if (a && isFollowUp(a)) onChange([...actions, a]);
+        }}
+      >
+        <option value="">+ Add action…</option>
+        {KINDS.filter((k) => k.value !== "fetch").map((k) => (
+          <option key={k.value} value={k.value}>
+            {k.label}
+          </option>
+        ))}
+      </select>
+    </fieldset>
   );
 }
 

@@ -1,6 +1,7 @@
 import {
   bindingSource,
   check,
+  dataVars,
   isBinding,
   itemVars,
   RESERVED_NAMES,
@@ -14,9 +15,11 @@ import {
   type Collection,
   capabilityInfo,
   collectionProblem,
+  dataSourceProblem,
   type PpmNode,
   type Project,
   routeShape,
+  rowSets,
 } from "@pocketloom/ppm";
 
 export type Issue = {
@@ -61,12 +64,16 @@ function walkScoped(
     );
   });
 }
+/** The actions of a list plus whatever its fetches run afterwards. */
+const withFollowUps = (acts: readonly Action[]): Action[] =>
+  acts.flatMap((a) =>
+    a.type === "fetch" ? [a, ...(a.onSuccess ?? []), ...(a.onError ?? [])] : [a],
+  );
+
 function navTargets(n: PpmNode): string[] {
   const t: string[] = [];
-  const add = (a: Action) => {
-    if (a.type === "navigate") t.push(a.to);
-  };
-  for (const as of Object.values(n.events)) for (const a of as) add(a);
+  for (const as of Object.values(n.events))
+    for (const a of withFollowUps(as)) if (a.type === "navigate") t.push(a.to);
   return t;
 }
 
@@ -104,8 +111,14 @@ function lintState(doc: Project, issues: Issue[]) {
   }
   for (const s of doc.screens) {
     // Inside a screen, its route parameters are readable as $route.<name>.
-    const scope = [...doc.state, ...routeVars(s.route)];
-    walkScoped(s.root, scope, doc.collections, (n, scope) => {
+    const scope = [
+      ...doc.state,
+      ...routeVars(s.route),
+      ...doc.dataSources.flatMap((d) =>
+        dataVars(d.name, { loading: false, error: false, count: 0 }),
+      ),
+    ];
+    walkScoped(s.root, scope, rowSets(doc), (n, scope) => {
       const at = { screenId: s.id, nodeId: n.id };
       for (const [key, val] of Object.entries(n.props)) {
         if (!isBinding(val)) continue;
@@ -121,7 +134,24 @@ function lintState(doc: Project, issues: Issue[]) {
           });
       }
       for (const [ev, acts] of Object.entries(n.events))
-        for (const a of acts) {
+        for (const a of withFollowUps(acts)) {
+          if (a.type === "fetch") {
+            if (!doc.dataSources.some((d) => d.name === a.source))
+              issues.push({
+                rule: "unknown-data-source",
+                severity: "error",
+                message: `${n.name}.${ev} fetches ${a.source || "(none)"}, which is not a data source`,
+                ...at,
+              });
+            else if (!a.onError?.length)
+              issues.push({
+                rule: "fetch-no-error-handling",
+                severity: "warning",
+                message: `${n.name}.${ev} fetches ${a.source} but does nothing when it fails`,
+                ...at,
+              });
+            continue;
+          }
           if (a.type === "navigate" && !screenIds.has(a.to))
             issues.push({
               rule: "unknown-screen",
@@ -227,15 +257,45 @@ function lintCollections(doc: Project, issues: Issue[]) {
         message: `${c.name}: ${problem}`,
       });
   }
+  for (const d of doc.dataSources) {
+    const problem = dataSourceProblem(d, doc);
+    if (problem)
+      issues.push({
+        rule: "invalid-data-source",
+        severity: "error",
+        message: `${d.name}: ${problem}`,
+      });
+    else if (!d.baseUrl)
+      issues.push({
+        rule: "data-source-no-url",
+        severity: "warning",
+        message: `${d.name} has no base URL, so the generated app cannot call it`,
+      });
+    else if (/^http:\/\//i.test(d.baseUrl))
+      issues.push({
+        rule: "data-source-cleartext",
+        severity: "warning",
+        message: `${d.name} uses http://: phones block plain HTTP by default. Use https://`,
+      });
+    if (d.fields.length === 0)
+      issues.push({
+        rule: "data-source-no-fields",
+        severity: "warning",
+        message: `${d.name} has no fields: paste a sample response on the Data tab`,
+      });
+  }
   for (const s of doc.screens)
     walk(s.root, (n) => {
       if (n.type !== "List" || typeof n.props.source !== "string" || !n.props.source) return;
       const at = { screenId: s.id, nodeId: n.id };
-      if (!doc.collections.some((c) => c.name === n.props.source)) {
+      if (
+        !doc.collections.some((c) => c.name === n.props.source) &&
+        !doc.dataSources.some((d) => d.name === n.props.source)
+      ) {
         issues.push({
           rule: "unknown-collection",
           severity: "error",
-          message: `${n.name} reads ${String(n.props.source)}, which is not a collection`,
+          message: `${n.name} reads ${String(n.props.source)}, which is neither a collection nor a data source`,
           ...at,
         });
         return;

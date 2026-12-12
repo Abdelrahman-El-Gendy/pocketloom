@@ -5,6 +5,7 @@ import {
   type PpmNode,
   type Project,
   resolveTheme,
+  rowSets,
   type Screen,
   type ThemeMode,
 } from "@pocketloom/ppm";
@@ -46,6 +47,11 @@ export interface RenderCtx {
   mode?: ThemeMode;
   /** Mock data sets: a `List` whose `source` names one repeats its first child once per row. */
   collections?: readonly Collection[];
+  /**
+   * What each REST data source is doing right now (the simulator sets it). A `List` bound to one that is
+   * not `ready` shows that state instead of rows; absent (the editor canvas) it shows the sample rows.
+   */
+  dataStatus?: Readonly<Record<string, "loading" | "error" | "empty" | "ready">>;
   /** Where a drag would land: highlights the container and shows an insertion line. */
   drop?: { parentId: string; index: number } | null;
 }
@@ -85,6 +91,17 @@ function listItems(node: PpmNode, ctx: RenderCtx): ReactNode[] {
     ));
   const tpl = node.children[0];
   if (!tpl) return [];
+  const status = ctx.dataStatus?.[source];
+  if (status && status !== "ready")
+    return [
+      <li key="state" data-testid={`list-${status}`} role={status === "error" ? "alert" : "status"}>
+        {status === "loading"
+          ? "Loading…"
+          : status === "error"
+            ? "Could not load the data"
+            : "Nothing here yet"}
+      </li>,
+    ];
   const outer = (ctx.vars ?? []).filter((v) => !isItemVar(v.name));
   const rows = col.rows.length ? col.rows : ctx.editing ? [{}] : [];
   return rows.map((row, i) => (
@@ -415,7 +432,7 @@ export function DeviceFrame({
 
 type ScreenProps = {
   screen: Screen;
-  doc: Pick<Project, "theme"> & Partial<Pick<Project, "state" | "collections">>;
+  doc: Pick<Project, "theme"> & Partial<Pick<Project, "state" | "collections" | "dataSources">>;
   ctx: Partial<RenderCtx>;
 };
 
@@ -428,7 +445,13 @@ export function ScreenBody({ screen, doc, ctx }: ScreenProps) {
     ...(ctx.onEvent ? { onEvent: ctx.onEvent } : {}),
     ...(ctx.editing ? { editing: true } : {}),
     drop: ctx.drop ?? null,
-    collections: ctx.collections ?? doc.collections ?? [],
+    collections:
+      ctx.collections ??
+      rowSets({
+        collections: doc.collections ?? [],
+        ...(doc.dataSources ? { dataSources: doc.dataSources } : {}),
+      }),
+    ...(ctx.dataStatus ? { dataStatus: ctx.dataStatus } : {}),
     vars: ctx.vars ?? [...(doc.state ?? []), ...routeVars(screen.route)],
   };
   return (

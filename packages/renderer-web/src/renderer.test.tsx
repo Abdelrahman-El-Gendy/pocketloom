@@ -1,5 +1,5 @@
-import { fitly, fitlyStateful } from "@pocketloom/ppm";
-import { render, screen } from "@testing-library/react";
+import { fitly, fitlyRest, fitlyStateful } from "@pocketloom/ppm";
+import { cleanup, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ScreenView } from "./index";
 
@@ -158,5 +158,27 @@ describe("typography, spacing and elevation tokens", () => {
     const { container } = render(<ScreenView screen={fitly.screens[0]!} doc={fitly} ctx={{}} />);
     const root = container.querySelector("[data-node-id]")!.parentElement as HTMLElement;
     expect(root.style.getPropertyValue("--ppm-font")).toBe("");
+  });
+});
+
+describe("lists with a REST data source", () => {
+  const doc = fitlyRest;
+  const stats = doc.screens.find((s) => s.id === "scr_stats")!;
+  const show = (ctx: object) => render(<ScreenView screen={stats} doc={doc} ctx={ctx} />);
+  it("shows the sample rows in the editor and when ready", () => {
+    show({ editing: true });
+    expect(screen.getAllByText(/Leanne Graham/).length).toBeGreaterThan(0);
+    cleanup();
+    show({ dataStatus: { members: "ready" } });
+    expect(screen.getByText("Ervin Howell · ervin@example.com")).toBeTruthy();
+  });
+  it.each([
+    ["loading", "Loading…"],
+    ["error", "Could not load the data"],
+    ["empty", "Nothing here yet"],
+  ] as const)("shows the %s state instead of rows", (status, text) => {
+    const { container } = show({ dataStatus: { members: status } });
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(container.textContent).not.toContain("Leanne");
   });
 });

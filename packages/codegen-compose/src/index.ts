@@ -7,11 +7,14 @@ import {
   type VFS,
 } from "@pocketloom/codegen-core";
 import { getSpec } from "@pocketloom/component-specs";
-import { isItemVar, itemVars, routeParams, routeVars } from "@pocketloom/expression";
+import { dataVars, isItemVar, itemVars, routeParams, routeVars } from "@pocketloom/expression";
 import {
   type Action,
   capabilityInfo,
+  type DataSource,
+  dataSourceUrl,
   hostProblem,
+  PLACEHOLDER_IN_VALUE,
   type PpmNode,
   type Project,
   resolveTheme,
@@ -25,6 +28,9 @@ export const VERSIONS = {
   kotlin: "2.4.21",
   compose: "1.12.2",
   activity: "1.12.0",
+  ktor: "3.6.2",
+  serialization: "1.13.0",
+  coroutines: "1.11.0",
 } as const;
 
 const asStr = (v: unknown, d = "") =>
@@ -63,6 +69,11 @@ function action(a: Action, ctx: Ctx): string {
       if (!v) return "// setState: unknown variable";
       const c = compile(a.value, ctx.doc, v.type);
       return c.ok ? `AppState.${v.name} = ${c.expr.code}` : `// setState ${v.name}: invalid value`;
+    }
+    case "fetch": {
+      const src = ctx.doc.dataSources.find((d) => d.name === a.source);
+      if (!src) return "// fetch: unknown data source";
+      return `Data.fetch${pascal(src.name)}(${lambda(a.onSuccess, ctx)}, ${lambda(a.onError, ctx)})`;
     }
     case "requestPermission":
       return `Permissions.request(${kotlinString(a.capability.replace(/[^a-z]/g, ""))})`;
@@ -111,6 +122,30 @@ function node(n: PpmNode, ind: string, ctx: Ctx, isRoot = false): string[] {
       const source = typeof p.source === "string" ? p.source : "";
       const col = source ? ctx.doc.collections.find((c) => c.name === source) : undefined;
       const tpl = n.children[0];
+      const ds = source && !col ? ctx.doc.dataSources.find((d) => d.name === source) : undefined;
+      if (ds && tpl) {
+        // A REST source: load when the list first shows, then draw loading, error, empty or the rows.
+        const inner: Ctx = {
+          ...ctx,
+          doc: {
+            ...ctx.doc,
+            state: [...ctx.doc.state.filter((v) => !isItemVar(v.name)), ...itemVars(ds.fields)],
+          },
+        };
+        const st = `Data.${ds.name}`;
+        return [
+          `${ind}LaunchedEffect(Unit) { Data.load${pascal(ds.name)}() }`,
+          `${ind}when (val state = ${st}) {`,
+          `${i2}is UiState.Loading -> Text("Loading…")`,
+          `${i2}is UiState.Error -> Text("Could not load: " + state.message)`,
+          `${i2}is UiState.Success -> if (state.rows.isEmpty()) Text("Nothing here yet") else LazyColumn(verticalArrangement = Arrangement.spacedBy(${gap}.dp)) {`,
+          `${i2}    items(state.rows) { item ->`,
+          ...node(tpl, `${i2}        `, inner),
+          `${i2}    }`,
+          `${i2}}`,
+          `${ind}}`,
+        ];
+      }
       if (col && tpl) {
         // One item per mock row; inside the template `$item.<field>` is the lambda's `item`.
         const inner: Ctx = {
@@ -213,6 +248,7 @@ function screenFiles(doc: Project, s: Screen, name: string, ctx0: Ctx, out: VFS,
       ...IMPORTS.map((i) => `import ${i}`),
       `import ${pkg}.AppState`,
       ...(doc.collections.length ? [`import ${pkg}.MockData`] : []),
+      ...(doc.dataSources.length ? [`import ${pkg}.Data`, `import ${pkg}.UiState`] : []),
       `import ${pkg}.Permissions`,
       `import ${pkg}.fmt`,
       `import ${pkg}.Navigator`,
@@ -257,6 +293,143 @@ function mockData(doc: Project, pkg: string): string {
       ),
       "    )",
     ]),
+    "}",
+  ].join("\n");
+}
+
+/** Header values ending in a `{{NAME}}` placeholder (after any literal prefix) read `BuildSecrets.NAME`. */
+const secretNames = (doc: Project): string[] => [
+  ...new Set(
+    doc.dataSources.flatMap((d) =>
+      Object.values(d.headers).flatMap((v) => PLACEHOLDER_IN_VALUE.exec(v)?.[2] ?? []),
+    ),
+  ),
+];
+const HEADER_OK = /^[A-Za-z0-9-]+$/;
+const IDENT_OK = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/** Empty placeholders for the keys a data source needs. The document never holds a key, and neither does this file in git. */
+function buildSecretsSource(doc: Project, pkg: string): string {
+  return [
+    `package ${pkg}`,
+    "",
+    "/**",
+    " * Keys and tokens the data sources send. Pocketloom never stores them: fill the values in locally and keep",
+    " * them out of version control (or load them from your build system instead).",
+    " */",
+    "object BuildSecrets {",
+    ...secretNames(doc).map((n) => `    const val ${n}: String = "" // TODO: set ${n}`),
+    "}",
+  ].join("\n");
+}
+
+/** Typed rows, a Ktor request per REST data source, and the loading, error and success states lists draw. */
+function dataSourcesSource(doc: Project, pkg: string): string {
+  const parse = (t: "string" | "number" | "boolean", key: string) =>
+    t === "string"
+      ? `(o[${kotlinString(key)}] as? JsonPrimitive)?.contentOrNull ?: ""`
+      : t === "number"
+        ? `(o[${kotlinString(key)}] as? JsonPrimitive)?.doubleOrNull ?: 0.0`
+        : `(o[${kotlinString(key)}] as? JsonPrimitive)?.booleanOrNull ?: false`;
+  const one = (d: DataSource): string[] => {
+    const P = pascal(d.name);
+    // Documents can bypass the commands, so names that are not plain identifiers are dropped here too.
+    const hdr = Object.entries(d.headers)
+      .filter(([k]) => HEADER_OK.test(k))
+      .map(([k, v]) => {
+        const m = PLACEHOLDER_IN_VALUE.exec(v);
+        return m
+          ? `        header(${kotlinString(k)}, ${m[1] ? `${kotlinString(m[1])} + ` : ""}BuildSecrets.${m[2]})`
+          : `        header(${kotlinString(k)}, ${kotlinString(v)})`;
+      });
+    const fields = d.fields.filter((f) => IDENT_OK.test(f.name));
+    const path = d.itemsPath ? d.itemsPath.split(".") : [];
+    return [
+      `data class ${P}Row(`,
+      ...fields.map((f) => `    val ${f.name}: ${kotlinType(f.type)},`),
+      ")",
+      "",
+      `private suspend fun request${P}(): List<${P}Row> {`,
+      `    val response = client.request(${kotlinString(dataSourceUrl(d))}) {`,
+      `        method = HttpMethod.${d.method === "POST" ? "Post" : "Get"}`,
+      ...hdr,
+      "    }",
+      '    if (!response.status.isSuccess()) error("HTTP " + response.status.value)',
+      "    val text = response.bodyAsText()",
+      `    ${path.length ? "var" : "val"} el: JsonElement = Json.parseToJsonElement(text)`,
+      ...path.map(
+        (k) =>
+          `    el = el.jsonObject[${kotlinString(k)}] ?: error(${kotlinString(`No ${k} in the response`)})`,
+      ),
+      "    return el.jsonArray.map { row ->",
+      "        val o = row as? JsonObject ?: JsonObject(emptyMap())",
+      `        ${P}Row(${fields.map((f) => `${f.name} = ${parse(f.type, f.name)}`).join(", ")})`,
+      "    }",
+      "}",
+      "",
+    ];
+  };
+  return [
+    `package ${pkg}`,
+    "",
+    "import androidx.compose.runtime.getValue",
+    "import androidx.compose.runtime.mutableStateOf",
+    "import androidx.compose.runtime.setValue",
+    "import io.ktor.client.HttpClient",
+    "import io.ktor.client.request.header",
+    "import io.ktor.client.request.request",
+    "import io.ktor.client.statement.bodyAsText",
+    "import io.ktor.http.HttpMethod",
+    "import io.ktor.http.isSuccess",
+    "import kotlinx.coroutines.CancellationException",
+    "import kotlinx.coroutines.CoroutineScope",
+    "import kotlinx.coroutines.Dispatchers",
+    "import kotlinx.coroutines.SupervisorJob",
+    "import kotlinx.coroutines.launch",
+    "import kotlinx.serialization.json.Json",
+    "import kotlinx.serialization.json.JsonElement",
+    "import kotlinx.serialization.json.booleanOrNull",
+    "import kotlinx.serialization.json.contentOrNull",
+    "import kotlinx.serialization.json.doubleOrNull",
+    "import kotlinx.serialization.json.JsonObject",
+    "import kotlinx.serialization.json.JsonPrimitive",
+    "import kotlinx.serialization.json.jsonArray",
+    "import kotlinx.serialization.json.jsonObject",
+    "",
+    "/** What a list bound to a data source shows: a spinner, the failure, or the rows (possibly none). */",
+    "sealed interface UiState<out T> {",
+    "    data object Loading : UiState<Nothing>",
+    "    data class Error(val message: String) : UiState<Nothing>",
+    "    data class Success<T>(val rows: List<T>) : UiState<T>",
+    "}",
+    "",
+    "private val client = HttpClient()",
+    "",
+    ...doc.dataSources.flatMap(one),
+    "/** One state holder and loader per data source. `fetch...` is what the Fetch action calls. */",
+    "object Data {",
+    "    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)",
+    ...doc.dataSources.flatMap((d) => {
+      const P = pascal(d.name);
+      return [
+        `    var ${d.name} by mutableStateOf<UiState<${P}Row>>(UiState.Loading)`,
+        `    suspend fun load${P}(): Boolean {`,
+        `        ${d.name} = UiState.Loading`,
+        "        return try {",
+        `            ${d.name} = UiState.Success(request${P}())`,
+        "            true",
+        "        } catch (e: CancellationException) {",
+        "            throw e",
+        "        } catch (e: Exception) {",
+        `            ${d.name} = UiState.Error(e.message ?: "request failed")`,
+        "            false",
+        "        }",
+        "    }",
+        `    fun fetch${P}(onSuccess: () -> Unit, onError: () -> Unit) {`,
+        `        scope.launch { if (load${P}()) onSuccess() else onError() }`,
+        "    }",
+      ];
+    }),
     "}",
   ].join("\n");
 }
@@ -898,6 +1071,10 @@ export const composeTarget: CodegenTarget = {
       ].join("\n"),
     );
     if (doc.collections.length) out.set(`${base}/MockData.kt`, mockData(doc, pkg));
+    if (doc.dataSources.length) {
+      out.set(`${base}/Data.kt`, dataSourcesSource(doc, pkg));
+      out.set(`${base}/BuildSecrets.kt`, buildSecretsSource(doc, pkg));
+    }
     out.set(
       `${base}/AppState.kt`,
       [
@@ -931,7 +1108,16 @@ export const composeTarget: CodegenTarget = {
         s,
         names.get(s.id)!,
         {
-          doc: { ...doc, state: [...doc.state, ...routeVars(s.route)] },
+          doc: {
+            ...doc,
+            state: [
+              ...doc.state,
+              ...routeVars(s.route),
+              ...doc.dataSources.flatMap((d) =>
+                dataVars(d.name, { loading: false, error: false, count: 0 }),
+              ),
+            ],
+          },
           routeOf,
           vmFields: [],
           used: new Set(),
@@ -1191,7 +1377,12 @@ export const composeTarget: CodegenTarget = {
 
     const perms = doc.capabilities.filter((c) => c.enabled);
     const manifestPerms = perms.flatMap((c) => capabilityInfo(c.id).android);
-    const manifestPermList = [...new Set(manifestPerms)];
+    const manifestPermList = [
+      ...new Set([
+        ...manifestPerms,
+        ...(doc.dataSources.length ? ["android.permission.INTERNET"] : []),
+      ]),
+    ];
     const hasTextField = doc.screens.some((sc) => containsType(sc.root, "TextField"));
     out.set(
       "androidApp/src/main/AndroidManifest.xml",
@@ -1342,9 +1533,25 @@ export const composeTarget: CodegenTarget = {
         `kotlin = "${VERSIONS.kotlin}"`,
         `compose = "${VERSIONS.compose}"`,
         `activity = "${VERSIONS.activity}"`,
+        ...(doc.dataSources.length
+          ? [
+              `ktor = "${VERSIONS.ktor}"`,
+              `serialization = "${VERSIONS.serialization}"`,
+              `coroutines = "${VERSIONS.coroutines}"`,
+            ]
+          : []),
         "",
         "[libraries]",
         'androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }',
+        ...(doc.dataSources.length
+          ? [
+              'ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }',
+              'ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }',
+              'ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }',
+              'serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }',
+              'coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }',
+            ]
+          : []),
         "",
         "[plugins]",
         'androidApplication = { id = "com.android.application", version.ref = "agp" }',
@@ -1373,7 +1580,20 @@ export const composeTarget: CodegenTarget = {
         "            implementation(compose.foundation)",
         "            implementation(compose.material3)",
         "            implementation(compose.ui)",
+        ...(doc.dataSources.length
+          ? [
+              "            implementation(libs.ktor.client.core)",
+              "            implementation(libs.serialization.json)",
+              "            implementation(libs.coroutines.core)",
+            ]
+          : []),
         "        }",
+        ...(doc.dataSources.length
+          ? [
+              "        androidMain.dependencies { implementation(libs.ktor.client.okhttp) }",
+              "        iosMain.dependencies { implementation(libs.ktor.client.darwin) }",
+            ]
+          : []),
         "    }",
         "}",
       ].join("\n"),

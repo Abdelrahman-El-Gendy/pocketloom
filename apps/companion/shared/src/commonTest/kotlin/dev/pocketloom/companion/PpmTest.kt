@@ -136,4 +136,14 @@ class PpmTest {
         assertEquals("stack", stack.navigation)
         assertEquals(emptyList(), stack.tabs)
     }
+
+    @Test fun modalPresentationIsParsedAndDefaultsToPush() {
+        val msg =
+            """{"type":"snapshot","rev":1,"doc":{"name":"A","navigation":{"type":"stack","startScreen":"s1","tabs":[]},
+            "screens":[{"id":"s1","name":"S1","route":"/s1","root":{"id":"r","type":"Column","name":"R","props":{},"events":{},"children":[]}},
+            {"id":"s2","name":"S2","route":"/s2","presentation":"modal","root":{"id":"r2","type":"Column","name":"R","props":{},"events":{},"children":[]}}]}}"""
+        val doc = assertNotNull(PpmInterpreter.parseMessage(msg)).doc
+        assertEquals("push", doc.screen("s1")?.presentation)
+        assertEquals("modal", doc.screen("s2")?.presentation)
+    }
 }

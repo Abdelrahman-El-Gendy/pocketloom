@@ -5,6 +5,7 @@ import {
   fitlyData,
   fitlyDrawer,
   fitlyFlow,
+  fitlyModal,
   fitlyStateful,
   RESERVED,
   THEME_PRESETS,
@@ -397,5 +398,32 @@ describe("drawer navigation", () => {
     const n = [...generate(composeTarget, d)].find(([k]) => k.endsWith("Navigation.kt"))![1];
     expect(n).not.toContain("ModalNavigationDrawer");
     expect(n).toContain("ScreenHost(navigator)");
+  });
+});
+
+describe("modal screens", () => {
+  const nav = (d = fitlyModal) =>
+    [...generate(composeTarget, d)].find(([k]) => k.endsWith("Navigation.kt"))![1];
+  it("draws a modal route as a bottom sheet over the screen beneath it", () => {
+    const n = nav();
+    expect(n).toContain('private val modalRoutes = setOf("/filters")');
+    expect(n).toContain("ModalBottomSheet(onDismissRequest = { navigator.back() })");
+    expect(n).toContain("TabScaffold(navigator) { ScreenHost(base, navigator) }");
+    // Each screen reads route params from its own stack entry, even under a modal.
+    expect(n).toContain("fun at(entry: Entry): Navigator = Navigator(stack, entry)");
+    expect(n).toMatchSnapshot();
+  });
+  it("projects without a modal generate the simple navigator", () => {
+    const n = nav(fitlyFlow);
+    expect(n).not.toContain("ModalBottomSheet");
+    expect(n).toContain("class Navigator(start: String) {");
+    expect(n).toContain("TabScaffold(navigator) { ScreenHost(navigator) }");
+  });
+  it("works without tabs or a drawer", () => {
+    const d = structuredClone(fitly);
+    d.screens[1]!.presentation = "modal";
+    const n = nav(d);
+    expect(n).toContain("ScreenHost(base, navigator)");
+    expect(n).not.toContain("TabScaffold(navigator)");
   });
 });

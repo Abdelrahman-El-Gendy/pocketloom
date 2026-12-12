@@ -395,6 +395,48 @@ function iosFiles(doc: Project, pkg: string, out: VFS) {
 const tabbed = (doc: Project): boolean =>
   doc.navigation.type === "tabs" && doc.navigation.tabs.length >= 2;
 
+/** Any screen that opens as a sheet over the one beneath it. */
+const hasModal = (doc: Project): boolean => doc.screens.some((s) => s.presentation === "modal");
+
+/** The navigation host when some screens are modal: a modal route is drawn as a bottom sheet over the previous entry. */
+function modalHostSource(
+  doc: Project,
+  names: Map<string, string>,
+  tabs: boolean,
+  drawer: boolean,
+): string[] {
+  const modalRoutes = doc.screens
+    .filter((s) => s.presentation === "modal")
+    .map((s) => kotlinString(s.route));
+  const wrap = tabs ? "TabScaffold" : drawer ? "DrawerScaffold" : "";
+  return [
+    `private val modalRoutes = setOf(${modalRoutes.join(", ")})`,
+    "",
+    "@OptIn(ExperimentalMaterial3Api::class)",
+    "@Composable",
+    "fun AppNavHost(navigator: Navigator) {",
+    "    val top = navigator.stack.last()",
+    "    val isModal = top.route in modalRoutes && navigator.stack.size > 1",
+    "    val base = if (isModal) navigator.stack[navigator.stack.size - 2] else top",
+    ...(wrap
+      ? [`    ${wrap}(navigator) { ScreenHost(base, navigator) }`]
+      : ["    ScreenHost(base, navigator)"]),
+    "    if (isModal) {",
+    "        ModalBottomSheet(onDismissRequest = { navigator.back() }) { ScreenHost(top, navigator) }",
+    "    }",
+    "}",
+    "",
+    "@Composable",
+    "private fun ScreenHost(entry: Navigator.Entry, navigator: Navigator) {",
+    "    val nav = navigator.at(entry)",
+    "    when (entry.route) {",
+    ...doc.screens.map((s) => `        ${kotlinString(s.route)} -> ${names.get(s.id)}Screen(nav)`),
+    "        else -> {}",
+    "    }",
+    "}",
+  ];
+}
+
 /** Same rule for the side menu: drawer navigation with at least two destinations. */
 const drawered = (doc: Project): boolean =>
   doc.navigation.type === "drawer" && doc.navigation.tabs.length >= 2;
@@ -738,6 +780,13 @@ export const composeTarget: CodegenTarget = {
         `package ${pkg}`,
         "",
         "import androidx.compose.runtime.*",
+        ...(hasModal(doc)
+          ? [
+              "import androidx.compose.runtime.snapshots.SnapshotStateList",
+              "import androidx.compose.material3.ExperimentalMaterial3Api",
+              "import androidx.compose.material3.ModalBottomSheet",
+            ]
+          : []),
         ...(drawered(doc)
           ? [
               "import androidx.compose.foundation.layout.Box",
@@ -782,36 +831,58 @@ export const composeTarget: CodegenTarget = {
           : []),
         ...doc.screens.map((s) => `import ${pkg}.screens.${names.get(s.id)}Screen`),
         "",
-        "class Navigator(start: String) {",
-        "    class Entry(val route: String, val args: Map<String, String> = emptyMap())",
-        "    val stack = mutableStateListOf(Entry(start))",
-        "    val route: String get() = stack.last().route",
-        '    fun arg(name: String): String = stack.last().args[name] ?: ""',
-        "    fun navigate(route: String, args: Map<String, String> = emptyMap()) { stack.add(Entry(route, args)) }",
-        "    fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }",
-        "    /** Switches tab: tabs are roots, so the back stack restarts there. */",
-        "    fun selectTab(route: String) { stack.clear(); stack.add(Entry(route)) }",
-        "}",
-        "",
+        ...(hasModal(doc)
+          ? [
+              "class Navigator private constructor(val stack: SnapshotStateList<Entry>, private val pinned: Entry?) {",
+              "    class Entry(val route: String, val args: Map<String, String> = emptyMap())",
+              "    constructor(start: String) : this(mutableStateListOf(Entry(start)), null)",
+              "    val route: String get() = stack.last().route",
+              '    fun arg(name: String): String = (pinned ?: stack.last()).args[name] ?: ""',
+              "    fun navigate(route: String, args: Map<String, String> = emptyMap()) { stack.add(Entry(route, args)) }",
+              "    fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }",
+              "    /** Switches tab: tabs are roots, so the back stack restarts there. */",
+              "    fun selectTab(route: String) { stack.clear(); stack.add(Entry(route)) }",
+              "    /** The same stack, with params read from [entry]: for a screen drawn beneath a modal sheet. */",
+              "    fun at(entry: Entry): Navigator = Navigator(stack, entry)",
+              "}",
+              "",
+            ]
+          : [
+              "class Navigator(start: String) {",
+              "    class Entry(val route: String, val args: Map<String, String> = emptyMap())",
+              "    val stack = mutableStateListOf(Entry(start))",
+              "    val route: String get() = stack.last().route",
+              '    fun arg(name: String): String = stack.last().args[name] ?: ""',
+              "    fun navigate(route: String, args: Map<String, String> = emptyMap()) { stack.add(Entry(route, args)) }",
+              "    fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }",
+              "    /** Switches tab: tabs are roots, so the back stack restarts there. */",
+              "    fun selectTab(route: String) { stack.clear(); stack.add(Entry(route)) }",
+              "}",
+              "",
+            ]),
         ...tabsSource(doc, names),
-        "@Composable",
-        "fun AppNavHost(navigator: Navigator) {",
-        ...(tabbed(doc)
-          ? ["    TabScaffold(navigator) { ScreenHost(navigator) }"]
-          : drawered(doc)
-            ? ["    DrawerScaffold(navigator) { ScreenHost(navigator) }"]
-            : ["    ScreenHost(navigator)"]),
-        "}",
-        "",
-        "@Composable",
-        "private fun ScreenHost(navigator: Navigator) {",
-        "    when (navigator.route) {",
-        ...doc.screens.map(
-          (s) => `        ${kotlinString(s.route)} -> ${names.get(s.id)}Screen(navigator)`,
-        ),
-        "        else -> {}",
-        "    }",
-        "}",
+        ...(hasModal(doc)
+          ? modalHostSource(doc, names, tabbed(doc), drawered(doc))
+          : [
+              "@Composable",
+              "fun AppNavHost(navigator: Navigator) {",
+              ...(tabbed(doc)
+                ? ["    TabScaffold(navigator) { ScreenHost(navigator) }"]
+                : drawered(doc)
+                  ? ["    DrawerScaffold(navigator) { ScreenHost(navigator) }"]
+                  : ["    ScreenHost(navigator)"]),
+              "}",
+              "",
+              "@Composable",
+              "private fun ScreenHost(navigator: Navigator) {",
+              "    when (navigator.route) {",
+              ...doc.screens.map(
+                (s) => `        ${kotlinString(s.route)} -> ${names.get(s.id)}Screen(navigator)`,
+              ),
+              "        else -> {}",
+              "    }",
+              "}",
+            ]),
       ].join("\n"),
     );
     const light = resolveTheme(doc.theme.tokens, "light");

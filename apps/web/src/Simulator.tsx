@@ -1,4 +1,4 @@
-import { ScreenView, themeVars } from "@pocketloom/renderer-web";
+import { ScreenBody, ScreenView, themeVars } from "@pocketloom/renderer-web";
 import {
   answerPrompt,
   back,
@@ -7,6 +7,7 @@ import {
   currentFrame,
   dispatch,
   drawerMenu,
+  layers,
   liveVars,
   type Sim,
   selectTab,
@@ -26,8 +27,17 @@ export function Simulator() {
   useEffect(() => setSim((s) => createSim(doc, s.device)), [doc]);
 
   const frame = currentFrame(sim);
-  const screen = doc.screens.find((s) => s.id === frame?.screenId);
-  const vars = useMemo(() => liveVars(doc, sim), [doc, sim]);
+  const lay = layers(doc, sim);
+  // With a modal open the screen beneath it stays on the phone and the modal is a sheet over it.
+  const screen = doc.screens.find((s) => s.id === lay.base?.screenId);
+  const sheet = lay.modal ? doc.screens.find((s) => s.id === lay.modal?.screenId) : undefined;
+  const vars = useMemo(() => liveVars(doc, sim, lay.base), [doc, sim, lay.base]);
+  const sheetVars = useMemo(
+    () => (lay.modal ? liveVars(doc, sim, lay.modal) : []),
+    [doc, sim, lay.modal],
+  );
+  const onEvent = (id: string, event: string, item?: Parameters<typeof dispatch>[4]) =>
+    setSim((s) => dispatch(doc, s, id, event, item));
   const tabs = tabBar(doc, sim);
   const menu = drawerMenu(doc, sim);
   if (!screen) return <p className="muted">This project has no screens.</p>;
@@ -85,10 +95,24 @@ export function Simulator() {
             ctx={{
               mode,
               vars,
-              onEvent: (id, event, item) => setSim((s) => dispatch(doc, s, id, event, item)),
+              onEvent,
             }}
             {...(footer ? { footer } : {})}
           />
+          {sheet && (
+            <div className="sim-scrim sim-sheet-scrim">
+              <button
+                type="button"
+                className="sim-drawer-close"
+                aria-label="Dismiss"
+                data-testid="sim-sheet-dismiss"
+                onClick={() => setSim(back)}
+              />
+              <section className="sim-sheet" aria-label={sheet.name} data-testid="sim-sheet">
+                <ScreenBody screen={sheet} doc={doc} ctx={{ mode, vars: sheetVars, onEvent }} />
+              </section>
+            </div>
+          )}
           {menu && !menu.open && (
             <button
               type="button"

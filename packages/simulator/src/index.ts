@@ -73,8 +73,12 @@ export const currentFrame = (sim: Sim): Frame | undefined => sim.stack[sim.stack
 export const canGoBack = (sim: Sim): boolean => sim.stack.length > 1;
 
 /** The variables an expression on the current screen can read, with their live values. */
-export function liveVars(doc: Project, sim: Sim): StateVar[] {
-  const frame = currentFrame(sim);
+export function liveVars(
+  doc: Project,
+  sim: Sim,
+  at: Frame | undefined = currentFrame(sim),
+): StateVar[] {
+  const frame = at;
   const screen = doc.screens.find((s) => s.id === frame?.screenId);
   const state: StateVar[] = doc.state.map((v) => ({
     ...v,
@@ -232,6 +236,20 @@ export function tabBar(
     label: t.label || doc.screens.find((s) => s.id === t.screenId)?.name || "",
     active: t.screenId === top,
   }));
+}
+
+/**
+ * What is on screen: the top screen, or, when it is a modal, the screen beneath it with the modal as a
+ * sheet over it. `base` is always a full-window screen frame.
+ */
+export function layers(doc: Project, sim: Sim): { base: Frame | undefined; modal: Frame | null } {
+  const top = currentFrame(sim);
+  const isModal = (f: Frame | undefined) =>
+    doc.screens.find((s) => s.id === f?.screenId)?.presentation === "modal";
+  if (top && isModal(top) && sim.stack.length > 1) {
+    return { base: sim.stack[sim.stack.length - 2], modal: top };
+  }
+  return { base: top, modal: null };
 }
 
 /** The side menu, in drawer mode with at least two destinations, while one of them is on top. */

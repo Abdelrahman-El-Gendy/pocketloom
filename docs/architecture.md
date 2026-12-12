@@ -87,3 +87,4 @@ Web 5173, server 8081, Postgres 5432, Redis 6379. If 8081 is taken locally, star
 | [0015](adr/0015-simulator-device-panel.md)        | Simulator device panel              |
 | [0016](adr/0016-ios-liquid-glass-tab-bar.md)      | iOS Liquid Glass tab bar            |
 | [0017](adr/0017-drawer-navigation.md)             | Drawer navigation                   |
+| [0018](adr/0018-modal-screens.md)                 | Modal screens                       |

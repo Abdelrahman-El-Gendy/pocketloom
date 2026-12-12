@@ -64,6 +64,8 @@ internal data class PpmScreen(
     val name: String,
     val route: String,
     val root: PpmNode,
+    /** `modal` opens as a sheet over the screen beneath it; anything else fills the window. */
+    val presentation: String = "push",
 )
 
 internal data class PpmVar(
@@ -236,6 +238,7 @@ internal object PpmInterpreter {
             id = o.str("id"),
             name = o.str("name"),
             route = o.str("route"),
+            presentation = o["presentation"]?.jsonPrimitive?.contentOrNull ?: "push",
             root = parseNode(o["root"]!!.jsonObject),
         )
 

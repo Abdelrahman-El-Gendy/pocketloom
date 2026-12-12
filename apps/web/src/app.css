@@ -1004,3 +1004,17 @@ a.btn-link {
   background: none;
   cursor: pointer;
 }
+
+/* Simulator modal sheet */
+.sim-sheet-scrim {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+}
+.sim-sheet {
+  max-height: 70%;
+  overflow: auto;
+  border-radius: var(--r-4) var(--r-4) 0 0;
+  background: var(--ppm-background, #fff);
+}

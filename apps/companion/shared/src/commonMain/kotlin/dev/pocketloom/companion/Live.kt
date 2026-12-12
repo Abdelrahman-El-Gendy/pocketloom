@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationBar
@@ -39,6 +41,7 @@ import kotlinx.coroutines.launch
 
 internal const val TAG_TABBAR = "tab-bar"
 internal const val TAG_MENU = "drawer-menu"
+internal const val TAG_SHEET = "modal-sheet"
 internal const val TAG_PERMISSION = "permission-dialog"
 internal const val TAG_LIVE_BAR = "live-bar"
 
@@ -84,6 +87,7 @@ private fun LiveBar(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 /** A connected preview: the Live bar, the user's current screen (Layer B), and the project's own tab bar when it has one. */
 @Composable
 internal fun LivePreview(
@@ -92,8 +96,12 @@ internal fun LivePreview(
 ) {
     val rt = live.runtime
     val doc = live.doc
-    val screen = doc.screen(rt.current.screenId)
-    val hasDestinations = doc.tabs.size >= 2 && doc.tabs.any { it.screenId == rt.current.screenId }
+    val top = doc.screen(rt.current.screenId)
+    // A modal is a sheet over the screen beneath it, which stays the base the tab bar and menu follow.
+    val sheet = top?.takeIf { it.presentation == "modal" && rt.canGoBack }
+    val screen = if (sheet != null) doc.screen(rt.stack[rt.stack.size - 2].screenId) else top
+    val baseId = screen?.id
+    val hasDestinations = doc.tabs.size >= 2 && doc.tabs.any { it.screenId == baseId }
     val drawer = hasDestinations && doc.navigation == "drawer"
     val showTabs = hasDestinations && !drawer
     val primary = hex(doc.tokens["primary"], Color(0xFF4F46E5))
@@ -138,7 +146,7 @@ internal fun LivePreview(
                                 doc.tabs.forEach { tab ->
                                     NavigationDrawerItem(
                                         label = { Text(tab.label) },
-                                        selected = tab.screenId == rt.current.screenId,
+                                        selected = tab.screenId == baseId,
                                         onClick = {
                                             scope.launch { drawerState.close() }
                                             rt.selectTab(tab.screenId)
@@ -161,11 +169,16 @@ internal fun LivePreview(
             } else {
                 body(Modifier.weight(1f).fillMaxWidth())
             }
+            if (sheet != null) {
+                ModalBottomSheet(onDismissRequest = { rt.back() }, modifier = Modifier.testTag(TAG_SHEET)) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) { PpmNodeView(sheet.root, rt) }
+                }
+            }
             if (showTabs && !native) {
                 NavigationBar(Modifier.testTag(TAG_TABBAR), windowInsets = WindowInsets(0, 0, 0, 0)) {
                     doc.tabs.forEach { tab ->
                         NavigationBarItem(
-                            selected = tab.screenId == rt.current.screenId,
+                            selected = tab.screenId == baseId,
                             onClick = { rt.selectTab(tab.screenId) },
                             icon = { Text("•") },
                             label = { Text(tab.label) },

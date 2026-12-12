@@ -1,4 +1,11 @@
-import { fitly, fitlyData, fitlyDrawer, fitlyFlow, fitlyStateful } from "@pocketloom/ppm";
+import {
+  fitly,
+  fitlyData,
+  fitlyDrawer,
+  fitlyFlow,
+  fitlyModal,
+  fitlyStateful,
+} from "@pocketloom/ppm";
 import { describe, expect, it } from "vitest";
 import {
   answerPrompt,
@@ -9,6 +16,7 @@ import {
   DEFAULT_DEVICE,
   dispatch,
   drawerMenu,
+  layers,
   liveVars,
   selectTab,
   setCamera,
@@ -217,5 +225,28 @@ describe("drawer navigation", () => {
     expect(setDrawer(fitlyDrawer, open, true)).toBe(open);
     expect(back(open).drawerOpen).toBe(false);
     expect(currentFrame(back(open))?.screenId).toBe("scr_home");
+  });
+});
+
+describe("modal screens", () => {
+  const FILTERS = "nd_home_filters";
+  it("a normal screen is its own base, with no sheet", () => {
+    const l = layers(fitlyModal, createSim(fitlyModal));
+    expect(l.base?.screenId).toBe("scr_home");
+    expect(l.modal).toBeNull();
+  });
+  it("opening a modal keeps the screen beneath it as the base", () => {
+    const s = dispatch(fitlyModal, createSim(fitlyModal), FILTERS);
+    const l = layers(fitlyModal, s);
+    expect(l.base?.screenId).toBe("scr_home");
+    expect(l.modal?.screenId).toBe("scr_filters");
+    expect(canGoBack(s)).toBe(true);
+  });
+  it("Back dismisses the modal, and so does its own goBack action", () => {
+    let s = dispatch(fitlyModal, createSim(fitlyModal), FILTERS);
+    expect(layers(fitlyModal, back(s)).modal).toBeNull();
+    s = dispatch(fitlyModal, s, "nd_filters_done");
+    expect(layers(fitlyModal, s).modal).toBeNull();
+    expect(currentFrame(s)?.screenId).toBe("scr_home");
   });
 });

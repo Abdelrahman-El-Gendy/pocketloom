@@ -321,3 +321,48 @@ describe("drawer navigation", () => {
     expect(apply(r.doc, r.inverse).doc.navigation.type).toBe("stack");
   });
 });
+
+describe("modal screens", () => {
+  const withScreen = () => {
+    const d = structuredClone(fitly);
+    return d;
+  };
+  it("makes a screen a modal and back, undoably", () => {
+    const d = withScreen();
+    const id = d.screens[1]!.id;
+    const r = apply(d, { type: "updateScreen", screenId: id, presentation: "modal" });
+    expect(r.doc.screens[1]!.presentation).toBe("modal");
+    expect(Project.safeParse(r.doc).success).toBe(true);
+    expect(apply(r.doc, r.inverse).doc.screens[1]!.presentation).toBeUndefined();
+    expect(
+      apply(r.doc, { type: "updateScreen", screenId: id, presentation: "push" }).doc.screens[1]!
+        .presentation,
+    ).toBe("push");
+  });
+  it("refuses a modal start screen, tab or menu screen", () => {
+    const d = withScreen();
+    expect(() =>
+      apply(d, {
+        type: "updateScreen",
+        screenId: d.navigation.startScreen,
+        presentation: "modal",
+      }),
+    ).toThrow(/start screen/);
+    const tabbed = apply(d, {
+      type: "setTabs",
+      tabs: [{ screenId: d.screens[1]!.id, label: "A", icon: "home" }],
+    }).doc;
+    expect(() =>
+      apply(tabbed, { type: "updateScreen", screenId: d.screens[1]!.id, presentation: "modal" }),
+    ).toThrow(/tab or menu/);
+  });
+  it("refuses to make a modal the start screen or a tab", () => {
+    const d = withScreen();
+    const id = d.screens[1]!.id;
+    const m = apply(d, { type: "updateScreen", screenId: id, presentation: "modal" }).doc;
+    expect(() => apply(m, { type: "setStartScreen", screenId: id })).toThrow(/modal/);
+    expect(() =>
+      apply(m, { type: "setTabs", tabs: [{ screenId: id, label: "A", icon: "home" }] }),
+    ).toThrow(/modal/);
+  });
+});

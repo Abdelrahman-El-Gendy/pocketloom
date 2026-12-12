@@ -374,6 +374,23 @@ export function lint(doc: Project): Issue[] {
       severity: "warning",
       message: "Drawer navigation needs at least two destinations; the app will use a plain stack",
     });
+  for (const s of doc.screens) {
+    if (s.presentation !== "modal") continue;
+    if (s.id === doc.navigation.startScreen)
+      issues.push({
+        rule: "modal-start-screen",
+        severity: "error",
+        message: `${s.name} is the start screen but opens as a modal`,
+        screenId: s.id,
+      });
+    if (doc.navigation.tabs.some((t) => t.screenId === s.id))
+      issues.push({
+        rule: "modal-destination",
+        severity: "error",
+        message: `${s.name} is a tab or menu screen but opens as a modal`,
+        screenId: s.id,
+      });
+  }
   const start = screenById.get(doc.navigation.startScreen);
   if (!start)
     issues.push({

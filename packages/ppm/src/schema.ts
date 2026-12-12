@@ -61,6 +61,8 @@ export const Screen = z.object({
   id,
   name: z.string().min(1),
   route: z.string().startsWith("/"),
+  /** `modal` opens as a sheet over the screen beneath it and Back dismisses it; absent or `push` fills the window. */
+  presentation: z.enum(["push", "modal"]).optional(),
   root: PpmNodeSchema,
 });
 export type Screen = z.infer<typeof Screen>;

@@ -14,7 +14,13 @@ import {
 export type Command =
   | { type: "addScreen"; screen: Screen; index?: number }
   | { type: "removeScreen"; screenId: string }
-  | { type: "updateScreen"; screenId: string; name?: string; route?: string }
+  | {
+      type: "updateScreen";
+      screenId: string;
+      name?: string;
+      route?: string;
+      presentation?: "push" | "modal";
+    }
   | { type: "setStartScreen"; screenId: string }
   | { type: "setNavigationType"; navType: "stack" | "tabs" | "drawer" }
   | { type: "setTabs"; tabs: Project["navigation"]["tabs"] }
@@ -169,10 +175,21 @@ function mutate(doc: Project, cmd: Command): Project {
           throw new CommandError(`Route ${cmd.route} is already used`);
         s.route = cmd.route;
       }
+      if (cmd.presentation !== undefined) {
+        if (cmd.presentation === "modal") {
+          if (d.navigation.startScreen === s.id)
+            throw new CommandError("The start screen can't be a modal");
+          if (d.navigation.tabs.some((t) => t.screenId === s.id))
+            throw new CommandError("A tab or menu screen can't be a modal");
+        }
+        s.presentation = cmd.presentation;
+      }
       return d;
     }
     case "setStartScreen": {
       if (!d.screens.some((s) => s.id === cmd.screenId)) throw new CommandError("Screen not found");
+      if (d.screens.find((s) => s.id === cmd.screenId)?.presentation === "modal")
+        throw new CommandError("A modal can't be the start screen");
       d.navigation.startScreen = cmd.screenId;
       return d;
     }
@@ -186,6 +203,8 @@ function mutate(doc: Project, cmd: Command): Project {
         if (!d.screens.some((s) => s.id === t.screenId))
           throw new CommandError("Tab screen not found");
         if (seen.has(t.screenId)) throw new CommandError("A screen can be a tab only once");
+        if (d.screens.find((s) => s.id === t.screenId)?.presentation === "modal")
+          throw new CommandError("A modal can't be a tab or menu screen");
         seen.add(t.screenId);
       }
       d.navigation.tabs = clone(cmd.tabs);

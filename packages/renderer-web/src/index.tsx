@@ -413,17 +413,14 @@ export function DeviceFrame({
   );
 }
 
-export function ScreenView({
-  screen,
-  doc,
-  ctx,
-  footer,
-}: {
+type ScreenProps = {
   screen: Screen;
   doc: Pick<Project, "theme"> & Partial<Pick<Project, "state" | "collections">>;
   ctx: Partial<RenderCtx>;
-  footer?: ReactNode;
-}) {
+};
+
+/** A screen's content in the user's theme, without the phone frame (used for sheets). */
+export function ScreenBody({ screen, doc, ctx }: ScreenProps) {
   const full: RenderCtx = {
     platform: ctx.platform ?? doc.theme.platformStyle,
     selectedId: ctx.selectedId ?? null,
@@ -435,24 +432,30 @@ export function ScreenView({
     vars: ctx.vars ?? [...(doc.state ?? []), ...routeVars(screen.route)],
   };
   return (
+    <div
+      style={{
+        ...themeVars(doc, ctx.mode ?? "light"),
+        minHeight: "100%",
+        background: "var(--ppm-background,#fff)",
+        // Layer B isolation: the user's app never inherits the editor chrome's colour or font.
+        color: "var(--ppm-on-background,#111827)",
+        fontFamily: `var(--ppm-font, ${PLATFORM_FONT})`,
+      }}
+    >
+      <NodeView node={screen.root} ctx={full} isRoot />
+    </div>
+  );
+}
+
+export function ScreenView({ screen, doc, ctx, footer }: ScreenProps & { footer?: ReactNode }) {
+  return (
     <DeviceFrame
       label={screen.name}
       screenId={screen.id}
       background={resolveTheme(doc.theme.tokens, ctx.mode ?? "light").colors.background}
       {...(footer ? { footer } : {})}
     >
-      <div
-        style={{
-          ...themeVars(doc, ctx.mode ?? "light"),
-          minHeight: "100%",
-          background: "var(--ppm-background,#fff)",
-          // Layer B isolation: the user's app never inherits the editor chrome's colour or font.
-          color: "var(--ppm-on-background,#111827)",
-          fontFamily: `var(--ppm-font, ${PLATFORM_FONT})`,
-        }}
-      >
-        <NodeView node={screen.root} ctx={full} isRoot />
-      </div>
+      <ScreenBody screen={screen} doc={doc} ctx={ctx} />
     </DeviceFrame>
   );
 }

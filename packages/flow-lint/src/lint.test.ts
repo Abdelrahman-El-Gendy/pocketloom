@@ -1,4 +1,4 @@
-import { fitly, fitlyDrawer, fitlyFlow } from "@pocketloom/ppm";
+import { fitly, fitlyDrawer, fitlyFlow, fitlyModal } from "@pocketloom/ppm";
 import { describe, expect, it } from "vitest";
 import { lint } from "./index";
 
@@ -272,5 +272,23 @@ describe("drawer navigation", () => {
         .map((i) => i.message);
     expect(unreachable(fitlyDrawer)).toEqual(["Settings is unreachable"]);
     expect(unreachable(fitlyDrawer)).toEqual(unreachable(fitlyFlow));
+  });
+});
+
+describe("modal screens", () => {
+  it("the modal fixture has no errors", () =>
+    expect(lint(fitlyModal).filter((i) => i.severity === "error")).toEqual([]));
+  it("flags a modal start screen and a modal tab", () => {
+    const d = structuredClone(fitlyModal);
+    d.screens.find((s) => s.id === d.navigation.startScreen)!.presentation = "modal";
+    d.screens.find((s) => s.id === "scr_stats")!.presentation = "modal";
+    expect(rules(d)).toContain("modal-start-screen");
+    expect(rules(d)).toContain("modal-destination");
+  });
+  it("a modal reached by a button is reachable", () => {
+    const unreachable = lint(fitlyModal)
+      .filter((i) => i.rule === "unreachable-screen")
+      .map((i) => i.message);
+    expect(unreachable).not.toContain("Filters is unreachable");
   });
 });

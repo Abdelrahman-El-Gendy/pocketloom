@@ -178,6 +178,19 @@ export function FlowPanel() {
             ? `Parameters: ${params.map((p) => `$route.${p}`).join(", ")}. Pass them from a Navigate action.`
             : `Add a parameter like /${slug(screen.name)}/:id to pass data in.`}
         </p>
+        <fieldset className="seg" aria-label="Presentation">
+          {(["push", "modal"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              className="pl-btn"
+              aria-pressed={(screen.presentation ?? "push") === m}
+              onClick={() => tryRun({ type: "updateScreen", screenId: screen.id, presentation: m })}
+            >
+              {m === "push" ? "Full screen" : "Modal sheet"}
+            </button>
+          ))}
+        </fieldset>
         <div className="row-actions">
           <Button
             disabled={nav.startScreen === screen.id}

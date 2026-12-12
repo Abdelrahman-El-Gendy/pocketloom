@@ -331,3 +331,43 @@ describe("typography, spacing and elevation", () => {
     expect(get(fitly, "HomeScreen.kt")).not.toContain("cardElevation");
   });
 });
+
+describe("iOS glass tab bar", () => {
+  const all = (d = fitlyFlow) => generate(composeTarget, d);
+  const f = (name: string, d = fitlyFlow) => [...all(d)].find(([k]) => k.endsWith(name))?.[1];
+  it("tabbed projects get the hook, the iOS glue and the Swift bar", () => {
+    const nav = f("Navigation.kt")!;
+    expect(nav).toContain("var nativeTabBar: (@Composable (");
+    expect(nav).toContain('Tab("/stats", "Stats", "chart")');
+    // Material stays as the fallback (Android, or iOS without the host).
+    // The bar sits above the home indicator, otherwise SwiftUI clips the capsule.
+    expect(nav).toContain("Modifier.align(Alignment.BottomCenter).navigationBarsPadding()");
+    expect(nav).toContain("NavigationBar {");
+    expect(f("iosMain/kotlin/com/example/fitly/GlassTabBar.kt")).toContain(
+      "fun installGlassTabBar(host: GlassTabBarHost?)",
+    );
+    expect(f("iosMain/kotlin/MainViewController.kt")).toContain(
+      "MainViewController(glassTabBars: GlassTabBarHost? = null)",
+    );
+    expect(f("ContentView.swift")).toContain(
+      "MainViewController(glassTabBars: GlassTabBarHostImpl())",
+    );
+    const swift = f("GlassTabBar.swift")!;
+    expect(swift).toContain("glassEffect(.regular.interactive(), in: Capsule())");
+    expect(swift).toContain("#available(iOS 26.0, *)");
+    expect(swift).toMatchSnapshot();
+  });
+  it("projects without tabs are unchanged", () => {
+    const keys = [...all(fitly).keys()];
+    expect(keys.some((k) => k.endsWith("GlassTabBar.swift") || k.endsWith("GlassTabBar.kt"))).toBe(
+      false,
+    );
+    expect(f("ContentView.swift", fitly)).toContain("MainViewController()");
+    expect(f("ContentView.swift", fitly)).not.toContain("glassTabBars");
+    expect(f("Navigation.kt", fitly)).not.toContain("nativeTabBar");
+  });
+  it("generated sources stay free of editor branding", () => {
+    for (const [k, c] of all())
+      if (k !== "README.md") expect(c.toLowerCase()).not.toContain("pocketloom");
+  });
+});

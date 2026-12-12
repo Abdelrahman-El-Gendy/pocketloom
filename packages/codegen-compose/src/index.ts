@@ -328,7 +328,9 @@ function iosFiles(doc: Project, pkg: string, out: VFS) {
       "",
       "struct ComposeView: UIViewControllerRepresentable {",
       "    func makeUIViewController(context: Context) -> UIViewController {",
-      "        MainViewControllerKt.MainViewController()",
+      tabbed(doc)
+        ? "        MainViewControllerKt.MainViewController(glassTabBars: GlassTabBarHostImpl())"
+        : "        MainViewControllerKt.MainViewController()",
       "    }",
       "    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}",
       "}",
@@ -342,6 +344,7 @@ function iosFiles(doc: Project, pkg: string, out: VFS) {
       "",
     ].join("\n"),
   );
+  if (tabbed(doc)) out.set("iosApp/iosApp/GlassTabBar.swift", GLASS_TAB_BAR_SWIFT);
   const asks: string[] = [];
   const imports = new Set<string>();
   if (on.has("camera")) {
@@ -399,19 +402,38 @@ function tabsSource(doc: Project, _names: Map<string, string>): string[] {
   const tabs = doc.navigation.tabs.filter((t) => routeOf.has(t.screenId));
   const screenOf = new Map(doc.screens.map((s) => [s.id, s]));
   return [
-    "private data class Tab(val route: String, val label: String)",
+    "private data class Tab(val route: String, val label: String, val icon: String)",
     "",
     "private val tabs = listOf(",
     ...tabs.map((t) => {
       const label = t.label || screenOf.get(t.screenId)?.name || "";
-      return `    Tab(${kotlinString(routeOf.get(t.screenId) ?? "/")}, ${kotlinString(label)}),`;
+      return `    Tab(${kotlinString(routeOf.get(t.screenId) ?? "/")}, ${kotlinString(label)}, ${kotlinString(t.icon ?? "")}),`;
     }),
     ")",
+    "",
+    "/** Set by the iOS app to draw the tab bar natively (Liquid Glass); null on Android, which uses Material. */",
+    "var nativeTabBar: (@Composable (",
+    "    titles: List<String>, icons: List<String>, selected: Int, tintHex: String, onSelect: (Int) -> Unit, modifier: Modifier,",
+    ") -> Unit)? = null",
+    "",
+    "private val NativeTabBarHeight = 84.dp",
     "",
     "@Composable",
     "private fun TabScaffold(navigator: Navigator, content: @Composable () -> Unit) {",
     "    val onTab = tabs.any { it.route == navigator.route }",
     "    if (!onTab) { content(); return }",
+    "    val native = nativeTabBar",
+    "    if (native != null) {",
+    "        val tint = \"#\" + (MaterialTheme.colorScheme.primary.toArgb() and 0xFFFFFF).toString(16).padStart(6, '0')",
+    "        Box(Modifier.fillMaxSize()) {",
+    "            Box(Modifier.fillMaxSize().padding(bottom = NativeTabBarHeight)) { content() }",
+    "            native(",
+    "                tabs.map { it.label }, tabs.map { it.icon }, tabs.indexOfFirst { it.route == navigator.route }, tint,",
+    "                { navigator.selectTab(tabs[it].route) }, Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),",
+    "            )",
+    "        }",
+    "        return",
+    "    }",
     "    Scaffold(",
     "        contentWindowInsets = WindowInsets(0),",
     "        bottomBar = {",
@@ -431,6 +453,165 @@ function tabsSource(doc: Project, _names: Map<string, string>): string[] {
     "",
   ];
 }
+
+/** iOS-only glue: lets the Swift app draw the tab bar (Liquid Glass) through a native controller. */
+function glassTabBarKotlin(pkg: string): string {
+  return [
+    `package ${pkg}`,
+    "",
+    "import androidx.compose.foundation.layout.fillMaxWidth",
+    "import androidx.compose.foundation.layout.height",
+    "import androidx.compose.runtime.remember",
+    "import androidx.compose.ui.unit.dp",
+    "import androidx.compose.ui.viewinterop.UIKitInteropProperties",
+    "import androidx.compose.ui.viewinterop.UIKitViewController",
+    "import platform.UIKit.UIViewController",
+    "",
+    "/** One native tab bar. The Swift app implements it with a SwiftUI view. */",
+    "interface GlassTabBarView {",
+    "    val controller: UIViewController",
+    "    fun update(titles: List<String>, icons: List<String>, selected: Int, tintHex: String, onSelect: (Int) -> Unit)",
+    "}",
+    "",
+    "interface GlassTabBarHost {",
+    "    fun create(): GlassTabBarView",
+    "}",
+    "",
+    "/** Replaces the Material tab bar with the host's native one. Does nothing when the host gave none. */",
+    "fun installGlassTabBar(host: GlassTabBarHost?) {",
+    "    if (host == null) return",
+    "    nativeTabBar = { titles, icons, selected, tintHex, onSelect, modifier ->",
+    "        val view = remember { host.create() }",
+    "        UIKitViewController(",
+    "            factory = { view.controller },",
+    "            modifier = modifier.fillMaxWidth().height(84.dp),",
+    "            update = { view.update(titles, icons, selected, tintHex, onSelect) },",
+    "            properties = UIKitInteropProperties(isInteractive = true, isNativeAccessibilityEnabled = true),",
+    "        )",
+    "    }",
+    "}",
+    "",
+  ].join("\n");
+}
+
+const GLASS_TAB_BAR_SWIFT = `import SwiftUI
+import Shared
+
+/// Tab state the shared Compose code pushes in; SwiftUI redraws when it changes.
+final class TabBarModel: ObservableObject {
+    @Published var titles: [String] = []
+    @Published var icons: [String] = []
+    @Published var selected = 0
+    @Published var tint = Color.accentColor
+    var onSelect: (Int) -> Void = { _ in }
+}
+
+/// Maps the project's icon names to SF Symbols. Unknown names get a plain circle.
+private func symbol(for icon: String, selected: Bool) -> String {
+    let base: String
+    switch icon.lowercased() {
+    case "home": base = "house"
+    case "chart", "stats", "activity": base = "chart.bar"
+    case "person", "user", "profile": base = "person"
+    case "settings", "gear": base = "gearshape"
+    case "search": base = "magnifyingglass"
+    case "heart", "favorite": base = "heart"
+    case "star": base = "star"
+    case "bell", "notifications": base = "bell"
+    case "list": base = "list.bullet"
+    case "camera": base = "camera"
+    case "map", "location": base = "map"
+    case "message", "chat": base = "message"
+    case "cart": base = "cart"
+    default: base = "circle"
+    }
+    return selected ? "\\(base).fill" : base
+}
+
+/// Liquid Glass on iOS 26 and later; a frosted material capsule before that.
+private struct GlassCapsule: ViewModifier {
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular.interactive(), in: Capsule())
+        } else {
+            content
+                .background(.ultraThinMaterial, in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+        }
+    }
+}
+
+struct GlassTabBar: View {
+    @ObservedObject var model: TabBarModel
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(Array(model.titles.enumerated()), id: \\.offset) { i, title in
+                let on = i == model.selected
+                Button {
+                    model.onSelect(i)
+                } label: {
+                    VStack(spacing: 2) {
+                        Image(systemName: symbol(for: i < model.icons.count ? model.icons[i] : "", selected: on))
+                            .font(.system(size: 20, weight: .medium))
+                            .frame(height: 24)
+                        Text(title).font(.caption2.weight(on ? .semibold : .regular))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .foregroundStyle(on ? model.tint : Color.secondary)
+                    .background {
+                        if on { Capsule().fill(model.tint.opacity(0.16)) }
+                    }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(title)
+                .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+            }
+        }
+        .padding(6)
+        .modifier(GlassCapsule())
+        .padding(.horizontal, 20)
+        .padding(.bottom, 6)
+        .frame(maxHeight: .infinity, alignment: .bottom)
+    }
+}
+
+private func color(fromHex hex: String) -> Color? {
+    var s = hex.trimmingCharacters(in: .whitespaces)
+    if s.hasPrefix("#") { s.removeFirst() }
+    guard s.count == 6, let v = UInt32(s, radix: 16) else { return nil }
+    return Color(red: Double((v >> 16) & 255) / 255, green: Double((v >> 8) & 255) / 255, blue: Double(v & 255) / 255)
+}
+
+final class GlassTabBarImpl: NSObject, GlassTabBarView {
+    private let model = TabBarModel()
+    let controller: UIViewController
+
+    override init() {
+        let host = UIHostingController(rootView: GlassTabBar(model: model))
+        // Transparent, so the app shows through and under the glass.
+        host.view.backgroundColor = .clear
+        controller = host
+        super.init()
+    }
+
+    func update(titles: [String], icons: [String], selected: Int32, tintHex: String, onSelect: @escaping (KotlinInt) -> Void) {
+        model.titles = titles
+        model.icons = icons
+        model.selected = Int(selected)
+        model.tint = color(fromHex: tintHex) ?? .accentColor
+        model.onSelect = { onSelect(KotlinInt(int: Int32($0))) }
+    }
+}
+
+final class GlassTabBarHostImpl: NSObject, GlassTabBarHost {
+    func create() -> GlassTabBarView { GlassTabBarImpl() }
+}
+`;
 
 export const composeTarget: CodegenTarget = {
   id: "compose",
@@ -513,8 +694,14 @@ export const composeTarget: CodegenTarget = {
               "import androidx.compose.material3.NavigationBar",
               "import androidx.compose.material3.NavigationBarItem",
               "import androidx.compose.material3.Scaffold",
+              "import androidx.compose.material3.MaterialTheme",
               "import androidx.compose.material3.Text",
+              "import androidx.compose.foundation.layout.fillMaxSize",
+              "import androidx.compose.foundation.layout.navigationBarsPadding",
+              "import androidx.compose.ui.Alignment",
               "import androidx.compose.ui.Modifier",
+              "import androidx.compose.ui.graphics.toArgb",
+              "import androidx.compose.ui.unit.dp",
             ]
           : []),
         ...doc.screens.map((s) => `import ${pkg}.screens.${names.get(s.id)}Screen`),
@@ -650,8 +837,15 @@ export const composeTarget: CodegenTarget = {
     );
     out.set(
       "shared/src/iosMain/kotlin/MainViewController.kt",
-      `import androidx.compose.ui.window.ComposeUIViewController\nimport ${pkg}.App\nimport ${pkg}.installIosPermissions\n\nfun MainViewController() = ComposeUIViewController { installIosPermissions(); App() }\n`,
+      tabbed(doc)
+        ? `import androidx.compose.ui.window.ComposeUIViewController\nimport ${pkg}.App\nimport ${pkg}.GlassTabBarHost\nimport ${pkg}.installGlassTabBar\nimport ${pkg}.installIosPermissions\n\nfun MainViewController(glassTabBars: GlassTabBarHost? = null) = ComposeUIViewController {\n    installIosPermissions()\n    installGlassTabBar(glassTabBars)\n    App()\n}\n`
+        : `import androidx.compose.ui.window.ComposeUIViewController\nimport ${pkg}.App\nimport ${pkg}.installIosPermissions\n\nfun MainViewController() = ComposeUIViewController { installIosPermissions(); App() }\n`,
     );
+    if (tabbed(doc))
+      out.set(
+        `shared/src/iosMain/kotlin/${pkg.replace(/\./g, "/")}/GlassTabBar.kt`,
+        glassTabBarKotlin(pkg),
+      );
     iosFiles(doc, pkg, out);
 
     const perms = doc.capabilities.filter((c) => c.enabled);

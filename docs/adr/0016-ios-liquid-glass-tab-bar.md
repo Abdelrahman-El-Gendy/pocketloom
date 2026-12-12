@@ -12,4 +12,6 @@ Status: Accepted
 - `-openPreview 1` joins `-serverUrl` and `-code` as a launch argument, so scripted iOS runs can reach the preview without a tap.
 - No new dependency.
 
-**Consequences.** Only the companion's preview bar is native. The generated app's own tab bar is still Compose Material on iOS; giving it the same treatment means generating the Swift host as well, which is not done. Icon names outside the small SF Symbol map show a plain circle.
+- **Generated apps.** For a project with tabs, the generator also emits `GlassTabBar.swift` (the same SwiftUI bar), `GlassTabBar.kt` in `iosMain` (the host interfaces and `installGlassTabBar`) and a `MainViewController(glassTabBars:)`. `Navigation.kt` gets a nullable `nativeTabBar` hook instead of `expect/actual`; the iOS entry point sets it and Android leaves it null, so Android keeps `NavigationBar`. The bar is padded by the navigation-bar inset so SwiftUI does not clip the capsule against the home indicator. Projects without tabs generate exactly what they did before.
+
+**Consequences.** Icon names outside the small SF Symbol map show a plain circle. In generated apps the content is padded above the bar rather than scrolling under it, so the glass sits over the page background, not over content.

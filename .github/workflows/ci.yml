@@ -55,7 +55,7 @@ jobs:
         with: { node-version-file: .nvmrc, cache: pnpm }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
       - run: pnpm install --frozen-lockfile
       - name: Generate the Fitly sample (tabs, route params, capabilities) and compile it
         env:
@@ -75,7 +75,7 @@ jobs:
         with: { node-version-file: .nvmrc, cache: pnpm }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
       - run: pnpm install --frozen-lockfile
       - run: brew install xcodegen
       - name: Generate the Fitly sample, then build its iOS host with Xcode
@@ -95,7 +95,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
       - name: ktlint + interpreter tests + Android build + iOS framework
         working-directory: apps/companion
         run: ./gradlew ktlintCheck :shared:jvmTest :androidApp:assembleDebug :shared:compileKotlinIosSimulatorArm64

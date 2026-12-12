@@ -81,6 +81,7 @@ internal data class PpmCollection(
 internal data class PpmTab(
     val screenId: String,
     val label: String,
+    val icon: String = "",
 )
 
 internal data class PpmDoc(
@@ -168,7 +169,7 @@ internal object PpmInterpreter {
                 (nav["tabs"] as? JsonArray).orEmpty().map {
                     val t = it.jsonObject
                     val id = t.str("screenId")
-                    PpmTab(id, t.str("label").ifEmpty { screens.firstOrNull { s -> s.id == id }?.name.orEmpty() })
+                    PpmTab(id, t.str("label").ifEmpty { screens.firstOrNull { s -> s.id == id }?.name.orEmpty() }, t.str("icon"))
                 }
             } else {
                 emptyList()

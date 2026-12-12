@@ -16,6 +16,7 @@ private const val RENDER_STEP_MILLIS = 450L
 public fun App(
     initialServerUrl: String? = null,
     initialCode: String? = null,
+    openPreviewWhenReady: Boolean = false,
 ) {
     val state =
         remember {
@@ -55,6 +56,12 @@ public fun App(
             delay(RENDER_STEP_MILLIS)
             state.markReady()
         }
+    }
+
+    // Scripted runs (`-openPreview 1`) skip the "Open preview" tap once the project has rendered.
+    val ready = (target as? Session.Live)?.ready == true
+    LaunchedEffect(ready) {
+        if (openPreviewWhenReady && ready) state.router.go(Route.Preview)
     }
 
     PlTheme(state.settings.appearance) { Shell(state) }

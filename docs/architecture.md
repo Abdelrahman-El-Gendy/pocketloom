@@ -85,3 +85,4 @@ Web 5173, server 8081, Postgres 5432, Redis 6379. If 8081 is taken locally, star
 | [0013](adr/0013-handset-design-port.md)           | Handset app follows the design      |
 | [0014](adr/0014-mock-data-collections.md)         | Mock data as collections            |
 | [0015](adr/0015-simulator-device-panel.md)        | Simulator device panel              |
+| [0016](adr/0016-ios-liquid-glass-tab-bar.md)      | iOS Liquid Glass tab bar            |

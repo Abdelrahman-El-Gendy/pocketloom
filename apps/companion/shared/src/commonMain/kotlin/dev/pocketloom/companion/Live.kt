@@ -2,8 +2,10 @@ package dev.pocketloom.companion
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -88,14 +90,29 @@ internal fun LivePreview(
     Column(Modifier.fillMaxSize()) {
         LiveBar(live, state)
         MaterialTheme(colorScheme = scheme) {
-            CompositionLocalProvider(LocalShowBounds provides state.showBounds) {
-                Surface(Modifier.weight(1f).fillMaxWidth(), color = MaterialTheme.colorScheme.background) {
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-                        if (screen != null) PpmNodeView(screen.root, rt) else Text("This project has no screens yet.")
+            val native = showTabs && nativeTabBarAvailable()
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                CompositionLocalProvider(LocalShowBounds provides state.showBounds) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+                            if (screen != null) PpmNodeView(screen.root, rt) else Text("This project has no screens yet.")
+                            // The native bar floats over the content, so the end of the scroll leaves room for it.
+                            if (native) Spacer(Modifier.height(NATIVE_TAB_BAR_HEIGHT_DP.dp))
+                        }
                     }
                 }
+                if (native) {
+                    NativeTabBar(
+                        titles = doc.tabs.map { it.label },
+                        icons = doc.tabs.map { it.icon },
+                        selected = doc.tabs.indexOfFirst { it.screenId == rt.current.screenId },
+                        tintHex = doc.tokens["primary"].orEmpty(),
+                        onSelect = { rt.selectTab(doc.tabs[it].screenId) },
+                        modifier = Modifier.align(Alignment.BottomCenter).testTag(TAG_TABBAR),
+                    )
+                }
             }
-            if (showTabs) {
+            if (showTabs && !native) {
                 NavigationBar(Modifier.testTag(TAG_TABBAR), windowInsets = WindowInsets(0, 0, 0, 0)) {
                     doc.tabs.forEach { tab ->
                         NavigationBarItem(

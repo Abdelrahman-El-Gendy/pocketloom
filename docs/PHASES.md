@@ -1,0 +1,118 @@
+# Pocketloom phases: one session each
+
+Source of truth for *what* each phase is: `docs/DESIGN.md` §13. This file turns the remaining roadmap into **session briefs**. Each brief is small enough to finish in one fresh Claude Code session.
+
+**How to use it.** Open a new session and type `/phase-workflow S2.3` (or the id you want). The session reads only its own brief, plans, waits for your approval, then builds. When it finishes it ticks the row below and commits. Never run two phases in one session: the context from the first one crowds out the second.
+
+## Rules every session follows
+
+- Plan first. Do not write code until the plan is approved (the `phase-workflow` skill enforces this).
+- Every slice goes through all layers that apply: model (`ppm`), commands, flow-lint, simulator, web editor, generated Compose, companion preview, docs and an ADR.
+- Ask before adding a third-party dependency; record it in an ADR.
+- Verify for real: the full gate (`/verify`), plus the generated app on the Android emulator, plus an iOS compile.
+- Local environment rules live in `CLAUDE.md` (port 8081, emulator-5554, no kill, no push).
+
+## Status
+
+| Id | Session | Depends on | State |
+|---|---|---|---|
+| S2.1 | Drawer navigator | n/a | Done (ADR 0017) |
+| S2.2 | Modal screens | n/a | Done (ADR 0018) |
+| S2.3 | Guards | S2.2 | Not started |
+| S2.4 | Deep links | S2.3 | Not started |
+| S2.5 | REST data sources | n/a | Not started |
+| S2.6 | Forms and validation | S2.5 | Not started |
+| S2.7 | Capability actions and the device panel | n/a | Not started |
+| S2.8 | Capability modules: identity and storage | S2.7 | Not started |
+| S2.9 | Capability modules: sensors and media | S2.7 | Not started |
+| S2.10 | Reusable components | n/a | Not started |
+| S2.11 | Template gallery | S2.10 | Not started |
+| S2.12 | GitHub export with PR flow | n/a | Not started |
+| S2.13 | Accessibility overlay and responsive stress test | n/a | Not started |
+| S3.1 | React Native (Expo) target | Phase 2 | Not started |
+| S3.2 | Real-time collaboration, comments, roles | Phase 2 | Not started |
+| S3.3 | Cloud builds and store handoff | S2.12 | Not started |
+| S3.4 | Component SDK and Figma import | S2.10 | Not started |
+| S3.5 | Tablet, foldable layouts and localization | Phase 2 | Not started |
+
+Phase 0 (foundations) and Phase 1 (MVP) are done; their trackers are in `docs/DESIGN.md`.
+
+---
+
+## Phase 2: Beta
+
+### S2.3 Guards
+**Goal.** A screen can require a condition; if it is false, navigation is redirected instead.
+**Scope.** `screen.guard { when: expression, redirectTo: screenId }`. The expression uses `$state` (for example `=$state.signedIn`). Applies to every way of arriving: navigate, tab or menu select, deep link later.
+**Layers.** `ppm` schema + commands (`setGuard`, refuse a redirect to itself or a loop), flow-lint (`guard-loop`, `guard-missing-redirect`, guard on start screen), simulator (evaluate on every navigation, log the redirect), Flow panel UI, generated Compose (check in `Navigator.navigate` and `selectTab`), companion `Runtime`.
+**Exit.** Playwright: a guarded screen redirects until a state flag is set; generated app on the emulator does the same.
+**Decide with the user.** Redirect only, or also a "deny with message"? Default: redirect only.
+
+### S2.4 Deep links
+**Goal.** A URL opens a specific screen with parameters.
+**Scope.** `navigation.links { scheme, hosts }`; each screen route doubles as the link path (`/workout/:id`). Simulator "Open link" box. Guards apply to links (arrive, redirect).
+**Layers.** schema + commands, flow-lint (unknown host, duplicate paths), simulator, web UI (Links panel), codegen: `AndroidManifest` intent filters, `Info.plist` `CFBundleURLTypes`, associated-domains placeholder, a `handleLink(url)` in `Navigator`; companion preview ignores links.
+**Exit.** `adb shell am start -d scheme://host/path` opens the right screen in the generated app; iOS compile; Playwright for the Links panel.
+**Decide.** Custom scheme only now, or also https App Links and Universal Links (needs a hosted association file; default: scheme now, https config emitted as a documented TODO).
+
+### S2.5 REST data sources
+**Goal.** A list or text can be bound to data fetched from an HTTP API instead of mock rows.
+**Scope.** `dataSources[]` `{ name, baseUrl, path, method, headers (no secrets), response shape }`; a `fetch` action with `onSuccess/onError`; loading/error/empty states on `List`. Simulator uses sample responses (no real network in the editor).
+**Layers.** schema, commands, flow-lint, expression (`$data.name`), simulator, Data tab, codegen (HTTP client, repository, `UiState`), companion.
+**Needs approval.** A Kotlin HTTP client dependency in generated apps (Ktor is the usual choice). Record in an ADR. Secrets: never emitted; API keys become build config placeholders.
+**Exit.** Generated app fetches a public JSON API on the emulator and renders the list.
+
+### S2.6 Forms and validation
+**Goal.** A `Form` of inputs with validators and a submit action.
+**Scope.** Validators (required, min/max length, pattern, email, number range), per-field error text, submit disabled until valid, submit can call a REST data source (S2.5).
+**Layers.** schema (validators on `TextField`), expression for cross-field rules, simulator (live errors), inspector UI, codegen (field state, error rendering), companion, flow-lint (form with no submit).
+**Exit.** A signup form blocks submit until valid in the simulator and in the generated app.
+
+### S2.7 Capability actions and the device panel
+**Goal.** The device panel settings from Phase 1 start to matter.
+**Scope.** Actions `location.current → $coords`, `camera.capture → $photo`, `network.state → $online`; the simulator returns the panel's fake location, camera choice and offline flag; permission prompts already exist.
+**Layers.** action schema + commands, simulator, Capabilities panel config, codegen wrappers (reusing the existing permission wizard output), companion, flow-lint (capability used but not enabled).
+**Exit.** Toggling "offline" in the simulator changes what a bound text shows; generated app compiles with the wrappers.
+**Skills to consult.** `android-permissions-security`, `camerax`, `permissionkit`, `vision-framework`.
+
+### S2.8 Capability modules: identity and storage
+Biometrics (success/fail toggle in the panel), local notifications, contacts and calendar (read/write scope), file storage (key-value, secure). Each is one module: config UI, simulator stub, generated wrapper, manifest and `Info.plist` entries, Permissions Report row. Push notifications stay separate (Firebase/APNs setup is its own piece of work; propose it as S2.8b if wanted).
+
+### S2.9 Capability modules: sensors and media
+Photo library, microphone, sensors (accelerometer, gyro, step count), haptics, share sheet, clipboard. Same module shape as S2.8.
+
+### S2.10 Reusable components
+**Goal.** Select a subtree, turn it into a named component with props, reuse it on other screens.
+**Scope.** `components[]` on the project; an instance node `{ type: "Instance", componentId, props }`; edit-in-place updates all instances; detach.
+**Layers.** schema, commands (extract, instantiate, detach, all invertible), renderer, simulator, codegen (one composable per component), companion, flow-lint (instance of a deleted component).
+
+### S2.11 Template gallery
+Starter projects (the fixtures grow into real templates: fitness, shop, notes, chat shell). Gallery in the project wizard with preview. Uses components from S2.10 where it helps.
+
+### S2.12 GitHub export with PR flow
+**Goal.** Export to a GitHub repository and open a pull request on re-export.
+**Scope.** GitHub App or OAuth on the server, repo picker, push generated files to a branch, open a PR, three-way merge rule from `docs/DESIGN.md` §9.6.
+**Needs approval.** The GitHub client library and the auth approach; secrets stay in `apps/server/.env` (never read or commit it). Cannot be end-to-end tested without a real repo: use a throwaway repo you name.
+
+### S2.13 Accessibility overlay and responsive stress test
+Overlay in the canvas: contrast, touch target size (48dp), missing labels, reading order. Stress test: render at small phone, large phone, tablet and font scale 1.4, report overflow and clipping. Findings feed flow-lint style warnings.
+
+---
+
+## Phase 3: Growth
+
+Each item below is large; its session should start by splitting itself into sub-slices and getting that split approved.
+
+- **S3.1** React Native (Expo) target (then Flutter): a second `codegen-*` package behind the same target interface.
+- **S3.2** Real-time collaboration, comments and roles: needs a sync model on top of Commands.
+- **S3.3** Cloud builds with TestFlight and Play internal testing handoff: macOS runner pool.
+- **S3.4** Component SDK, marketplace and Figma import (frames to screens).
+- **S3.5** Tablet and foldable layouts (skill: `adaptive`), localization editor.
+
+---
+
+## Handoff note (fill in at the end of each session)
+
+Each finished session appends a short entry here, so the next session starts with the facts the code cannot tell it.
+
+- **S2.1, S2.2** Drawer and modal share the `navigation.tabs` list and the back stack. Companion base screen under a sheet reads route params from the top entry (known gap). Generated apps use `Navigator.at(entry)` to avoid that.

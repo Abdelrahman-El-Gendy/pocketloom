@@ -27,7 +27,7 @@ jobs:
         image: redis:7
         ports: ["6379:6379"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 } # Sonar needs history to attribute new code
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4

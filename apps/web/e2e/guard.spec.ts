@@ -41,6 +41,7 @@ test("guards: add one in the Flow panel, see the dashed arrow, and the simulator
 });
 
 test("guards: the Profile tab sends you to Sign in until you have signed in", async ({ page }) => {
+  test.skip(!process.env.E2E_API_URL, "needs the API server");
   await page.goto("/login");
   await page.getByLabel("Email").fill(`guard-${Date.now()}@example.com`);
   await page.getByRole("button", { name: "Send magic link" }).click();

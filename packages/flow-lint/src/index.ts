@@ -159,6 +159,8 @@ function lintState(doc: Project, issues: Issue[]) {
         }
     });
   }
+  // A variable read only by a guard is still used.
+  for (const s of doc.screens) if (s.guard) scan(s.guard.when);
   for (const v of doc.state)
     if (!used.has(v.name) && !doc.screens.some((s) => setsVariable(s.root, v.name)))
       issues.push({
@@ -254,9 +256,74 @@ function lintCollections(doc: Project, issues: Issue[]) {
     });
 }
 
+/** A guard needs a boolean condition over state, a real non-modal redirect with no params, and no loops. */
+function lintGuards(doc: Project, issues: Issue[]) {
+  const byId = new Map(doc.screens.map((s) => [s.id, s]));
+  for (const s of doc.screens) {
+    const g = s.guard;
+    if (!g) continue;
+    const at = { screenId: s.id };
+    const r = check(g.when, doc.state);
+    if (!r.ok)
+      issues.push({
+        rule: "guard-condition",
+        severity: "error",
+        message: `${s.name} guard: ${r.message}`,
+        ...at,
+      });
+    else if (r.type !== "any" && r.type !== "boolean")
+      issues.push({
+        rule: "guard-not-boolean",
+        severity: "error",
+        message: `${s.name} guard must be true or false, not a ${r.type}`,
+        ...at,
+      });
+    const to = byId.get(g.redirectTo);
+    if (!to) {
+      issues.push({
+        rule: "guard-missing-redirect",
+        severity: "error",
+        message: `${s.name} guard redirects to a missing screen`,
+        ...at,
+      });
+      continue;
+    }
+    if (routeParams(to.route).length)
+      issues.push({
+        rule: "guard-redirect-needs-params",
+        severity: "error",
+        message: `${s.name} guard redirects to ${to.route}, which needs route parameters a redirect can't give`,
+        ...at,
+      });
+    if (to.presentation === "modal")
+      issues.push({
+        rule: "guard-redirect-modal",
+        severity: "error",
+        message: `${s.name} guard redirects to ${to.name}, which opens as a modal`,
+        ...at,
+      });
+    // Follow the redirects: arriving back at this screen means the guards send people round in a circle.
+    const seen = new Set<string>([s.id]);
+    for (let c = byId.get(g.redirectTo); c?.guard; c = byId.get(c.guard.redirectTo)) {
+      if (c.id === s.id) {
+        issues.push({
+          rule: "guard-loop",
+          severity: "error",
+          message: `${s.name} guard leads back to ${s.name}`,
+          ...at,
+        });
+        break;
+      }
+      if (seen.has(c.id)) break;
+      seen.add(c.id);
+    }
+  }
+}
+
 export function lint(doc: Project): Issue[] {
   const issues: Issue[] = [];
   lintState(doc, issues);
+  lintGuards(doc, issues);
   lintCollections(doc, issues);
   const ids = new Set(doc.screens.map((s) => s.id));
   const out = new Map<string, Set<string>>();
@@ -275,6 +342,12 @@ export function lint(doc: Project): Issue[] {
       exits.add(e.from);
     }
   }
+  // Arriving at a guarded screen can end up at its redirect, so that screen is reachable through it.
+  for (const s of doc.screens)
+    if (s.guard && ids.has(s.guard.redirectTo)) {
+      out.get(s.id)!.add(s.guard.redirectTo);
+      exits.add(s.id);
+    }
   for (const s of doc.screens)
     walk(s.root, (n) => {
       for (const to of navTargets(n)) {

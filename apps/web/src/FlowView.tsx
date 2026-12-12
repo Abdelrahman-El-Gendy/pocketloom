@@ -45,6 +45,7 @@ export function FlowView() {
                   d={edgePath(a, b)}
                   className="flow-edge"
                   data-active={active}
+                  data-guard={e.guard ? "true" : undefined}
                   data-testid={`flow-edge-${e.from}-${e.to}`}
                   markerEnd="url(#flow-arrow)"
                 >

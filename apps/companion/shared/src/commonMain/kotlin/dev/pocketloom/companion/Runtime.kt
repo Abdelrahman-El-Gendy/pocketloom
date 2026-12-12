@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
+private const val MAX_REDIRECTS = 8
+
 internal class Entry(
     val screenId: String,
     val args: Map<String, String> = emptyMap(),
@@ -49,6 +51,30 @@ internal class AppRuntime(
 
     init {
         update(doc)
+        stack[0] = arrive(doc.startScreenId, emptyMap())
+    }
+
+    /**
+     * Arriving at [screenId]: while its guard is false, moves to the redirect (up to [MAX_REDIRECTS] hops).
+     * A redirect carries no route args. Guards that can't be evaluated, or point nowhere, let people through.
+     */
+    private fun arrive(
+        screenId: String,
+        args: Map<String, String>,
+    ): Entry {
+        var id = screenId
+        var hopped = false
+        repeat(MAX_REDIRECTS) {
+            val s = doc.screen(id)
+            val g = s?.guard ?: return@repeat
+            val passes = Expr.evaluate(g.`when`, vars.toMap()) as? Boolean ?: true
+            val target = doc.screen(g.redirectTo)
+            if (passes || target == null) return Entry(id, if (hopped) emptyMap() else args)
+            log.info("Navigation", "guard: ${s.name} → ${target.name}")
+            id = target.id
+            hopped = true
+        }
+        return Entry(id, if (hopped) emptyMap() else args)
     }
 
     /** Applies an edited document without resetting what the user did. */
@@ -107,17 +133,17 @@ internal class AppRuntime(
     /** Back to the start screen with the initial state values; remembered permission answers stay. */
     fun reset() {
         prompt = null
-        stack.clear()
-        stack.add(Entry(doc.startScreenId))
         vars.clear()
         doc.state.forEach { vars[it.name] = it.initial }
+        stack.clear()
+        stack.add(arrive(doc.startScreenId, emptyMap()))
         log.info("PreviewRuntime", "state reset")
     }
 
     fun selectTab(screenId: String) {
         if (prompt != null) return
         stack.clear()
-        stack.add(Entry(screenId))
+        stack.add(arrive(screenId, emptyMap()))
     }
 
     fun answer(allow: Boolean) {
@@ -147,7 +173,7 @@ internal class AppRuntime(
                     val env = env() + item.mapKeys { "item.${it.key}" }
                     val args = a.args.mapNotNull { (k, src) -> Expr.evaluate(src, env)?.let { k to Expr.show(it) } }.toMap()
                     log.info("Navigation", "push ${current.screenId} → ${a.toScreenId}")
-                    stack.add(Entry(a.toScreenId, args))
+                    stack.add(arrive(a.toScreenId, args))
                 }
                 PpmAction.GoBack -> {
                     log.info("Navigation", "pop ${current.screenId}")

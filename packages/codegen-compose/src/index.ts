@@ -437,6 +437,43 @@ function modalHostSource(
   ];
 }
 
+/** Guarded screens as `when` branches: a valid boolean condition and an existing redirect screen. Others let people through. */
+function guardBranches(doc: Project): string[] {
+  const out: string[] = [];
+  for (const s of doc.screens) {
+    const g = s.guard;
+    const to = g ? doc.screens.find((x) => x.id === g.redirectTo) : undefined;
+    if (!g || !to) continue;
+    const c = compile(g.when, doc, "boolean");
+    if (!c.ok) continue;
+    out.push(
+      `            ${kotlinString(s.route)} -> if (!(${c.expr.code})) ${kotlinString(to.route)} else r`,
+    );
+  }
+  return out;
+}
+
+/** Screen guards, checked on arrival: while a condition is false, arrival moves to the redirect (at most 8 hops). */
+function guardSource(doc: Project): string[] {
+  const branches = guardBranches(doc);
+  if (!branches.length) return [];
+  return [
+    "private fun resolveGuards(route: String): String {",
+    "    var r = route",
+    "    repeat(8) {",
+    "        val next = when (r) {",
+    ...branches,
+    "            else -> r",
+    "        }",
+    "        if (next == r) return r",
+    "        r = next",
+    "    }",
+    "    return r",
+    "}",
+    "",
+  ];
+}
+
 /** Same rule for the side menu: drawer navigation with at least two destinations. */
 const drawered = (doc: Project): boolean =>
   doc.navigation.type === "drawer" && doc.navigation.tabs.length >= 2;
@@ -773,6 +810,7 @@ export const composeTarget: CodegenTarget = {
         base,
       );
     const start = doc.screens.find((s) => s.id === doc.navigation.startScreen) ?? doc.screens[0]!;
+    const guarded = guardBranches(doc).length > 0;
 
     out.set(
       `${base}/Navigation.kt`,
@@ -831,17 +869,22 @@ export const composeTarget: CodegenTarget = {
           : []),
         ...doc.screens.map((s) => `import ${pkg}.screens.${names.get(s.id)}Screen`),
         "",
+        ...guardSource(doc),
         ...(hasModal(doc)
           ? [
               "class Navigator private constructor(val stack: SnapshotStateList<Entry>, private val pinned: Entry?) {",
               "    class Entry(val route: String, val args: Map<String, String> = emptyMap())",
-              "    constructor(start: String) : this(mutableStateListOf(Entry(start)), null)",
+              `    constructor(start: String) : this(mutableStateListOf(Entry(${guarded ? "resolveGuards(start)" : "start"})), null)`,
               "    val route: String get() = stack.last().route",
               '    fun arg(name: String): String = (pinned ?: stack.last()).args[name] ?: ""',
-              "    fun navigate(route: String, args: Map<String, String> = emptyMap()) { stack.add(Entry(route, args)) }",
+              guarded
+                ? "    fun navigate(route: String, args: Map<String, String> = emptyMap()) { val to = resolveGuards(route); stack.add(if (to == route) Entry(route, args) else Entry(to)) }"
+                : "    fun navigate(route: String, args: Map<String, String> = emptyMap()) { stack.add(Entry(route, args)) }",
               "    fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }",
               "    /** Switches tab: tabs are roots, so the back stack restarts there. */",
-              "    fun selectTab(route: String) { stack.clear(); stack.add(Entry(route)) }",
+              guarded
+                ? "    fun selectTab(route: String) { stack.clear(); stack.add(Entry(resolveGuards(route))) }"
+                : "    fun selectTab(route: String) { stack.clear(); stack.add(Entry(route)) }",
               "    /** The same stack, with params read from [entry]: for a screen drawn beneath a modal sheet. */",
               "    fun at(entry: Entry): Navigator = Navigator(stack, entry)",
               "}",
@@ -850,13 +893,17 @@ export const composeTarget: CodegenTarget = {
           : [
               "class Navigator(start: String) {",
               "    class Entry(val route: String, val args: Map<String, String> = emptyMap())",
-              "    val stack = mutableStateListOf(Entry(start))",
+              `    val stack = mutableStateListOf(Entry(${guarded ? "resolveGuards(start)" : "start"}))`,
               "    val route: String get() = stack.last().route",
               '    fun arg(name: String): String = stack.last().args[name] ?: ""',
-              "    fun navigate(route: String, args: Map<String, String> = emptyMap()) { stack.add(Entry(route, args)) }",
+              guarded
+                ? "    fun navigate(route: String, args: Map<String, String> = emptyMap()) { val to = resolveGuards(route); stack.add(if (to == route) Entry(route, args) else Entry(to)) }"
+                : "    fun navigate(route: String, args: Map<String, String> = emptyMap()) { stack.add(Entry(route, args)) }",
               "    fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }",
               "    /** Switches tab: tabs are roots, so the back stack restarts there. */",
-              "    fun selectTab(route: String) { stack.clear(); stack.add(Entry(route)) }",
+              guarded
+                ? "    fun selectTab(route: String) { stack.clear(); stack.add(Entry(resolveGuards(route))) }"
+                : "    fun selectTab(route: String) { stack.clear(); stack.add(Entry(route)) }",
               "}",
               "",
             ]),

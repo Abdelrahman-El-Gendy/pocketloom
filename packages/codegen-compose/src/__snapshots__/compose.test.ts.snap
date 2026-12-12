@@ -333,6 +333,125 @@ private fun ScreenHost(navigator: Navigator) {
 "
 `;
 
+exports[`guards > resolves guarded routes on navigate, selectTab and start 1`] = `
+"package com.example.fitly
+
+import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.dp
+import com.example.fitly.screens.HomeScreen
+import com.example.fitly.screens.WorkoutScreen
+import com.example.fitly.screens.StatsScreen
+import com.example.fitly.screens.ProfileScreen
+import com.example.fitly.screens.SettingsScreen
+import com.example.fitly.screens.WorkoutDetailScreen
+import com.example.fitly.screens.SignInScreen
+
+private fun resolveGuards(route: String): String {
+    var r = route
+    repeat(8) {
+        val next = when (r) {
+            "/profile" -> if (!(AppState.signedIn)) "/sign-in" else r
+            else -> r
+        }
+        if (next == r) return r
+        r = next
+    }
+    return r
+}
+
+class Navigator(start: String) {
+    class Entry(val route: String, val args: Map<String, String> = emptyMap())
+    val stack = mutableStateListOf(Entry(resolveGuards(start)))
+    val route: String get() = stack.last().route
+    fun arg(name: String): String = stack.last().args[name] ?: ""
+    fun navigate(route: String, args: Map<String, String> = emptyMap()) { val to = resolveGuards(route); stack.add(if (to == route) Entry(route, args) else Entry(to)) }
+    fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
+    /** Switches tab: tabs are roots, so the back stack restarts there. */
+    fun selectTab(route: String) { stack.clear(); stack.add(Entry(resolveGuards(route))) }
+}
+
+private data class Tab(val route: String, val label: String, val icon: String)
+
+private val tabs = listOf(
+    Tab("/home", "Home", "home"),
+    Tab("/stats", "Stats", "chart"),
+    Tab("/profile", "Profile", "person"),
+)
+
+/** Set by the iOS app to draw the tab bar natively (Liquid Glass); null on Android, which uses Material. */
+var nativeTabBar: (@Composable (
+    titles: List<String>, icons: List<String>, selected: Int, tintHex: String, onSelect: (Int) -> Unit, modifier: Modifier,
+) -> Unit)? = null
+
+private val NativeTabBarHeight = 84.dp
+
+@Composable
+private fun TabScaffold(navigator: Navigator, content: @Composable () -> Unit) {
+    val onTab = tabs.any { it.route == navigator.route }
+    if (!onTab) { content(); return }
+    val native = nativeTabBar
+    if (native != null) {
+        val tint = "#" + (MaterialTheme.colorScheme.primary.toArgb() and 0xFFFFFF).toString(16).padStart(6, '0')
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().padding(bottom = NativeTabBarHeight)) { content() }
+            native(
+                tabs.map { it.label }, tabs.map { it.icon }, tabs.indexOfFirst { it.route == navigator.route }, tint,
+                { navigator.selectTab(tabs[it].route) }, Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
+            )
+        }
+        return
+    }
+    Scaffold(
+        contentWindowInsets = WindowInsets(0),
+        bottomBar = {
+            NavigationBar {
+                tabs.forEach { tab ->
+                    NavigationBarItem(
+                        selected = tab.route == navigator.route,
+                        onClick = { navigator.selectTab(tab.route) },
+                        icon = { Text("•") },
+                        label = { Text(tab.label) },
+                    )
+                }
+            }
+        },
+    ) { inner -> Box(Modifier.padding(inner)) { content() } }
+}
+
+@Composable
+fun AppNavHost(navigator: Navigator) {
+    TabScaffold(navigator) { ScreenHost(navigator) }
+}
+
+@Composable
+private fun ScreenHost(navigator: Navigator) {
+    when (navigator.route) {
+        "/home" -> HomeScreen(navigator)
+        "/workout" -> WorkoutScreen(navigator)
+        "/stats" -> StatsScreen(navigator)
+        "/profile" -> ProfileScreen(navigator)
+        "/settings" -> SettingsScreen(navigator)
+        "/workout/:id" -> WorkoutDetailScreen(navigator)
+        "/sign-in" -> SignInScreen(navigator)
+        else -> {}
+    }
+}
+"
+`;
+
 exports[`iOS glass tab bar > tabbed projects get the hook, the iOS glue and the Swift bar 1`] = `
 "import SwiftUI
 import Shared

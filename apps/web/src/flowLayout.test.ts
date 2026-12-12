@@ -1,4 +1,4 @@
-import { fitly, fitlyFlow } from "@pocketloom/ppm";
+import { fitly, fitlyFlow, fitlyGuard } from "@pocketloom/ppm";
 import { describe, expect, it } from "vitest";
 import { CARD_H, CARD_W, edgePath, flowEdges, flowLayout } from "./flowLayout";
 
@@ -8,6 +8,16 @@ describe("flowEdges", () => {
     expect(e).toHaveLength(1);
     expect(e[0]).toMatchObject({ from: "scr_home", to: "scr_workout" });
     expect(e[0]?.labels).toContain("StartWorkout.onClick");
+  });
+  it("draws a guard's redirect as a dashed arrow unless a real link already exists", () => {
+    const g = flowEdges(fitlyGuard).find((e) => e.from === "scr_profile" && e.to === "scr_signin");
+    expect(g?.guard).toBe(true);
+    expect(g?.labels).toEqual(["guard: $state.signedIn"]);
+    // The Sign in button navigates to Profile, a real link the other way: it is not a guard arrow.
+    const back = flowEdges(fitlyGuard).find(
+      (e) => e.from === "scr_signin" && e.to === "scr_profile",
+    );
+    expect(back?.guard).toBeUndefined();
   });
   it("drops self links and links to missing screens", () => {
     const d = structuredClone(fitly);

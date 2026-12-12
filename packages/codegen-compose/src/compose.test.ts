@@ -5,6 +5,7 @@ import {
   fitlyData,
   fitlyDrawer,
   fitlyFlow,
+  fitlyGuard,
   fitlyModal,
   fitlyStateful,
   RESERVED,
@@ -425,5 +426,59 @@ describe("modal screens", () => {
     const n = nav(d);
     expect(n).toContain("ScreenHost(base, navigator)");
     expect(n).not.toContain("TabScaffold(navigator)");
+  });
+});
+
+describe("guards", () => {
+  const nav = (d = fitlyGuard) =>
+    [...generate(composeTarget, d)].find(([k]) => k.endsWith("Navigation.kt"))![1];
+  it("resolves guarded routes on navigate, selectTab and start", () => {
+    const n = nav();
+    expect(n).toContain("private fun resolveGuards(route: String): String {");
+    expect(n).toContain('"/profile" -> if (!(AppState.signedIn)) "/sign-in" else r');
+    expect(n).toContain(
+      "val to = resolveGuards(route); stack.add(if (to == route) Entry(route, args) else Entry(to))",
+    );
+    expect(n).toContain("stack.add(Entry(resolveGuards(route)))");
+    expect(n).toContain("mutableStateListOf(Entry(resolveGuards(start)))");
+    expect(n).toMatchSnapshot();
+  });
+  it("projects without guards generate no resolver", () => {
+    expect(nav(fitlyFlow)).not.toContain("resolve");
+  });
+  it("an invalid or non-boolean guard generates nothing", () => {
+    for (const when of ["$state.nope +", "1 + 2"]) {
+      const d = structuredClone(fitlyGuard);
+      d.screens.find((s) => s.id === "scr_profile")!.guard!.when = when;
+      expect(nav(d)).not.toContain("resolve");
+    }
+  });
+  it("an unknown redirect screen generates nothing", () => {
+    const d = structuredClone(fitlyGuard);
+    d.screens.find((s) => s.id === "scr_profile")!.guard!.redirectTo = "scr_missing";
+    expect(nav(d)).not.toContain("resolve");
+  });
+  it("works with modal screens", () => {
+    const d = structuredClone(fitlyModal);
+    d.state.push({ name: "signedIn", type: "boolean", initial: false });
+    d.screens.push(structuredClone(fitlyGuard.screens.find((s) => s.id === "scr_signin")!));
+    d.screens.find((s) => s.id === "scr_profile")!.guard = {
+      when: "$state.signedIn",
+      redirectTo: "scr_signin",
+    };
+    const n = nav(d);
+    expect(n).toContain("class Navigator private constructor(");
+    expect(n).toContain("Entry(resolveGuards(start))");
+    expect(n).toContain("stack.add(Entry(resolveGuards(route)))");
+    expect(n).toContain('"/profile" -> if (!(AppState.signedIn)) "/sign-in" else r');
+  });
+  it("works with a drawer", () => {
+    const d = structuredClone(fitlyDrawer);
+    d.state.push({ name: "signedIn", type: "boolean", initial: false });
+    const target = d.screens.find((s) => s.id !== d.navigation.startScreen)!;
+    target.guard = { when: "$state.signedIn", redirectTo: d.navigation.startScreen };
+    const n = nav(d);
+    expect(n).toContain("DrawerScaffold(navigator)");
+    expect(n).toContain("resolveGuards(route)");
   });
 });

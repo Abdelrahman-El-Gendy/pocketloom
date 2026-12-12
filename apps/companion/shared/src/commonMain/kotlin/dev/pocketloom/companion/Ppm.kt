@@ -66,6 +66,14 @@ internal data class PpmScreen(
     val root: PpmNode,
     /** `modal` opens as a sheet over the screen beneath it; anything else fills the window. */
     val presentation: String = "push",
+    /** Checked on arrival only; null means anyone may enter. */
+    val guard: PpmGuard? = null,
+)
+
+/** While [`when`] is false, arriving at the screen goes to [redirectTo] instead. */
+internal data class PpmGuard(
+    val `when`: String,
+    val redirectTo: String,
 )
 
 internal data class PpmVar(
@@ -240,6 +248,12 @@ internal object PpmInterpreter {
             route = o.str("route"),
             presentation = o["presentation"]?.jsonPrimitive?.contentOrNull ?: "push",
             root = parseNode(o["root"]!!.jsonObject),
+            guard =
+                (o["guard"] as? JsonObject)?.let { g ->
+                    val w = g["when"]?.jsonPrimitive?.contentOrNull
+                    val r = g["redirectTo"]?.jsonPrimitive?.contentOrNull
+                    if (w != null && r != null) PpmGuard(w, r) else null
+                },
         )
 
     private fun parseNode(o: JsonObject): PpmNode =

@@ -57,12 +57,20 @@ export const PpmNodeSchema: z.ZodType<PpmNode> = z.lazy(() =>
   }),
 );
 
+/**
+ * A condition on arriving at a screen. When `when` (an expression such as `$state.signedIn`) is false,
+ * arrival is redirected to `redirectTo`, which carries no route parameters. Checked on arrival only.
+ */
+export const Guard = z.object({ when: z.string().min(1), redirectTo: id });
+export type Guard = z.infer<typeof Guard>;
+
 export const Screen = z.object({
   id,
   name: z.string().min(1),
   route: z.string().startsWith("/"),
   /** `modal` opens as a sheet over the screen beneath it and Back dismisses it; absent or `push` fills the window. */
   presentation: z.enum(["push", "modal"]).optional(),
+  guard: Guard.optional(),
   root: PpmNodeSchema,
 });
 export type Screen = z.infer<typeof Screen>;

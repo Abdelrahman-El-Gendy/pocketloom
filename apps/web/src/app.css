@@ -1018,3 +1018,11 @@ a.btn-link {
   border-radius: var(--r-4) var(--r-4) 0 0;
   background: var(--ppm-background, #fff);
 }
+
+.flow-edge[data-guard="true"] {
+  stroke-dasharray: 5 4;
+}
+.guard-row {
+  display: grid;
+  gap: var(--s-2);
+}

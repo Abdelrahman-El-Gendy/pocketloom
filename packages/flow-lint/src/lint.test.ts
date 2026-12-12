@@ -1,4 +1,4 @@
-import { fitly, fitlyDrawer, fitlyFlow, fitlyModal } from "@pocketloom/ppm";
+import { fitly, fitlyDrawer, fitlyFlow, fitlyGuard, fitlyModal } from "@pocketloom/ppm";
 import { describe, expect, it } from "vitest";
 import { lint } from "./index";
 
@@ -290,5 +290,59 @@ describe("modal screens", () => {
       .filter((i) => i.rule === "unreachable-screen")
       .map((i) => i.message);
     expect(unreachable).not.toContain("Filters is unreachable");
+  });
+});
+
+describe("guards", () => {
+  const issues = (mut: (d: typeof fitlyGuard) => void) => {
+    const d = structuredClone(fitlyGuard);
+    mut(d);
+    return lint(d);
+  };
+  const profile = (d: typeof fitlyGuard) => d.screens.find((s) => s.id === "scr_profile")!;
+  it("the guard fixture has no errors and no false unreachable warnings", () => {
+    expect(lint(fitlyGuard).filter((i) => i.severity === "error")).toEqual([]);
+    const unreachable = lint(fitlyGuard)
+      .filter((i) => i.rule === "unreachable-screen")
+      .map((i) => i.message);
+    expect(unreachable).not.toContain("Sign in is unreachable");
+  });
+  it("a variable read only by a guard is not unused", () => {
+    const d = structuredClone(fitlyGuard);
+    d.state.push({ name: "vip", type: "boolean", initial: false });
+    profile(d).guard = { when: "$state.vip", redirectTo: "scr_signin" };
+    expect(lint(d).filter((i) => i.rule === "unused-variable" && /vip/.test(i.message))).toEqual(
+      [],
+    );
+  });
+  it("flags a bad or non-boolean condition", () => {
+    expect(issues((d) => (profile(d).guard!.when = "$state.nope")).map((i) => i.rule)).toContain(
+      "guard-condition",
+    );
+    expect(issues((d) => (profile(d).guard!.when = "1 + 1")).map((i) => i.rule)).toContain(
+      "guard-not-boolean",
+    );
+  });
+  it("flags a missing, parameterised or modal redirect", () => {
+    expect(issues((d) => (profile(d).guard!.redirectTo = "nope")).map((i) => i.rule)).toContain(
+      "guard-missing-redirect",
+    );
+    expect(
+      issues((d) => (profile(d).guard!.redirectTo = "scr_detail")).map((i) => i.rule),
+    ).toContain("guard-redirect-needs-params");
+    expect(
+      issues((d) => {
+        d.screens.find((s) => s.id === "scr_signin")!.presentation = "modal";
+      }).map((i) => i.rule),
+    ).toContain("guard-redirect-modal");
+  });
+  it("flags guards that redirect round in a circle", () => {
+    const l = issues((d) => {
+      d.screens.find((s) => s.id === "scr_signin")!.guard = {
+        when: "$state.signedIn",
+        redirectTo: "scr_profile",
+      };
+    });
+    expect(l.filter((i) => i.rule === "guard-loop").length).toBe(2);
   });
 });

@@ -3,6 +3,7 @@ import {
   fitlyData,
   fitlyDrawer,
   fitlyFlow,
+  fitlyGuard,
   fitlyModal,
   fitlyStateful,
 } from "@pocketloom/ppm";
@@ -18,6 +19,7 @@ import {
   drawerMenu,
   layers,
   liveVars,
+  resolveGuards,
   selectTab,
   setCamera,
   setDrawer,
@@ -248,5 +250,73 @@ describe("modal screens", () => {
     s = dispatch(fitlyModal, s, "nd_filters_done");
     expect(layers(fitlyModal, s).modal).toBeNull();
     expect(currentFrame(s)?.screenId).toBe("scr_home");
+  });
+});
+
+describe("guards", () => {
+  const SIGN_IN = "nd_signin_btn";
+  const guarded = () => structuredClone(fitlyGuard);
+  it("selecting the guarded tab lands on the redirect until the flag is set", () => {
+    const s = selectTab(fitlyGuard, createSim(fitlyGuard), "scr_profile");
+    expect(currentFrame(s)?.screenId).toBe("scr_signin");
+    expect(s.log.at(-1)).toBe("guard: Profile → Sign in");
+  });
+  it("signing in sets the flag and the same destination then opens", () => {
+    let s = selectTab(fitlyGuard, createSim(fitlyGuard), "scr_profile");
+    s = dispatch(fitlyGuard, s, SIGN_IN);
+    expect(s.vars.signedIn).toBe(true);
+    expect(currentFrame(s)?.screenId).toBe("scr_profile");
+  });
+  it("a navigate action is redirected too, and keeps the stack beneath it", () => {
+    const d = guarded();
+    d.screens
+      .find((s) => s.id === "scr_home")!
+      .root.children.push({
+        id: "nd_go",
+        type: "Button",
+        name: "Go",
+        props: { label: "Go" },
+        events: { onClick: [{ type: "navigate", to: "scr_profile" }] },
+        children: [],
+      });
+    const s = dispatch(d, createSim(d), "nd_go");
+    expect(s.stack.map((f) => f.screenId)).toEqual(["scr_home", "scr_signin"]);
+  });
+  it("a redirect carries no route parameters", () => {
+    const r = resolveGuards(fitlyGuard, createSim(fitlyGuard), "scr_profile");
+    expect(r.screenId).toBe("scr_signin");
+    expect(r.hops).toEqual([{ from: "scr_profile", to: "scr_signin" }]);
+  });
+  it("a guarded start screen redirects at launch", () => {
+    const d = guarded();
+    d.navigation.startScreen = "scr_profile";
+    d.navigation.tabs = [];
+    d.navigation.type = "stack";
+    expect(currentFrame(createSim(d))?.screenId).toBe("scr_signin");
+  });
+  it("follows a chain and stops in a circle", () => {
+    const d = guarded();
+    d.screens.find((s) => s.id === "scr_signin")!.guard = {
+      when: "$state.signedIn",
+      redirectTo: "scr_stats",
+    };
+    d.screens.find((s) => s.id === "scr_stats")!.guard = {
+      when: "$state.signedIn",
+      redirectTo: "scr_profile",
+    };
+    const r = resolveGuards(d, createSim(d), "scr_profile");
+    expect(r.hops.length).toBe(8);
+    expect(r.notes).toContain("guards redirect in a circle; stopped");
+  });
+  it("a condition that can't be evaluated lets people through and says why", () => {
+    const d = guarded();
+    d.screens.find((s) => s.id === "scr_profile")!.guard!.when = "$state.nope";
+    const r = resolveGuards(d, createSim(d), "scr_profile");
+    expect(r.screenId).toBe("scr_profile");
+    expect(r.notes[0]).toMatch(/Profile guard/);
+  });
+  it("an unguarded screen is untouched", () => {
+    const s = selectTab(fitlyGuard, createSim(fitlyGuard), "scr_stats");
+    expect(currentFrame(s)?.screenId).toBe("scr_stats");
   });
 });

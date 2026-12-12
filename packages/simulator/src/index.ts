@@ -58,15 +58,78 @@ const say = (sim: Sim, line: string): Sim => ({ ...sim, log: [...sim.log, line].
 
 export function createSim(doc: Project, device: Device = DEFAULT_DEVICE): Sim {
   const start = doc.screens.find((s) => s.id === doc.navigation.startScreen) ?? doc.screens[0];
-  return {
+  const sim: Sim = {
     vars: initialEnv(doc.state),
-    stack: start ? [{ screenId: start.id, args: {} }] : [],
+    stack: [],
     permissions: {},
     prompt: null,
     drawerOpen: false,
     device: { ...device },
     log: [],
   };
+  if (!start) return sim;
+  const arrival = arrive(doc, sim, start.id, {});
+  return { ...arrival.sim, stack: [arrival.frame] };
+}
+
+const MAX_REDIRECTS = 8;
+
+/**
+ * Follows guards from `screenId`: while a screen's condition is false, arrival moves to its redirect.
+ * A condition that can't be evaluated lets people through (lint reports it), and a redirect chain longer
+ * than the limit stops where it is.
+ */
+export function resolveGuards(
+  doc: Project,
+  sim: Sim,
+  screenId: string,
+): { screenId: string; hops: { from: string; to: string }[]; notes: string[] } {
+  const vars: StateVar[] = doc.state.map((v) => ({
+    ...v,
+    initial: sim.vars[v.name] ?? zeroOf(v.type),
+  }));
+  const hops: { from: string; to: string }[] = [];
+  const notes: string[] = [];
+  let id = screenId;
+  for (let i = 0; i < MAX_REDIRECTS; i++) {
+    const s = doc.screens.find((x) => x.id === id);
+    const g = s?.guard;
+    if (!s || !g) break;
+    const r = evalExpr(g.when, vars);
+    if (!r.ok) {
+      notes.push(`${s.name} guard: ${r.error}`);
+      break;
+    }
+    if (r.type !== "boolean" && r.type !== "any") {
+      notes.push(`${s.name} guard is a ${r.type}, not true or false`);
+      break;
+    }
+    // `any`-typed values that aren't booleans let people through, like the generated app and the companion.
+    if (typeof r.value !== "boolean" || r.value) break;
+    if (!doc.screens.some((x) => x.id === g.redirectTo)) {
+      notes.push(`${s.name} guard redirects to a missing screen`);
+      break;
+    }
+    hops.push({ from: id, to: g.redirectTo });
+    id = g.redirectTo;
+    if (i === MAX_REDIRECTS - 1) notes.push("guards redirect in a circle; stopped");
+  }
+  return { screenId: id, hops, notes };
+}
+
+/** Arriving at a screen: runs its guards and logs any redirect. A redirect carries no route parameters. */
+function arrive(
+  doc: Project,
+  sim: Sim,
+  screenId: string,
+  args: Record<string, string>,
+): { sim: Sim; frame: Frame } {
+  const r = resolveGuards(doc, sim, screenId);
+  const name = (id: string) => doc.screens.find((s) => s.id === id)?.name ?? id;
+  let next = sim;
+  for (const h of r.hops) next = say(next, `guard: ${name(h.from)} → ${name(h.to)}`);
+  for (const n of r.notes) next = say(next, n);
+  return { sim: next, frame: { screenId: r.screenId, args: r.hops.length ? {} : args } };
 }
 
 export const currentFrame = (sim: Sim): Frame | undefined => sim.stack[sim.stack.length - 1];
@@ -156,10 +219,9 @@ function run(doc: Project, sim: Sim, a: Action, where: string, item: ItemValues 
         else sim = say(sim, `${where}: argument ${k}: ${r.error}`);
       }
       const shown = Object.keys(args).length ? ` ${JSON.stringify(args)}` : "";
-      return say(
-        { ...sim, stack: [...sim.stack, { screenId: target.id, args }] },
-        `→ ${target.route}${shown}`,
-      );
+      sim = say(sim, `→ ${target.route}${shown}`);
+      const arrival = arrive(doc, sim, target.id, args);
+      return { ...arrival.sim, stack: [...arrival.sim.stack, arrival.frame] };
     }
     case "goBack":
       return canGoBack(sim)
@@ -219,7 +281,8 @@ export function answerPrompt(sim: Sim, allow: boolean): Sim {
 /** Switching tab restarts the back stack at that tab, as the generated app does. */
 export function selectTab(doc: Project, sim: Sim, screenId: string): Sim {
   if (sim.prompt || !doc.screens.some((s) => s.id === screenId)) return sim;
-  return { ...sim, drawerOpen: false, stack: [{ screenId, args: {} }] };
+  const arrival = arrive(doc, sim, screenId, {});
+  return { ...arrival.sim, drawerOpen: false, stack: [arrival.frame] };
 }
 
 /** Tabs show only in tab mode with at least two entries, while a tab screen is on top (same rule as codegen). */

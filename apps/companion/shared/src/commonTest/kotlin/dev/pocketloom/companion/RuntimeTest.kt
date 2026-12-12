@@ -202,4 +202,84 @@ class RuntimeTest {
         assertEquals("detail", rt.current.screenId)
         assertEquals("3", rt.current.args["id"])
     }
+
+    private fun guarded(
+        guards: Map<String, PpmGuard>,
+        start: String = "home",
+        tabs: List<PpmTab> = emptyList(),
+    ) = PpmDoc(
+        name = "T",
+        startScreenId = start,
+        screens =
+            listOf("home", "login", "profile", "settings", "a", "b").map {
+                PpmScreen(it, it, "/$it", node("root_$it"), guard = guards[it])
+            },
+        tokens = emptyMap(),
+        state = listOf(PpmVar("signedIn", "boolean", false)),
+        tabs = tabs,
+    )
+
+    private val gate = mapOf("profile" to PpmGuard("\$state.signedIn", "login"))
+
+    @Test fun navigatingToAGuardedScreenRedirectsAndKeepsTheStack() {
+        val log = ConsoleLog()
+        val rt = AppRuntime(guarded(gate), log)
+        rt.run(listOf(PpmAction.Navigate("profile")))
+        assertEquals(listOf("home", "login"), rt.stack.map { it.screenId })
+        assertTrue(log.entries.any { it.message == "guard: profile → login" })
+    }
+
+    @Test fun passingTheGuardArrives() {
+        val rt = AppRuntime(guarded(gate))
+        rt.run(listOf(PpmAction.SetState("signedIn", "true"), PpmAction.Navigate("profile")))
+        assertEquals(listOf("home", "profile"), rt.stack.map { it.screenId })
+    }
+
+    @Test fun selectTabRedirectRestartsTheStack() {
+        val rt = AppRuntime(guarded(gate))
+        rt.run(listOf(PpmAction.Navigate("a")))
+        rt.selectTab("profile")
+        assertEquals(listOf("login"), rt.stack.map { it.screenId })
+    }
+
+    @Test fun aGuardedStartScreenRedirectsAtCreation() {
+        val rt = AppRuntime(guarded(mapOf("home" to PpmGuard("\$state.signedIn", "login"))))
+        assertEquals(listOf("login"), rt.stack.map { it.screenId })
+    }
+
+    @Test fun aRedirectDropsRouteArgs() {
+        val rt = AppRuntime(guarded(gate))
+        rt.run(listOf(PpmAction.Navigate("profile", mapOf("id" to "`7`"))))
+        assertEquals("login", rt.current.screenId)
+        assertTrue(rt.current.args.isEmpty())
+    }
+
+    @Test fun aCircleOfGuardsStopsAfterEightHops() {
+        val circle = mapOf("a" to PpmGuard("false", "b"), "b" to PpmGuard("false", "a"))
+        val rt = AppRuntime(guarded(circle))
+        rt.run(listOf(PpmAction.Navigate("a")))
+        assertEquals(2, rt.stack.size)
+        assertEquals("a", rt.current.screenId) // eight hops from a land back on a
+    }
+
+    @Test fun anUnevaluableGuardLetsPeopleThrough() {
+        val rt = AppRuntime(guarded(mapOf("profile" to PpmGuard("\$state.signedIn +", "login"), "a" to PpmGuard("1 + 1", "login"))))
+        rt.run(listOf(PpmAction.Navigate("profile")))
+        assertEquals("profile", rt.current.screenId)
+        rt.run(listOf(PpmAction.Navigate("a")))
+        assertEquals("a", rt.current.screenId)
+    }
+
+    @Test fun anUnknownRedirectLetsPeopleThrough() {
+        val rt = AppRuntime(guarded(mapOf("profile" to PpmGuard("false", "nowhere"))))
+        rt.run(listOf(PpmAction.Navigate("profile")))
+        assertEquals("profile", rt.current.screenId)
+    }
+
+    @Test fun editsDoNotRerunGuards() {
+        val rt = AppRuntime(guarded(emptyMap()))
+        rt.run(listOf(PpmAction.Navigate("profile")))
+        rt.update(guarded(gate))
+        assertEquals("profile", rt.current.screenId)
+    }
 }

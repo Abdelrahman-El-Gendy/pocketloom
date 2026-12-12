@@ -102,6 +102,10 @@ export function FlowPanel() {
 
   if (!screen) return null;
   const params = routeParams(screen.route);
+  const redirectChoices = doc.screens.filter(
+    (s) => s.id !== screen.id && s.presentation !== "modal",
+  );
+  const firstFlag = doc.state.find((v) => v.type === "boolean")?.name;
   const tabIndex = nav.tabs.findIndex((t) => t.screenId === screen.id);
   const tab: Tab | undefined = nav.tabs[tabIndex];
   const setTab = (patch: Partial<Tab>) =>
@@ -205,6 +209,74 @@ export function FlowPanel() {
             Delete screen
           </Button>
         </div>
+      </InspectorSection>
+
+      <InspectorSection title="Guard">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={screen.guard !== undefined}
+            disabled={!screen.guard && redirectChoices.length === 0}
+            onChange={(e) =>
+              tryRun({
+                type: "setGuard",
+                screenId: screen.id,
+                guard: e.target.checked
+                  ? {
+                      when: firstFlag ? `$state.${firstFlag}` : "true",
+                      redirectTo: redirectChoices[0]?.id ?? "",
+                    }
+                  : null,
+              })
+            }
+          />
+          Require a condition to open this screen
+        </label>
+        {!screen.guard && redirectChoices.length === 0 && (
+          <p className="muted">A guard needs another screen to send people to.</p>
+        )}
+        {screen.guard ? (
+          <div className="guard-row">
+            <CommitField
+              key={`${screen.id}:Guard`}
+              label="Condition"
+              value={screen.guard.when}
+              mono
+              onCommit={(when) =>
+                tryRun({
+                  type: "setGuard",
+                  screenId: screen.id,
+                  guard: { ...screen.guard!, when },
+                })
+              }
+            />
+            <label className="field">
+              Otherwise go to
+              <select
+                className="pl-input"
+                value={screen.guard.redirectTo}
+                onChange={(e) =>
+                  tryRun({
+                    type: "setGuard",
+                    screenId: screen.id,
+                    guard: { ...screen.guard!, redirectTo: e.target.value },
+                  })
+                }
+              >
+                {redirectChoices.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        ) : (
+          <p className="muted">
+            Send people to another screen unless a condition holds, for example{" "}
+            <code>$state.signedIn</code>. It is checked when they arrive.
+          </p>
+        )}
       </InspectorSection>
 
       <InspectorSection title={nav.type === "drawer" ? "Side menu" : "Tab bar"}>

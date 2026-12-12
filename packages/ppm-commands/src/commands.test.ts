@@ -1,4 +1,4 @@
-import { fitly, Project } from "@pocketloom/ppm";
+import { fitly, fitlyGuard, Project } from "@pocketloom/ppm";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { apply, type Command, findNode, History } from "./commands";
@@ -364,5 +364,51 @@ describe("modal screens", () => {
     expect(() =>
       apply(m, { type: "setTabs", tabs: [{ screenId: id, label: "A", icon: "home" }] }),
     ).toThrow(/modal/);
+  });
+});
+
+describe("guards", () => {
+  const set = (d: Project, screenId: string, guard: Project["screens"][number]["guard"] | null) =>
+    apply(d, { type: "setGuard", screenId, guard: guard ?? null });
+  it("sets and clears a guard, undoably, and the document stays valid", () => {
+    const d = structuredClone(fitlyGuard);
+    const cleared = set(d, "scr_profile", null);
+    expect(cleared.doc.screens.find((s) => s.id === "scr_profile")?.guard).toBeUndefined();
+    const again = set(cleared.doc, "scr_profile", {
+      when: "$state.signedIn",
+      redirectTo: "scr_signin",
+    });
+    expect(Project.safeParse(again.doc).success).toBe(true);
+    expect(apply(again.doc, again.inverse).doc).toEqual(cleared.doc);
+  });
+  it("refuses an empty condition, a missing, same or modal redirect screen", () => {
+    const d = structuredClone(fitlyGuard);
+    expect(() => set(d, "scr_stats", { when: " ", redirectTo: "scr_signin" })).toThrow(/condition/);
+    expect(() => set(d, "scr_stats", { when: "true", redirectTo: "nope" })).toThrow(/not found/);
+    expect(() => set(d, "scr_stats", { when: "true", redirectTo: "scr_stats" })).toThrow(/itself/);
+    expect(() => set(d, "nope", null)).toThrow(/not found/);
+    const m = apply(d, {
+      type: "updateScreen",
+      screenId: "scr_workout",
+      presentation: "modal",
+    }).doc;
+    expect(() => set(m, "scr_stats", { when: "true", redirectTo: "scr_workout" })).toThrow(/modal/);
+  });
+  it("won't make a redirect target a modal", () => {
+    expect(() =>
+      apply(structuredClone(fitlyGuard), {
+        type: "updateScreen",
+        screenId: "scr_signin",
+        presentation: "modal",
+      }),
+    ).toThrow(/guard redirects here/);
+  });
+  it("deleting the redirect screen drops the guard that used it", () => {
+    const r = apply(structuredClone(fitlyGuard), { type: "removeScreen", screenId: "scr_signin" });
+    expect(r.doc.screens.find((s) => s.id === "scr_profile")?.guard).toBeUndefined();
+    expect(Project.safeParse(r.doc).success).toBe(true);
+    expect(
+      apply(r.doc, r.inverse).doc.screens.find((s) => s.id === "scr_profile")?.guard,
+    ).toBeDefined();
   });
 });

@@ -4,6 +4,7 @@ import {
   type Collection,
   collectionProblem,
   type Edge,
+  type Guard,
   normalizeRows,
   type PpmNode,
   type Project,
@@ -24,6 +25,7 @@ export type Command =
   | { type: "setStartScreen"; screenId: string }
   | { type: "setNavigationType"; navType: "stack" | "tabs" | "drawer" }
   | { type: "setTabs"; tabs: Project["navigation"]["tabs"] }
+  | { type: "setGuard"; screenId: string; guard: Guard | null }
   | { type: "addNode"; screenId: string; parentId: string; node: PpmNode; index?: number }
   | { type: "removeNode"; nodeId: string }
   | { type: "moveNode"; nodeId: string; parentId: string; index: number }
@@ -154,6 +156,8 @@ function mutate(doc: Project, cmd: Command): Project {
         (e) => e.from !== cmd.screenId && e.to !== cmd.screenId,
       );
       d.navigation.tabs = d.navigation.tabs.filter((t) => t.screenId !== cmd.screenId);
+      // A guard that redirected to the deleted screen has nowhere to send people: drop it.
+      for (const s of d.screens) if (s.guard?.redirectTo === cmd.screenId) delete s.guard;
       if (d.navigation.startScreen === cmd.screenId) d.navigation.startScreen = d.screens[0]!.id;
       return d;
     }
@@ -181,6 +185,8 @@ function mutate(doc: Project, cmd: Command): Project {
             throw new CommandError("The start screen can't be a modal");
           if (d.navigation.tabs.some((t) => t.screenId === s.id))
             throw new CommandError("A tab or menu screen can't be a modal");
+          if (d.screens.some((x) => x.guard?.redirectTo === s.id))
+            throw new CommandError("A guard redirects here, so it can't be a modal");
         }
         s.presentation = cmd.presentation;
       }
@@ -208,6 +214,21 @@ function mutate(doc: Project, cmd: Command): Project {
         seen.add(t.screenId);
       }
       d.navigation.tabs = clone(cmd.tabs);
+      return d;
+    }
+    case "setGuard": {
+      const s = d.screens.find((x) => x.id === cmd.screenId);
+      if (!s) throw new CommandError("Screen not found");
+      if (cmd.guard === null) {
+        delete s.guard;
+        return d;
+      }
+      if (!cmd.guard.when.trim()) throw new CommandError("A guard needs a condition");
+      const to = d.screens.find((x) => x.id === cmd.guard?.redirectTo);
+      if (!to) throw new CommandError("Redirect screen not found");
+      if (to.id === s.id) throw new CommandError("A screen can't redirect to itself");
+      if (to.presentation === "modal") throw new CommandError("A guard can't redirect to a modal");
+      s.guard = clone(cmd.guard);
       return d;
     }
     case "addNode": {

@@ -4,6 +4,7 @@ export * from "./fixtures/fitly";
 export * from "./fixtures/fitlyData";
 export * from "./fixtures/fitlyDrawer";
 export * from "./fixtures/fitlyFlow";
+export * from "./fixtures/fitlyGuard";
 export * from "./fixtures/fitlyModal";
 export * from "./fixtures/fitlyStateful";
 export * from "./ids";

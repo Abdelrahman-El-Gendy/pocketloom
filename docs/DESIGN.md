@@ -558,7 +558,8 @@ WS     /v1/preview/{code}                 IR patches ↔ companion
 | Companion app with live handset preview over QR | Done in Phase 1 |
 | Drawer navigator | Done (Flow panel, simulator, generated Compose, companion; see ADR 0017) |
 | Modal screens | Done (Flow panel, simulator, generated Compose, companion; see ADR 0018) |
-| Deep links, guards | Not started |
+| Screen guards | Done (Flow panel, simulator, generated Compose, companion; see ADR 0019) |
+| Deep links | Not started |
 | REST data sources, forms and validation | Not started |
 | Remaining capabilities | Not started |
 | GitHub export, reusable components, template gallery | Not started |

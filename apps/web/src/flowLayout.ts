@@ -11,6 +11,8 @@ export interface FlowEdge {
   from: string;
   to: string;
   labels: string[];
+  /** Only a guard sends people along this arrow (drawn dashed). */
+  guard?: boolean;
 }
 
 const walk = (n: PpmNode, f: (n: PpmNode) => void) => {
@@ -35,6 +37,14 @@ export function flowEdges(doc: Project): FlowEdge[] {
         for (const a of acts) if (a.type === "navigate") add(s.id, a.to, `${n.name}.${ev}`);
     });
   for (const e of doc.navigation.edges) add(e.from, e.to, e.trigger ?? "");
+  // A guard sends people from the guarded screen to its redirect. A real link between the pair wins.
+  for (const s of doc.screens) {
+    if (!s.guard) continue;
+    const before = map.has(`${s.id}|${s.guard.redirectTo}`);
+    add(s.id, s.guard.redirectTo, `guard: ${s.guard.when}`);
+    const e = map.get(`${s.id}|${s.guard.redirectTo}`);
+    if (e && !before) e.guard = true;
+  }
   return [...map.values()];
 }
 

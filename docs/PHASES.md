@@ -18,7 +18,7 @@ Source of truth for _what_ each phase is: `docs/DESIGN.md` §13. This file turns
 | ----- | ------------------------------------------------ | ---------- | --------------- |
 | S2.1  | Drawer navigator                                 | n/a        | Done (ADR 0017) |
 | S2.2  | Modal screens                                    | n/a        | Done (ADR 0018) |
-| S2.3  | Guards                                           | S2.2       | Not started     |
+| S2.3  | Guards                                           | S2.2       | Done (ADR 0019) |
 | S2.4  | Deep links                                       | S2.3       | Not started     |
 | S2.5  | REST data sources                                | n/a        | Not started     |
 | S2.6  | Forms and validation                             | S2.5       | Not started     |
@@ -127,3 +127,4 @@ Each item below is large; its session should start by splitting itself into sub-
 Each finished session appends a short entry here, so the next session starts with the facts the code cannot tell it.
 
 - **S2.1, S2.2** Drawer and modal share the `navigation.tabs` list and the back stack. Companion base screen under a sheet reads route params from the top entry (known gap). Generated apps use `Navigator.at(entry)` to avoid that.
+- **S2.3** Guards are checked on arrival only (navigate, tab or menu select, start screen) and a redirect drops route params. `resolveGuards` in `packages/simulator` is the reference; S2.4 deep links should call the same check when a link arrives. An invalid condition lets people through (lint shows the error). Old API servers started before a schema change silently strip new fields from saved documents: restart the server before running E2E that posts a new fixture. Known small gaps: a redirect loop that returns to its origin keeps route args in the generated app (lint flags the loop as an error), and a straight chain of 9 or more guards is not linted.

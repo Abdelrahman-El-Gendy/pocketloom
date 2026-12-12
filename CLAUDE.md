@@ -41,6 +41,7 @@ When changing the iOS host (`apps/companion/iosApp`) or anything the generator e
 
 ## Working agreements
 
+- Work on `dev`, never on `main`. The user pushes `dev`; GitHub opens the PR into `main` and merges it after CI passes (`docs/PHASES.md`, "Shipping").
 - Roadmap work runs one phase per session from `docs/PHASES.md` via `/phase-workflow <id>`: plan, wait for approval, then build.
 - Conventional commits (checked by the commit-msg hook). Never use `--no-verify`.
 - Tests are not optional: new behaviour needs unit tests, UI flows need a Playwright test. Fix failures, don't weaken tests.

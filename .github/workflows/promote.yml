@@ -1,0 +1,29 @@
+name: Promote dev
+# Work lands on `dev`. Pushing it opens (or reuses) a pull request into `main` and asks GitHub to merge it
+# once the required checks pass. The checks run on the same commit through CI's push trigger for `dev`
+# (a PR opened with the workflow token does not start its own pull_request run).
+on:
+  push: { branches: [dev] }
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  open-pr:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Open the pull request if there is none, then turn on auto-merge
+        run: |
+          pr=$(gh pr list --head dev --base main --state open --json number --jq '.[0].number // empty')
+          if [ -z "$pr" ]; then
+            body=$(git log origin/main..origin/dev --pretty='- %s')
+            gh pr create --base main --head dev --title "Promote dev to main" --body "$body"
+            pr=$(gh pr list --head dev --base main --state open --json number --jq '.[0].number')
+          fi
+          gh pr merge "$pr" --auto --merge

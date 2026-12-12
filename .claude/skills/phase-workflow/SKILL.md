@@ -17,6 +17,7 @@ Argument: a session id such as `S2.3`. With no argument, take the first row in t
 3. If this session has already worked on a different phase, say so and ask the user to open a fresh session: one phase per session.
 4. Read only the code the brief points at. Use the `Explore` agent for broad searches so the main context stays small.
 5. Check the working tree is clean (`git status`). If not, report what is uncommitted and ask what to do.
+6. Be on `dev`: `git switch dev` (or `git switch -c dev` from `main` if it does not exist), then `git fetch origin && git merge --ff-only origin/main` so `dev` starts from what is already merged. Never commit on `main`; a hook blocks it.
 
 ## 2. Plan (still no code)
 
@@ -50,5 +51,5 @@ End the plan with a question in its own paragraph that names what the user is ap
 
 1. `/verify` (biome, `pnpm boundaries`, typecheck and tests, tooling tests, Playwright, companion Gradle checks). Fix failures; never weaken a test.
 2. Write the ADR (next number in `docs/adr/`, indexed in `docs/architecture.md`), update the `docs/DESIGN.md` tracker, tick the row in `docs/PHASES.md` and append a handoff note (decisions made, known gaps, anything the next session must know).
-3. Commit with a conventional message and the attribution trailers. Never `--no-verify`. Do not push (it is denied here): tell the user to.
-4. Report: what works (and how you saw it), what you did not verify, known gaps, processes you started and could not stop, and the next session id. Tell the user to start that one in a new session.
+3. Commit on `dev` with a conventional message and the attribution trailers. Never `--no-verify`. Commit at the end of each slice or sub-phase as well, so the history reads as steps. Do not push (it is denied here): tell the user to run `git push origin dev` (or `/ship`). GitHub then opens the pull request into `main` and merges it once the required checks pass; see "Shipping" in `docs/PHASES.md`.
+4. Report: what works (and how you saw it), what you did not verify, known gaps, processes you started and could not stop, and the next session id. Tell the user to start that one in a new session, after the previous pull request has merged (check with `gh pr list --state merged --head dev --limit 1`).

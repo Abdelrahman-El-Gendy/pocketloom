@@ -12,6 +12,19 @@ Source of truth for _what_ each phase is: `docs/DESIGN.md` §13. This file turns
 - Verify for real: the full gate (`/verify`), plus the generated app on the Android emulator, plus an iOS compile.
 - Local environment rules live in `CLAUDE.md` (port 8081, emulator-5554, no kill, no push).
 
+## Shipping: dev to main
+
+Every feature, phase or sub-phase ends the same way:
+
+1. **Commit on `dev`** (conventional message). A hook blocks commits on `main`.
+2. **Push `dev`**: `git push origin dev` (or `/ship`). Claude cannot push here, so this step is yours. The local pre-push hook runs the unit tests first.
+3. **GitHub opens the PR** from `dev` into `main` (`.github/workflows/promote.yml`) and asks for auto-merge.
+4. **CI runs** on that commit (`.github/workflows/ci.yml`: checks, e2e, companion, generated Android and iOS builds).
+5. **GitHub merges** the PR into `main` once every required check passes. If a check fails, nothing merges: fix it on `dev`, commit, push again; the same PR updates.
+6. **Sync**: before the next piece of work, `git switch dev && git fetch origin && git merge --ff-only origin/main`.
+
+Repo settings this relies on (public repo, so they are available for free): auto-merge allowed; `main` protected so that a pull request and the checks `checks`, `e2e (1)`, `e2e (2)`, `companion`, `generated-sample`, `generated-ios` must pass (admins can still bypass in an emergency); GitHub Actions allowed to create pull requests.
+
 ## Status
 
 | Id    | Session                                          | Depends on | State           |

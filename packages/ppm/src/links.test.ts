@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { fitlyLinks, hostProblem, linkFor, matchLink, routeShape, schemeProblem } from "./index";
+import {
+  fitlyLinks,
+  hostProblem,
+  linkFor,
+  matchLink,
+  routeShape,
+  schemeProblem,
+  suggestScheme,
+} from "./index";
 
 const doc = () => structuredClone(fitlyLinks);
 
@@ -56,5 +64,24 @@ describe("link helpers", () => {
     expect(schemeProblem("https")).toMatch(/reserved/);
     expect(hostProblem("links.example.com")).toBeNull();
     expect(hostProblem("Bad Host")).not.toBeNull();
+  });
+});
+
+describe("suggestScheme", () => {
+  it.each([
+    ["Fitly", "fitly"],
+    ["7 Minute", "app7minute"],
+    ["Data", "dataapp"],
+    ["A", "aapp"],
+    ["!!!", "app"],
+    ["x".repeat(50), "x".repeat(32)],
+  ])("%s gives a usable scheme", (name, want) => {
+    const got = suggestScheme(name);
+    expect(got).toBe(want);
+    expect(schemeProblem(got)).toBeNull();
+  });
+  it("blocks schemes other apps own", () => {
+    for (const s of ["market", "geo", "mms", "sip", "chrome", "android-app"])
+      expect(schemeProblem(s)).toMatch(/reserved/);
   });
 });

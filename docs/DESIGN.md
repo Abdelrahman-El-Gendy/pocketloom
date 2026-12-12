@@ -559,7 +559,7 @@ WS     /v1/preview/{code}                 IR patches ↔ companion
 | Drawer navigator | Done (Flow panel, simulator, generated Compose, companion; see ADR 0017) |
 | Modal screens | Done (Flow panel, simulator, generated Compose, companion; see ADR 0018) |
 | Screen guards | Done (Flow panel, simulator, generated Compose, companion; see ADR 0019) |
-| Deep links | Not started |
+| Deep links | Done (Flow panel, simulator, generated Compose for Android and iOS; see ADR 0021) |
 | REST data sources, forms and validation | Not started |
 | Remaining capabilities | Not started |
 | GitHub export, reusable components, template gallery | Not started |

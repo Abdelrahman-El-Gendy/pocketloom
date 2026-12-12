@@ -11,10 +11,12 @@ import { isItemVar, itemVars, routeParams, routeVars } from "@pocketloom/express
 import {
   type Action,
   capabilityInfo,
+  hostProblem,
   type PpmNode,
   type Project,
   resolveTheme,
   type Screen,
+  schemeProblem,
 } from "@pocketloom/ppm";
 import { compile, stringProp } from "./kotlinExpr";
 
@@ -869,6 +871,12 @@ final class GlassTabBarHostImpl: NSObject, GlassTabBarHost {
 export const composeTarget: CodegenTarget = {
   id: "compose",
   emit(doc: Project): VFS {
+    // The scheme and hosts are written into the manifest and plist, so never trust them unchecked.
+    const links = doc.navigation.links;
+    const linkProblem = links
+      ? (schemeProblem(links.scheme) ?? links.hosts.map(hostProblem).find((p) => p !== null))
+      : null;
+    if (linkProblem) throw new Error(`Invalid deep link settings: ${linkProblem}`);
     const out: VFS = new Map();
     const pkg = doc.appId;
     const base = `shared/src/commonMain/kotlin/${pkg.replace(/\./g, "/")}`;

@@ -257,7 +257,6 @@ function lintCollections(doc: Project, issues: Issue[]) {
     });
 }
 
-/** A guard needs a boolean condition over state, a real non-modal redirect with no params, and no loops. */
 /** Two screens that answer to the same link shape: the first one declared would always win. */
 function lintLinks(doc: Project, issues: Issue[]) {
   if (!doc.navigation.links) return;
@@ -277,6 +276,7 @@ function lintLinks(doc: Project, issues: Issue[]) {
   }
 }
 
+/** A guard needs a boolean condition over state, a real non-modal redirect with no params, and no loops. */
 function lintGuards(doc: Project, issues: Issue[]) {
   const byId = new Map(doc.screens.map((s) => [s.id, s]));
   for (const s of doc.screens) {

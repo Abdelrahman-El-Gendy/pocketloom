@@ -1,6 +1,6 @@
 import { createNode } from "@pocketloom/component-specs";
 import { routeParams } from "@pocketloom/expression";
-import { DEFAULT_LINK_HOST, linkFor, newId, type Project } from "@pocketloom/ppm";
+import { DEFAULT_LINK_HOST, linkFor, newId, type Project, suggestScheme } from "@pocketloom/ppm";
 import { type Command, CommandError } from "@pocketloom/ppm-commands";
 import { Button, InspectorSection } from "@pocketloom/ui";
 import { useEffect, useState } from "react";
@@ -288,7 +288,7 @@ export function FlowPanel() {
               tryRun({
                 type: "setLinks",
                 links: e.target.checked
-                  ? { scheme: slug(doc.name).replace(/-/g, ""), hosts: [DEFAULT_LINK_HOST] }
+                  ? { scheme: suggestScheme(doc.name), hosts: [DEFAULT_LINK_HOST] }
                   : null,
               })
             }

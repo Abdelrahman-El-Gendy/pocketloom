@@ -17,6 +17,19 @@ const BLOCKED_SCHEMES = new Set([
   "tel",
   "sms",
   "mailto",
+  "mms",
+  "smsto",
+  "market",
+  "geo",
+  "sip",
+  "sips",
+  "android-app",
+  "ftps",
+  "sftp",
+  "view-source",
+  "chrome",
+  "resource",
+  "ms-settings",
 ]);
 
 const SCHEME = /^[a-z][a-z0-9+.-]{1,31}$/;
@@ -39,3 +52,15 @@ export function hostProblem(host: string): string | null {
 
 /** Host used in the link a screen shows when none is configured. Any host matches an empty list. */
 export const DEFAULT_LINK_HOST = "open";
+
+/** A valid link scheme derived from an app name (`Fitly` gives `fitly`); falls back to `app` when nothing usable is left. */
+export function suggestScheme(name: string): string {
+  let s = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (s && !/^[a-z]/.test(s)) s = `app${s}`;
+  s = s.slice(0, 32);
+  return schemeProblem(s)
+    ? schemeProblem(`${s}app`.slice(0, 32))
+      ? "app"
+      : `${s}app`.slice(0, 32)
+    : s;
+}

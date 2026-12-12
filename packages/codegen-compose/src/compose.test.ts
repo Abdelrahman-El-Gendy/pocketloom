@@ -554,3 +554,13 @@ describe("deep links", () => {
     }
   });
 });
+
+describe("deep link settings that skipped the schema", () => {
+  it("refuses a host or scheme that could inject markup", () => {
+    const bad = structuredClone(fitlyLinks);
+    bad.navigation.links = { scheme: "fitly", hosts: ['x" /><intent-filter>'] };
+    expect(() => composeTarget.emit(bad)).toThrow(/Invalid deep link/);
+    bad.navigation.links = { scheme: "https", hosts: [] };
+    expect(() => composeTarget.emit(bad)).toThrow(/Invalid deep link/);
+  });
+});

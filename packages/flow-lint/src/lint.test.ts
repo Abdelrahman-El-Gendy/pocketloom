@@ -1,4 +1,4 @@
-import { fitly, fitlyDrawer, fitlyFlow, fitlyGuard, fitlyModal } from "@pocketloom/ppm";
+import { fitly, fitlyDrawer, fitlyFlow, fitlyGuard, fitlyLinks, fitlyModal } from "@pocketloom/ppm";
 import { describe, expect, it } from "vitest";
 import { lint } from "./index";
 
@@ -344,5 +344,34 @@ describe("guards", () => {
       };
     });
     expect(l.filter((i) => i.rule === "guard-loop").length).toBe(2);
+  });
+});
+
+describe("deep links", () => {
+  it("the links fixture has no errors and no link warnings", () => {
+    expect(lint(fitlyLinks).filter((i) => i.severity === "error")).toEqual([]);
+    expect(lint(fitlyLinks).filter((i) => i.rule === "link-ambiguous")).toEqual([]);
+  });
+  it("warns when two routes answer to the same link shape", () => {
+    const d = structuredClone(fitlyLinks);
+    d.screens.push({
+      ...structuredClone(d.screens[0]!),
+      id: "scr_dup",
+      name: "Dup",
+      route: "/workout/:workoutId",
+    });
+    const w = lint(d).filter((i) => i.rule === "link-ambiguous");
+    expect(w).toHaveLength(1);
+    expect(w[0]?.screenId).toBe("scr_dup");
+  });
+  it("says nothing while links are off", () => {
+    const d = structuredClone(fitlyGuard);
+    d.screens.push({
+      ...structuredClone(d.screens[0]!),
+      id: "scr_dup",
+      name: "Dup",
+      route: "/workout/:workoutId",
+    });
+    expect(lint(d).some((i) => i.rule === "link-ambiguous")).toBe(false);
   });
 });

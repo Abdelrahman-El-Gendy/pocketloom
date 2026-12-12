@@ -545,8 +545,36 @@ textarea.pl-input {
 }
 .sim-bar {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--s-2);
   align-items: center;
+}
+.sim-link {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+}
+.link-list {
+  display: grid;
+  gap: var(--s-1);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.link-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+}
+.link-list code {
+  grid-column: 1;
+  overflow-wrap: anywhere;
+  color: var(--tx-2);
+}
+.link-list li > button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
 }
 .sim-phone {
   position: relative;

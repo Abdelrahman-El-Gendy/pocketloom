@@ -5,11 +5,14 @@ import {
   collectionProblem,
   type Edge,
   type Guard,
+  hostProblem,
+  type Links,
   normalizeRows,
   type PpmNode,
   type Project,
   type PropValue,
   type Screen,
+  schemeProblem,
 } from "@pocketloom/ppm";
 
 export type Command =
@@ -26,6 +29,7 @@ export type Command =
   | { type: "setNavigationType"; navType: "stack" | "tabs" | "drawer" }
   | { type: "setTabs"; tabs: Project["navigation"]["tabs"] }
   | { type: "setGuard"; screenId: string; guard: Guard | null }
+  | { type: "setLinks"; links: Links | null }
   | { type: "addNode"; screenId: string; parentId: string; node: PpmNode; index?: number }
   | { type: "removeNode"; nodeId: string }
   | { type: "moveNode"; nodeId: string; parentId: string; index: number }
@@ -229,6 +233,25 @@ function mutate(doc: Project, cmd: Command): Project {
       if (to.id === s.id) throw new CommandError("A screen can't redirect to itself");
       if (to.presentation === "modal") throw new CommandError("A guard can't redirect to a modal");
       s.guard = clone(cmd.guard);
+      return d;
+    }
+    case "setLinks": {
+      if (cmd.links === null) {
+        delete d.navigation.links;
+        return d;
+      }
+      const scheme = cmd.links.scheme.trim().toLowerCase();
+      const bad = schemeProblem(scheme);
+      if (bad) throw new CommandError(bad);
+      const hosts = [...new Set(cmd.links.hosts.map((h) => h.trim().toLowerCase()))].filter(
+        Boolean,
+      );
+      for (const h of hosts) {
+        const p = hostProblem(h);
+        if (p) throw new CommandError(p);
+      }
+      if (hosts.length > 10) throw new CommandError("At most 10 hosts");
+      d.navigation.links = { scheme, hosts };
       return d;
     }
     case "addNode": {

@@ -11,10 +11,12 @@ import { isItemVar, itemVars, routeParams, routeVars } from "@pocketloom/express
 import {
   type Action,
   capabilityInfo,
+  hostProblem,
   type PpmNode,
   type Project,
   resolveTheme,
   type Screen,
+  schemeProblem,
 } from "@pocketloom/ppm";
 import { compile, stringProp } from "./kotlinExpr";
 
@@ -302,6 +304,11 @@ function iosFiles(doc: Project, pkg: string, out: VFS) {
       ...(on.has("push") || on.has("notifications")
         ? ["        UIBackgroundModes: [remote-notification]"]
         : []),
+      ...(doc.navigation.links
+        ? [
+            `        CFBundleURLTypes: [{CFBundleURLName: ${JSON.stringify(pkg)}, CFBundleURLSchemes: [${JSON.stringify(doc.navigation.links.scheme)}]}]`,
+          ]
+        : []),
       "    settings:",
       "      base:",
       `        PRODUCT_BUNDLE_IDENTIFIER: ${pkg}`,
@@ -338,7 +345,9 @@ function iosFiles(doc: Project, pkg: string, out: VFS) {
       "struct ContentView: View {",
       "    var body: some View {",
       "        // Compose draws edge to edge and handles insets itself.",
-      "        ComposeView().ignoresSafeArea()",
+      doc.navigation.links
+        ? "        ComposeView().ignoresSafeArea().onOpenURL { url in MainViewControllerKt.openLink(url: url.absoluteString) }"
+        : "        ComposeView().ignoresSafeArea()",
       "    }",
       "}",
       "",
@@ -471,6 +480,121 @@ function guardSource(doc: Project): string[] {
     "    return r",
     "}",
     "",
+  ];
+}
+
+/** Adds the entry the Swift host calls from `onOpenURL` (as `MainViewControllerKt.openLink(url:)`) when links are on. */
+function withIosLink(doc: Project, pkg: string, source: string): string {
+  if (!doc.navigation.links) return source;
+  return `import ${pkg}.Links\n${source}\n/** Called from the Swift host's onOpenURL. */\nfun openLink(url: String) { Links.pending = url }\n`;
+}
+
+/** Common Kotlin that turns an incoming link into a screen route plus params. The configured scheme and routes are baked in. */
+function linksSource(doc: Project, pkg: string): string {
+  const l = doc.navigation.links!;
+  const hosts = l.hosts.map(kotlinString).join(", ");
+  const routes = doc.screens.map((s) => kotlinString(s.route)).join(", ");
+  return [
+    `package ${pkg}`,
+    "",
+    "import androidx.compose.runtime.getValue",
+    "import androidx.compose.runtime.mutableStateOf",
+    "import androidx.compose.runtime.setValue",
+    "",
+    "/** Deep links. Link text is untrusted input: it is only ever matched against the routes below. */",
+    "object Links {",
+    "    /** The last link received from the system, until the app has handled it. */",
+    "    var pending: String? by mutableStateOf(null)",
+    "",
+    `    private const val SCHEME = ${kotlinString(l.scheme)}`,
+    `    private val HOSTS = setOf<String>(${hosts})`,
+    `    private val ROUTES = listOf<String>(${routes})`,
+    "",
+    "    private fun segments(path: String): List<String> = path.split('/').filter { it.isNotEmpty() }",
+    "",
+    "    /** Percent-decoding as UTF-8; a malformed escape throws. */",
+    "    private fun decode(s: String): String {",
+    "        if ('%' !in s) return s",
+    "        val bytes = ArrayList<Byte>()",
+    "        var i = 0",
+    "        while (i < s.length) {",
+    "            val c = s[i]",
+    "            if (c == '%') {",
+    '                if (i + 3 > s.length) throw IllegalArgumentException("bad escape")',
+    "                val hex = s.substring(i + 1, i + 3)",
+    "                if (!hex.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) throw IllegalArgumentException(\"bad escape\")",
+    "                val v = hex.toInt(16)",
+    "                bytes.add(v.toByte())",
+    "                i += 3",
+    "            } else {",
+    "                bytes.addAll(c.toString().encodeToByteArray().toList())",
+    "                i++",
+    "            }",
+    "        }",
+    "        return bytes.toByteArray().decodeToString(throwOnInvalidSequence = true)",
+    "    }",
+    "",
+    "    /** The route a link opens and its params, or null. Most written-out segments wins; ties go to the first screen. */",
+    "    fun match(url: String): Pair<String, Map<String, String>>? {",
+    "        val text = url.trim()",
+    '        val sep = text.indexOf("://")',
+    "        if (sep < 0) return null",
+    "        if (!text.substring(0, sep).equals(SCHEME, ignoreCase = true)) return null",
+    "        val rest = text.substring(sep + 3).substringBefore('#').substringBefore('?')",
+    "        val host = rest.substringBefore('/')",
+    "        if (HOSTS.isNotEmpty() && host.lowercase() !in HOSTS) return null",
+    "        val parts = try { segments(rest.substring(host.length)).map { decode(it) } } catch (e: Exception) { return null }",
+    "        var best: Pair<String, Map<String, String>>? = null",
+    "        var bestLiterals = -1",
+    "        for (route in ROUTES) {",
+    "            val want = segments(route)",
+    "            if (want.size != parts.size) continue",
+    "            val args = HashMap<String, String>()",
+    "            var literals = 0",
+    "            var ok = true",
+    "            for (i in want.indices) {",
+    "                val w = want[i]",
+    "                if (w.startsWith(':')) {",
+    "                    if (parts[i].isEmpty()) ok = false else args[w.substring(1)] = parts[i]",
+    "                } else if (w == parts[i]) literals++ else ok = false",
+    "                if (!ok) break",
+    "            }",
+    "            if (ok && literals > bestLiterals) { best = route to args; bestLiterals = literals }",
+    "        }",
+    "        return best",
+    "    }",
+    "}",
+    "",
+  ].join("\n");
+}
+
+/** `Navigator.handleLink`: opens the screen a link names with the same landing rules as the simulator. */
+function linkHandler(doc: Project, start: Screen, guarded: boolean): string[] {
+  if (!doc.navigation.links) return [];
+  const nav = doc.navigation;
+  const dest = (id: string) => doc.screens.find((s) => s.id === id)?.route;
+  const tabRoutes =
+    nav.type === "stack"
+      ? []
+      : nav.tabs.flatMap((t) => {
+          const r = dest(t.screenId);
+          return r === undefined ? [] : [kotlinString(r)];
+        });
+  const resolve = (v: string) => (guarded ? `resolveGuards(${v})` : v);
+  return [
+    "    /** Opens the screen a deep link names. A guard redirect drops the link's params; unknown links are ignored. */",
+    "    fun handleLink(url: String) {",
+    '        val m = Links.match(url) ?: run { println("link ignored: $url"); return }',
+    `        val to = ${resolve("m.first")}`,
+    "        val args = if (to == m.first) m.second else emptyMap()",
+    `        if (to == ${kotlinString(start.route)} || to in setOf<String>(${tabRoutes.join(", ")})) {`,
+    "            stack.clear(); stack.add(Entry(to, args)); return",
+    "        }",
+    `        val home = ${resolve(kotlinString(start.route))}`,
+    "        stack.clear()",
+    "        if (home != to) stack.add(Entry(home))",
+    "        stack.add(Entry(to, args))",
+    "    }",
   ];
 }
 
@@ -747,6 +871,12 @@ final class GlassTabBarHostImpl: NSObject, GlassTabBarHost {
 export const composeTarget: CodegenTarget = {
   id: "compose",
   emit(doc: Project): VFS {
+    // The scheme and hosts are written into the manifest and plist, so never trust them unchecked.
+    const links = doc.navigation.links;
+    const linkProblem = links
+      ? (schemeProblem(links.scheme) ?? links.hosts.map(hostProblem).find((p) => p !== null))
+      : null;
+    if (linkProblem) throw new Error(`Invalid deep link settings: ${linkProblem}`);
     const out: VFS = new Map();
     const pkg = doc.appId;
     const base = `shared/src/commonMain/kotlin/${pkg.replace(/\./g, "/")}`;
@@ -812,6 +942,7 @@ export const composeTarget: CodegenTarget = {
     const start = doc.screens.find((s) => s.id === doc.navigation.startScreen) ?? doc.screens[0]!;
     const guarded = guardBranches(doc).length > 0;
 
+    if (doc.navigation.links) out.set(`${base}/Links.kt`, linksSource(doc, pkg));
     out.set(
       `${base}/Navigation.kt`,
       [
@@ -887,6 +1018,7 @@ export const composeTarget: CodegenTarget = {
                 : "    fun selectTab(route: String) { stack.clear(); stack.add(Entry(route)) }",
               "    /** The same stack, with params read from [entry]: for a screen drawn beneath a modal sheet. */",
               "    fun at(entry: Entry): Navigator = Navigator(stack, entry)",
+              ...linkHandler(doc, start, guarded),
               "}",
               "",
             ]
@@ -904,6 +1036,7 @@ export const composeTarget: CodegenTarget = {
               guarded
                 ? "    fun selectTab(route: String) { stack.clear(); stack.add(Entry(resolveGuards(route))) }"
                 : "    fun selectTab(route: String) { stack.clear(); stack.add(Entry(route)) }",
+              ...linkHandler(doc, start, guarded),
               "}",
               "",
             ]),
@@ -1025,6 +1158,14 @@ export const composeTarget: CodegenTarget = {
         "    AppTheme {",
         "        Surface(color = MaterialTheme.colorScheme.background) {",
         `            val navigator = remember { Navigator(${kotlinString(start.route)}) }`,
+        ...(doc.navigation.links
+          ? [
+              "            LaunchedEffect(Links.pending) {",
+              "                val u = Links.pending",
+              "                if (u != null) { navigator.handleLink(u); Links.pending = null }",
+              "            }",
+            ]
+          : []),
         "            AppNavHost(navigator)",
         "        }",
         "    }",
@@ -1033,9 +1174,13 @@ export const composeTarget: CodegenTarget = {
     );
     out.set(
       "shared/src/iosMain/kotlin/MainViewController.kt",
-      tabbed(doc)
-        ? `import androidx.compose.ui.window.ComposeUIViewController\nimport ${pkg}.App\nimport ${pkg}.GlassTabBarHost\nimport ${pkg}.installGlassTabBar\nimport ${pkg}.installIosPermissions\n\nfun MainViewController(glassTabBars: GlassTabBarHost? = null) = ComposeUIViewController {\n    installIosPermissions()\n    installGlassTabBar(glassTabBars)\n    App()\n}\n`
-        : `import androidx.compose.ui.window.ComposeUIViewController\nimport ${pkg}.App\nimport ${pkg}.installIosPermissions\n\nfun MainViewController() = ComposeUIViewController { installIosPermissions(); App() }\n`,
+      withIosLink(
+        doc,
+        pkg,
+        tabbed(doc)
+          ? `import androidx.compose.ui.window.ComposeUIViewController\nimport ${pkg}.App\nimport ${pkg}.GlassTabBarHost\nimport ${pkg}.installGlassTabBar\nimport ${pkg}.installIosPermissions\n\nfun MainViewController(glassTabBars: GlassTabBarHost? = null) = ComposeUIViewController {\n    installIosPermissions()\n    installGlassTabBar(glassTabBars)\n    App()\n}\n`
+          : `import androidx.compose.ui.window.ComposeUIViewController\nimport ${pkg}.App\nimport ${pkg}.installIosPermissions\n\nfun MainViewController() = ComposeUIViewController { installIosPermissions(); App() }\n`,
+      ),
     );
     if (tabbed(doc))
       out.set(
@@ -1055,11 +1200,26 @@ export const composeTarget: CodegenTarget = {
         '<manifest xmlns:android="http://schemas.android.com/apk/res/android">',
         ...manifestPermList.map((p) => `    <uses-permission android:name="${p}" />`),
         `    <application android:label=${JSON.stringify(doc.name.replace(/[<>&"]/g, ""))} android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false">`,
-        `        <activity android:name=".MainActivity" android:exported="true"${hasTextField ? ' android:windowSoftInputMode="adjustResize"' : ""}>`,
+        `        <activity android:name=".MainActivity" android:exported="true"${doc.navigation.links ? ' android:launchMode="singleTask"' : ""}${hasTextField ? ' android:windowSoftInputMode="adjustResize"' : ""}>`,
         "            <intent-filter>",
         '                <action android:name="android.intent.action.MAIN" />',
         '                <category android:name="android.intent.category.LAUNCHER" />',
         "            </intent-filter>",
+        ...(doc.navigation.links
+          ? [
+              "            <intent-filter>",
+              '                <action android:name="android.intent.action.VIEW" />',
+              '                <category android:name="android.intent.category.DEFAULT" />',
+              '                <category android:name="android.intent.category.BROWSABLE" />',
+              ...(doc.navigation.links.hosts.length
+                ? doc.navigation.links.hosts.map(
+                    (h) =>
+                      `                <data android:scheme="${doc.navigation.links!.scheme}" android:host="${h}" />`,
+                  )
+                : [`                <data android:scheme="${doc.navigation.links.scheme}" />`]),
+              "            </intent-filter>",
+            ]
+          : []),
         "        </activity>",
         "    </application>",
         "</manifest>",
@@ -1101,8 +1261,19 @@ export const composeTarget: CodegenTarget = {
         "        super.onCreate(savedInstanceState)",
         "        enableEdgeToEdge()",
         "        Permissions.handler = ::requestCapability",
+        ...(doc.navigation.links ? ["        Links.pending = intent?.dataString"] : []),
         "        setContent { App() }",
         "    }",
+        ...(doc.navigation.links
+          ? [
+              "",
+              "    override fun onNewIntent(intent: Intent) {",
+              "        super.onNewIntent(intent)",
+              "        setIntent(intent)",
+              "        Links.pending = intent.dataString",
+              "    }",
+            ]
+          : []),
         "",
         "    private fun permissionsFor(capability: String): Array<String> = when (capability) {",
         '        "camera" -> arrayOf(Manifest.permission.CAMERA)',

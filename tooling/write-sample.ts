@@ -8,12 +8,14 @@ import {
   fitlyDrawer,
   fitlyFlow,
   fitlyGuard,
+  fitlyLinks,
   fitlyModal,
   fitlyStateful,
 } from "@pocketloom/ppm";
 
 // One switch per fixture, e.g. `SAMPLE_MODAL=1 pnpm sample out`. Not turbo tasks, so no env declarations.
 const FIXTURES = [
+  ["SAMPLE_LINKS", fitlyLinks],
   ["SAMPLE_GUARD", fitlyGuard],
   ["SAMPLE_MODAL", fitlyModal],
   ["SAMPLE_DRAWER", fitlyDrawer],

@@ -7,7 +7,13 @@ import {
   type StateVar,
   zeroOf,
 } from "@pocketloom/expression";
-import type { Action, Capability, PpmNode, Project } from "@pocketloom/ppm";
+import {
+  type Action,
+  type Capability,
+  matchLink,
+  type PpmNode,
+  type Project,
+} from "@pocketloom/ppm";
 
 type Value = string | number | boolean;
 
@@ -283,6 +289,35 @@ export function selectTab(doc: Project, sim: Sim, screenId: string): Sim {
   if (sim.prompt || !doc.screens.some((s) => s.id === screenId)) return sim;
   const arrival = arrive(doc, sim, screenId, {});
   return { ...arrival.sim, drawerOpen: false, stack: [arrival.frame] };
+}
+
+/**
+ * Opens a deep link as the OS would hand it to a running app. A link that matches nothing is logged and ignored.
+ * A tab or menu destination is selected (restarting its back stack); any other screen is pushed over the start
+ * screen so Back goes home. Guards run first, so a guarded target lands on its redirect.
+ */
+export function openLink(doc: Project, sim: Sim, url: string): Sim {
+  if (sim.prompt) return sim;
+  const m = matchLink(doc, url);
+  if (!m) return say(sim, `link ignored: ${url}`);
+  const shown = Object.keys(m.args).length ? ` ${JSON.stringify(m.args)}` : "";
+  const target = doc.screens.find((s) => s.id === m.screenId);
+  let next = say(
+    { ...sim, drawerOpen: false },
+    `link: ${url} → ${target?.route ?? m.screenId}${shown}`,
+  );
+  const arrival = arrive(doc, next, m.screenId, m.args);
+  next = arrival.sim;
+  const nav = doc.navigation;
+  const isDestination =
+    nav.type !== "stack" && nav.tabs.some((t) => t.screenId === arrival.frame.screenId);
+  if (isDestination || arrival.frame.screenId === nav.startScreen)
+    return { ...next, stack: [arrival.frame] };
+  const start = arrive(doc, next, nav.startScreen, {});
+  // A start screen whose guard sends people to the target's own screen would stack it twice.
+  if (start.frame.screenId === arrival.frame.screenId)
+    return { ...start.sim, stack: [arrival.frame] };
+  return { ...start.sim, stack: [start.frame, arrival.frame] };
 }
 
 /** Tabs show only in tab mode with at least two entries, while a tab screen is on top (same rule as codegen). */

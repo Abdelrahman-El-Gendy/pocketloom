@@ -1,6 +1,6 @@
 import { createNode } from "@pocketloom/component-specs";
 import { routeParams } from "@pocketloom/expression";
-import { newId, type Project } from "@pocketloom/ppm";
+import { DEFAULT_LINK_HOST, linkFor, newId, type Project, suggestScheme } from "@pocketloom/ppm";
 import { type Command, CommandError } from "@pocketloom/ppm-commands";
 import { Button, InspectorSection } from "@pocketloom/ui";
 import { useEffect, useState } from "react";
@@ -275,6 +275,79 @@ export function FlowPanel() {
           <p className="muted">
             Send people to another screen unless a condition holds, for example{" "}
             <code>$state.signedIn</code>. It is checked when they arrive.
+          </p>
+        )}
+      </InspectorSection>
+
+      <InspectorSection title="Deep links">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={nav.links !== undefined}
+            onChange={(e) =>
+              tryRun({
+                type: "setLinks",
+                links: e.target.checked
+                  ? { scheme: suggestScheme(doc.name), hosts: [DEFAULT_LINK_HOST] }
+                  : null,
+              })
+            }
+          />
+          Open the app from links
+        </label>
+        {nav.links ? (
+          <>
+            <CommitField
+              key={`links:scheme:${nav.links.scheme}`}
+              label="Link scheme"
+              value={nav.links.scheme}
+              mono
+              onCommit={(scheme) => tryRun({ type: "setLinks", links: { ...nav.links!, scheme } })}
+            />
+            <CommitField
+              key={`links:hosts:${nav.links.hosts.join(",")}`}
+              label="Link hosts (comma separated, empty for any)"
+              value={nav.links.hosts.join(", ")}
+              mono
+              onCommit={(v) =>
+                tryRun({
+                  type: "setLinks",
+                  links: {
+                    ...nav.links!,
+                    hosts: v
+                      .split(",")
+                      .map((h) => h.trim())
+                      .filter(Boolean),
+                  },
+                })
+              }
+            />
+            <ul className="link-list" data-testid="link-list">
+              {doc.screens.map((s) => {
+                const url = linkFor(doc, s) ?? "";
+                return (
+                  <li key={s.id}>
+                    <span>{s.name}</span>
+                    <code>{url}</code>
+                    <Button
+                      aria-label={`Copy link to ${s.name}`}
+                      onClick={() => void navigator.clipboard?.writeText(url)}
+                    >
+                      Copy
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="muted">
+              Replace <code>:id</code> with a value. Guards still apply: a link to a guarded screen
+              lands on its redirect.
+            </p>
+          </>
+        ) : (
+          <p className="muted">
+            Let a link such as <code>myapp://open/workout/3</code> open a screen in the generated
+            app.
           </p>
         )}
       </InspectorSection>

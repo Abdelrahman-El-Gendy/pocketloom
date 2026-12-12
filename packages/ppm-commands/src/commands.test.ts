@@ -1,4 +1,4 @@
-import { fitly, fitlyGuard, Project } from "@pocketloom/ppm";
+import { fitly, fitlyGuard, fitlyLinks, Project } from "@pocketloom/ppm";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { apply, type Command, findNode, History } from "./commands";
@@ -410,5 +410,44 @@ describe("guards", () => {
     expect(
       apply(r.doc, r.inverse).doc.screens.find((s) => s.id === "scr_profile")?.guard,
     ).toBeDefined();
+  });
+});
+
+describe("deep links", () => {
+  const set = (d: Project, links: { scheme: string; hosts: string[] } | null) =>
+    apply(d, { type: "setLinks", links });
+  it("turns links on and off, undoably, and the document stays valid", () => {
+    const d = structuredClone(fitlyGuard);
+    const on = set(d, { scheme: "fitly", hosts: ["open"] });
+    expect(on.doc.navigation.links).toEqual({ scheme: "fitly", hosts: ["open"] });
+    expect(Project.safeParse(on.doc).success).toBe(true);
+    expect(apply(on.doc, on.inverse).doc.navigation.links).toBeUndefined();
+    expect(set(on.doc, null).doc.navigation.links).toBeUndefined();
+  });
+  it("lowercases and de-duplicates, and an empty host list means any host", () => {
+    const r = set(structuredClone(fitlyGuard), { scheme: "Fitly", hosts: ["Open", "open", " "] });
+    expect(r.doc.navigation.links).toEqual({ scheme: "fitly", hosts: ["open"] });
+    expect(
+      set(structuredClone(fitlyGuard), { scheme: "fitly", hosts: [] }).doc.navigation.links,
+    ).toEqual({
+      scheme: "fitly",
+      hosts: [],
+    });
+  });
+  it.each(["http", "https", "javascript", "file", "a", "1fit", "fit ly", "fit_ly", "fitly://"])(
+    "rejects the scheme %s",
+    (scheme) => {
+      expect(() => set(structuredClone(fitlyGuard), { scheme, hosts: [] })).toThrow();
+    },
+  );
+  it.each(["a b", "x/y", 'o"pen', "<b>", "-bad", "a..b"])("rejects the host %s", (h) => {
+    expect(() => set(structuredClone(fitlyGuard), { scheme: "fitly", hosts: [h] })).toThrow();
+  });
+  it("the schema rejects a document with an unsafe scheme or host", () => {
+    const d = structuredClone(fitlyLinks);
+    d.navigation.links = { scheme: "javascript", hosts: [] };
+    expect(Project.safeParse(d).success).toBe(false);
+    d.navigation.links = { scheme: "fitly", hosts: ['a"/><x'] };
+    expect(Project.safeParse(d).success).toBe(false);
   });
 });

@@ -16,6 +16,7 @@ import {
   collectionProblem,
   type PpmNode,
   type Project,
+  routeShape,
 } from "@pocketloom/ppm";
 
 export type Issue = {
@@ -256,6 +257,25 @@ function lintCollections(doc: Project, issues: Issue[]) {
     });
 }
 
+/** Two screens that answer to the same link shape: the first one declared would always win. */
+function lintLinks(doc: Project, issues: Issue[]) {
+  if (!doc.navigation.links) return;
+  const first = new Map<string, { name: string; route: string }>();
+  for (const s of doc.screens) {
+    const shape = routeShape(s.route);
+    const other = first.get(shape);
+    if (other === undefined) first.set(shape, { name: s.name, route: s.route });
+    // An identical route is already reported as a duplicate route.
+    else if (other.route !== s.route)
+      issues.push({
+        rule: "link-ambiguous",
+        severity: "warning",
+        message: `${s.name} and ${other.name} answer to the same link (${s.route} and ${other.route}); ${other.name} always wins`,
+        screenId: s.id,
+      });
+  }
+}
+
 /** A guard needs a boolean condition over state, a real non-modal redirect with no params, and no loops. */
 function lintGuards(doc: Project, issues: Issue[]) {
   const byId = new Map(doc.screens.map((s) => [s.id, s]));
@@ -324,6 +344,7 @@ export function lint(doc: Project): Issue[] {
   const issues: Issue[] = [];
   lintState(doc, issues);
   lintGuards(doc, issues);
+  lintLinks(doc, issues);
   lintCollections(doc, issues);
   const ids = new Set(doc.screens.map((s) => s.id));
   const out = new Map<string, Set<string>>();

@@ -4,6 +4,7 @@ import {
   fitlyDrawer,
   fitlyFlow,
   fitlyGuard,
+  fitlyLinks,
   fitlyModal,
   fitlyStateful,
 } from "@pocketloom/ppm";
@@ -19,6 +20,7 @@ import {
   drawerMenu,
   layers,
   liveVars,
+  openLink,
   resolveGuards,
   selectTab,
   setCamera,
@@ -318,5 +320,48 @@ describe("guards", () => {
   it("an unguarded screen is untouched", () => {
     const s = selectTab(fitlyGuard, createSim(fitlyGuard), "scr_stats");
     expect(currentFrame(s)?.screenId).toBe("scr_stats");
+  });
+});
+
+describe("deep links", () => {
+  const frames = (sim: ReturnType<typeof createSim>) => sim.stack.map((f) => [f.screenId, f.args]);
+  const signedIn = (d: typeof fitlyLinks) => {
+    d.state.find((v) => v.name === "signedIn")!.initial = true;
+    return d;
+  };
+  it("pushes a screen over the start screen with its route parameters, so Back goes home", () => {
+    const d = signedIn(structuredClone(fitlyLinks));
+    const sim = openLink(d, createSim(d), "fitly://open/workout/3");
+    expect(frames(sim)).toEqual([
+      ["scr_home", {}],
+      ["scr_detail", { id: "3" }],
+    ]);
+    expect(frames(back(sim))).toEqual([["scr_home", {}]]);
+  });
+  it("selects a tab destination and restarts its back stack", () => {
+    const d = signedIn(structuredClone(fitlyLinks));
+    let sim = openLink(d, createSim(d), "fitly://open/workout/3");
+    sim = openLink(d, sim, "fitly://open/stats");
+    expect(frames(sim)).toEqual([["scr_stats", {}]]);
+  });
+  it("redirects a guarded target and drops its parameters", () => {
+    const d = structuredClone(fitlyLinks);
+    const sim = openLink(d, createSim(d), "fitly://open/profile");
+    expect(currentFrame(sim)?.screenId).toBe("scr_signin");
+    expect(sim.log.some((l) => l.startsWith("guard:"))).toBe(true);
+  });
+  it("ignores a link that matches nothing and logs it", () => {
+    const d = structuredClone(fitlyLinks);
+    const before = createSim(d);
+    const sim = openLink(d, before, "fitly://open/nope");
+    expect(sim.stack).toEqual(before.stack);
+    expect(sim.log.at(-1)).toBe("link ignored: fitly://open/nope");
+  });
+  it("does nothing while a permission dialog is open, and closes the drawer", () => {
+    const d = structuredClone(fitlyLinks);
+    const s0 = createSim(d);
+    const blocked = { ...s0, prompt: { capability: "camera" as const, reason: "" } };
+    expect(openLink(d, blocked, "fitly://open/stats")).toBe(blocked);
+    expect(openLink(d, { ...s0, drawerOpen: true }, "fitly://open/stats").drawerOpen).toBe(false);
   });
 });

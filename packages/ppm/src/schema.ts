@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hostProblem, schemeProblem } from "./links";
 
 export const SCHEMA_VERSION = 1 as const;
 
@@ -78,6 +79,27 @@ export type Screen = z.infer<typeof Screen>;
 export const Edge = z.object({ id, from: id, to: id, trigger: z.string().optional() });
 export type Edge = z.infer<typeof Edge>;
 
+/**
+ * Custom-scheme deep links: `scheme://host/route` opens the screen whose route matches. An empty `hosts`
+ * accepts any host. The scheme and hosts end up in the Android manifest and iOS plist, so they are validated here.
+ */
+export const Links = z.object({
+  scheme: z.string().superRefine((v, ctx) => {
+    const p = schemeProblem(v);
+    if (p) ctx.addIssue({ code: "custom", message: p });
+  }),
+  hosts: z
+    .array(
+      z.string().superRefine((v, ctx) => {
+        const p = hostProblem(v);
+        if (p) ctx.addIssue({ code: "custom", message: p });
+      }),
+    )
+    .max(10)
+    .default([]),
+});
+export type Links = z.infer<typeof Links>;
+
 export const Navigation = z.object({
   /** `tabs` and `drawer` both show the `tabs` list as their destinations: a bottom bar, or a side menu. */
   type: z.enum(["stack", "tabs", "drawer"]),
@@ -86,6 +108,7 @@ export const Navigation = z.object({
   tabs: z
     .array(z.object({ screenId: id, label: z.string().optional(), icon: z.string().optional() }))
     .default([]),
+  links: Links.optional(),
 });
 
 export const Capability = z.object({

@@ -1,3 +1,4 @@
+import { DEFAULT_LINK_HOST, matchLink } from "@pocketloom/ppm";
 import { ScreenBody, ScreenView, themeVars } from "@pocketloom/renderer-web";
 import {
   answerPrompt,
@@ -9,6 +10,7 @@ import {
   drawerMenu,
   layers,
   liveVars,
+  openLink,
   type Sim,
   selectTab,
   setDrawer,
@@ -23,6 +25,8 @@ export function Simulator() {
   const doc = useEditor((s) => s.doc);
   const mode = useEditor((s) => s.previewMode);
   const [sim, setSim] = useState<Sim>(() => createSim(doc));
+  const [linkUrl, setLinkUrl] = useState("");
+  const [linkError, setLinkError] = useState<string | null>(null);
   // Editing (or undoing) while the simulator is open starts the app over on the new design.
   useEffect(() => setSim((s) => createSim(doc, s.device)), [doc]);
 
@@ -82,6 +86,34 @@ export function Simulator() {
             {screen.route}
             {frame && Object.keys(frame.args).length ? ` ${JSON.stringify(frame.args)}` : ""}
           </code>
+          {doc.navigation.links && (
+            <form
+              className="sim-link"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const url = linkUrl.trim();
+                if (!url) return;
+                setLinkError(matchLink(doc, url) ? null : "No screen matches that link");
+                setSim((s) => openLink(doc, s, url));
+              }}
+            >
+              <input
+                className="pl-input"
+                aria-label="Open link"
+                placeholder={`${doc.navigation.links.scheme}://${doc.navigation.links.hosts[0] ?? DEFAULT_LINK_HOST}/…`}
+                value={linkUrl}
+                onChange={(e) => setLinkUrl(e.target.value)}
+              />
+              <button type="submit" className="pl-btn">
+                Open link
+              </button>
+              {linkError && (
+                <span className="field-error" role="alert">
+                  {linkError}
+                </span>
+              )}
+            </form>
+          )}
         </div>
         {!sim.device.online && (
           <p className="sim-offline" role="status" data-testid="sim-offline">

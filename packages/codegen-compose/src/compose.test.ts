@@ -6,6 +6,7 @@ import {
   fitlyDrawer,
   fitlyFlow,
   fitlyGuard,
+  fitlyLinks,
   fitlyModal,
   fitlyStateful,
   RESERVED,
@@ -480,5 +481,76 @@ describe("guards", () => {
     const n = nav(d);
     expect(n).toContain("DrawerScaffold(navigator)");
     expect(n).toContain("resolveGuards(route)");
+  });
+});
+
+describe("deep links", () => {
+  const get = (doc: typeof fitlyLinks, suffix: string) =>
+    [...generate(composeTarget, doc)].find(([k]) => k.endsWith(suffix))?.[1] ?? "";
+  const all = (doc: typeof fitlyLinks) =>
+    [...generate(composeTarget, doc)].map(([, c]) => c).join("\n");
+
+  it("registers the scheme on Android, with a single-task activity", () => {
+    const m = get(fitlyLinks, "AndroidManifest.xml");
+    expect(m).toContain('android:launchMode="singleTask"');
+    expect(m).toContain('<action android:name="android.intent.action.VIEW" />');
+    expect(m).toContain('<category android:name="android.intent.category.BROWSABLE" />');
+    expect(m).toContain('<data android:scheme="fitly" android:host="open" />');
+    expect(m).not.toContain("https");
+  });
+  it("writes one data element per host, or only the scheme when there are none", () => {
+    const d = structuredClone(fitlyLinks);
+    d.navigation.links = { scheme: "fitly", hosts: ["a", "b.example"] };
+    const m = get(d, "AndroidManifest.xml");
+    expect(m).toContain('android:host="a"');
+    expect(m).toContain('android:host="b.example"');
+    d.navigation.links = { scheme: "fitly", hosts: [] };
+    const any = get(d, "AndroidManifest.xml");
+    expect(any).toContain('<data android:scheme="fitly" />');
+    expect(any).not.toContain("android:host");
+  });
+  it("hands the intent to Links on create and on new intents", () => {
+    const a = get(fitlyLinks, "MainActivity.kt");
+    expect(a).toContain("Links.pending = intent?.dataString");
+    expect(a).toContain("override fun onNewIntent(intent: Intent)");
+    expect(a.indexOf("Links.pending = intent?.dataString")).toBeLessThan(a.indexOf("setContent {"));
+  });
+  it("bakes the matcher and handleLink into Kotlin", () => {
+    const l = get(fitlyLinks, "Links.kt");
+    expect(l).toContain("object Links");
+    expect(l).toContain('private const val SCHEME = "fitly"');
+    expect(l).toContain('setOf<String>("open")');
+    expect(l).toContain('"/workout/:id"');
+    const n = get(fitlyLinks, "Navigation.kt");
+    expect(n).toContain("fun handleLink(url: String)");
+    expect(n).toContain("resolveGuards(m.first)");
+    expect(get(fitlyLinks, "App.kt")).toContain("LaunchedEffect(Links.pending)");
+  });
+  it("forwards iOS URLs and declares the URL type", () => {
+    const y = get(fitlyLinks, "iosApp/project.yml");
+    expect(y).toContain('CFBundleURLSchemes: ["fitly"]');
+    expect(get(fitlyLinks, "ContentView.swift")).toContain(
+      "onOpenURL { url in MainViewControllerKt.openLink(url: url.absoluteString) }",
+    );
+    expect(get(fitlyLinks, "MainViewController.kt")).toContain("fun openLink(url: String)");
+  });
+  it("emits none of it without links", () => {
+    for (const doc of [fitly, fitlyGuard]) {
+      const text = all(doc);
+      for (const needle of [
+        "Links",
+        "handleLink",
+        "onOpenURL",
+        "CFBundleURLTypes",
+        "BROWSABLE",
+        "singleTask",
+        "onNewIntent",
+        "openLink",
+      ])
+        expect(text).not.toContain(needle);
+      expect([...generate(composeTarget, doc).keys()].some((k) => k.endsWith("Links.kt"))).toBe(
+        false,
+      );
+    }
   });
 });

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { hostProblem, schemeProblem } from "./links";
+import { hostProblem, schemeProblem } from "./linkRules";
 
 export const SCHEMA_VERSION = 1 as const;
 

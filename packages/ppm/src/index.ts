@@ -9,6 +9,7 @@ export * from "./fixtures/fitlyLinks";
 export * from "./fixtures/fitlyModal";
 export * from "./fixtures/fitlyStateful";
 export * from "./ids";
+export * from "./linkRules";
 export * from "./links";
 export * from "./migrate";
 export { RESERVED } from "./reserved";

@@ -6,7 +6,7 @@ on:
   push: { branches: [dev] }
 
 permissions:
-  contents: read
+  contents: write # enabling auto-merge needs it
   pull-requests: write
 
 jobs:

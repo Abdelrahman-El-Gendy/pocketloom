@@ -23,7 +23,9 @@ jobs:
           pr=$(gh pr list --head dev --base main --state open --json number --jq '.[0].number // empty')
           if [ -z "$pr" ]; then
             body=$(git log origin/main..origin/dev --pretty='- %s')
-            gh pr create --base main --head dev --title "Promote dev to main" --body "$body"
+            # The title leads with the feature being shipped: the newest feat commit, else the newest commit.
+            title=$(git log origin/main..origin/dev --no-merges --pretty='%s' | grep -m1 -E '^feat' || git log -1 origin/dev --pretty='%s')
+            gh pr create --base main --head dev --title "$title" --body "$body"
             pr=$(gh pr list --head dev --base main --state open --json number --jq '.[0].number')
           fi
           gh pr merge "$pr" --auto --merge

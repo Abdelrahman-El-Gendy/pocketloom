@@ -3,6 +3,7 @@ import { RESERVED_NAMES } from "@pocketloom/expression";
 import {
   fitly,
   fitlyData,
+  fitlyDrawer,
   fitlyFlow,
   fitlyStateful,
   RESERVED,
@@ -369,5 +370,32 @@ describe("iOS glass tab bar", () => {
   it("generated sources stay free of editor branding", () => {
     for (const [k, c] of all())
       if (k !== "README.md") expect(c.toLowerCase()).not.toContain("pocketloom");
+  });
+});
+
+describe("drawer navigation", () => {
+  const nav = () =>
+    [...generate(composeTarget, fitlyDrawer)].find(([k]) => k.endsWith("Navigation.kt"))![1];
+  const keys = () => [...generate(composeTarget, fitlyDrawer).keys()];
+  it("wraps destination screens in a modal drawer with one item per destination", () => {
+    const n = nav();
+    expect(n).toContain("ModalNavigationDrawer(");
+    expect(n).toContain("DrawerScaffold(navigator) { ScreenHost(navigator) }");
+    expect(n).toContain('Tab("/stats", "Stats", "chart")');
+    expect(n).not.toContain("NavigationBarItem");
+    expect(n).not.toContain("nativeTabBar");
+    expect(n).toMatchSnapshot();
+  });
+  it("needs no iOS glass bar glue", () => {
+    expect(
+      keys().some((k) => k.endsWith("GlassTabBar.swift") || k.endsWith("GlassTabBar.kt")),
+    ).toBe(false);
+  });
+  it("a single destination falls back to a plain stack", () => {
+    const d = structuredClone(fitlyDrawer);
+    d.navigation.tabs = d.navigation.tabs.slice(0, 1);
+    const n = [...generate(composeTarget, d)].find(([k]) => k.endsWith("Navigation.kt"))![1];
+    expect(n).not.toContain("ModalNavigationDrawer");
+    expect(n).toContain("ScreenHost(navigator)");
   });
 });

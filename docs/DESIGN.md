@@ -551,6 +551,18 @@ WS     /v1/preview/{code}                 IR patches ↔ companion
 - GitHub export with PR flow, reusable components, template gallery
 - Accessibility overlay and responsive stress test
 
+**Status (Phase 2 tracker).**
+
+| Item | State |
+|---|---|
+| Companion app with live handset preview over QR | Done in Phase 1 |
+| Drawer navigator | Done (Flow panel, simulator, generated Compose, companion; see ADR 0017) |
+| Modal navigator, deep links, guards | Not started |
+| REST data sources, forms and validation | Not started |
+| Remaining capabilities | Not started |
+| GitHub export, reusable components, template gallery | Not started |
+| Accessibility overlay and responsive stress test | Not started |
+
 ### Phase 3: Growth (ongoing)
 - React Native (Expo) target, then Flutter
 - Real-time collaboration, comments, roles

@@ -1,4 +1,4 @@
-import { fitly, fitlyFlow } from "@pocketloom/ppm";
+import { fitly, fitlyDrawer, fitlyFlow } from "@pocketloom/ppm";
 import { describe, expect, it } from "vitest";
 import { lint } from "./index";
 
@@ -253,5 +253,24 @@ describe("mock data", () => {
     const d = withList("workouts", row("x"));
     d.collections[0]!.fields.push({ name: "title", type: "string" });
     expect(rules(d)).toContain("invalid-collection");
+  });
+});
+
+describe("drawer navigation", () => {
+  it("the drawer fixture has no errors", () =>
+    expect(lint(fitlyDrawer).filter((i) => i.severity === "error")).toEqual([]));
+  it("warns when there are fewer than two destinations", () => {
+    const d = structuredClone(fitlyDrawer);
+    d.navigation.tabs = d.navigation.tabs.slice(0, 1);
+    expect(rules(d)).toContain("drawer-too-few");
+    expect(rules(d)).not.toContain("tabs-too-few");
+  });
+  it("drawer destinations count as reachable, exactly like tabs", () => {
+    const unreachable = (d: typeof fitlyFlow) =>
+      lint(d)
+        .filter((i) => i.rule === "unreachable-screen")
+        .map((i) => i.message);
+    expect(unreachable(fitlyDrawer)).toEqual(["Settings is unreachable"]);
+    expect(unreachable(fitlyDrawer)).toEqual(unreachable(fitlyFlow));
   });
 });

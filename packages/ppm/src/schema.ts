@@ -69,7 +69,8 @@ export const Edge = z.object({ id, from: id, to: id, trigger: z.string().optiona
 export type Edge = z.infer<typeof Edge>;
 
 export const Navigation = z.object({
-  type: z.enum(["stack", "tabs"]),
+  /** `tabs` and `drawer` both show the `tabs` list as their destinations: a bottom bar, or a side menu. */
+  type: z.enum(["stack", "tabs", "drawer"]),
   startScreen: id,
   edges: z.array(Edge),
   tabs: z

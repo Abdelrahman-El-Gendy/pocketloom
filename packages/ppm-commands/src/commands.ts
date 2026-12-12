@@ -16,7 +16,7 @@ export type Command =
   | { type: "removeScreen"; screenId: string }
   | { type: "updateScreen"; screenId: string; name?: string; route?: string }
   | { type: "setStartScreen"; screenId: string }
-  | { type: "setNavigationType"; navType: "stack" | "tabs" }
+  | { type: "setNavigationType"; navType: "stack" | "tabs" | "drawer" }
   | { type: "setTabs"; tabs: Project["navigation"]["tabs"] }
   | { type: "addNode"; screenId: string; parentId: string; node: PpmNode; index?: number }
   | { type: "removeNode"; nodeId: string }

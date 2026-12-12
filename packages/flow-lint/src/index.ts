@@ -368,6 +368,12 @@ export function lint(doc: Project): Issue[] {
       severity: "warning",
       message: "Tab navigation needs at least two tabs; the app will use a plain stack",
     });
+  if (doc.navigation.type === "drawer" && doc.navigation.tabs.length < 2)
+    issues.push({
+      rule: "drawer-too-few",
+      severity: "warning",
+      message: "Drawer navigation needs at least two destinations; the app will use a plain stack",
+    });
   const start = screenById.get(doc.navigation.startScreen);
   if (!start)
     issues.push({

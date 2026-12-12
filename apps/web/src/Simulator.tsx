@@ -6,9 +6,11 @@ import {
   createSim,
   currentFrame,
   dispatch,
+  drawerMenu,
   liveVars,
   type Sim,
   selectTab,
+  setDrawer,
   tabBar,
 } from "@pocketloom/simulator";
 import { useEffect, useMemo, useState } from "react";
@@ -27,6 +29,7 @@ export function Simulator() {
   const screen = doc.screens.find((s) => s.id === frame?.screenId);
   const vars = useMemo(() => liveVars(doc, sim), [doc, sim]);
   const tabs = tabBar(doc, sim);
+  const menu = drawerMenu(doc, sim);
   if (!screen) return <p className="muted">This project has no screens.</p>;
 
   const footer = tabs && (
@@ -53,7 +56,7 @@ export function Simulator() {
           <button
             type="button"
             className="pl-btn"
-            disabled={!canGoBack(sim) || sim.prompt !== null}
+            disabled={(!canGoBack(sim) && !sim.drawerOpen) || sim.prompt !== null}
             onClick={() => setSim(back)}
           >
             ← Back
@@ -86,6 +89,46 @@ export function Simulator() {
             }}
             {...(footer ? { footer } : {})}
           />
+          {menu && !menu.open && (
+            <button
+              type="button"
+              className="sim-menu-btn"
+              aria-label="Open menu"
+              data-testid="sim-menu-open"
+              onClick={() => setSim((s) => setDrawer(doc, s, true))}
+            >
+              ☰
+            </button>
+          )}
+          {menu?.open && (
+            <div className="sim-scrim sim-drawer-scrim">
+              <nav
+                className="sim-drawer"
+                style={themeVars(doc, mode)}
+                aria-label="Side menu"
+                data-testid="sim-drawer"
+              >
+                {menu.items.map((i) => (
+                  <button
+                    key={i.screenId}
+                    type="button"
+                    className="sim-drawer-item"
+                    aria-current={i.active ? "page" : undefined}
+                    data-testid={`sim-menu-${i.screenId}`}
+                    onClick={() => setSim((s) => selectTab(doc, s, i.screenId))}
+                  >
+                    {i.label}
+                  </button>
+                ))}
+              </nav>
+              <button
+                type="button"
+                className="sim-drawer-close"
+                aria-label="Close menu"
+                onClick={() => setSim((s) => setDrawer(doc, s, false))}
+              />
+            </div>
+          )}
           {sim.prompt && (
             <div className="sim-scrim">
               <div

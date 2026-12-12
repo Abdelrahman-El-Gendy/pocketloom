@@ -13,22 +13,32 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 internal const val TAG_TABBAR = "tab-bar"
+internal const val TAG_MENU = "drawer-menu"
 internal const val TAG_PERMISSION = "permission-dialog"
 internal const val TAG_LIVE_BAR = "live-bar"
 
@@ -83,7 +93,9 @@ internal fun LivePreview(
     val rt = live.runtime
     val doc = live.doc
     val screen = doc.screen(rt.current.screenId)
-    val showTabs = doc.tabs.size >= 2 && doc.tabs.any { it.screenId == rt.current.screenId }
+    val hasDestinations = doc.tabs.size >= 2 && doc.tabs.any { it.screenId == rt.current.screenId }
+    val drawer = hasDestinations && doc.navigation == "drawer"
+    val showTabs = hasDestinations && !drawer
     val primary = hex(doc.tokens["primary"], Color(0xFF4F46E5))
     // Layer B: the project's own theme. It follows the chrome's light or dark mode but never the chrome palette.
     val scheme = if (Pl.c.dark) darkColorScheme(primary = primary) else lightColorScheme(primary = primary)
@@ -91,26 +103,63 @@ internal fun LivePreview(
         LiveBar(live, state)
         MaterialTheme(colorScheme = scheme) {
             val native = showTabs && nativeTabBarAvailable()
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                CompositionLocalProvider(LocalShowBounds provides state.showBounds) {
-                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-                            if (screen != null) PpmNodeView(screen.root, rt) else Text("This project has no screens yet.")
-                            // The native bar floats over the content, so the end of the scroll leaves room for it.
-                            if (native) Spacer(Modifier.height(NATIVE_TAB_BAR_HEIGHT_DP.dp))
+            val body: @Composable (Modifier) -> Unit = { mod ->
+                Box(mod) {
+                    CompositionLocalProvider(LocalShowBounds provides state.showBounds) {
+                        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+                                if (screen != null) PpmNodeView(screen.root, rt) else Text("This project has no screens yet.")
+                                // The native bar floats over the content, so the end of the scroll leaves room for it.
+                                if (native) Spacer(Modifier.height(NATIVE_TAB_BAR_HEIGHT_DP.dp))
+                            }
+                        }
+                    }
+                    if (native) {
+                        NativeTabBar(
+                            titles = doc.tabs.map { it.label },
+                            icons = doc.tabs.map { it.icon },
+                            selected = doc.tabs.indexOfFirst { it.screenId == rt.current.screenId },
+                            tintHex = doc.tokens["primary"].orEmpty(),
+                            onSelect = { rt.selectTab(doc.tabs[it].screenId) },
+                            modifier = Modifier.align(Alignment.BottomCenter).testTag(TAG_TABBAR),
+                        )
+                    }
+                }
+            }
+            if (drawer) {
+                val drawerState = rememberDrawerState(DrawerValue.Closed)
+                val scope = rememberCoroutineScope()
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    ModalNavigationDrawer(
+                        drawerState = drawerState,
+                        drawerContent = {
+                            ModalDrawerSheet {
+                                Spacer(Modifier.height(12.dp))
+                                doc.tabs.forEach { tab ->
+                                    NavigationDrawerItem(
+                                        label = { Text(tab.label) },
+                                        selected = tab.screenId == rt.current.screenId,
+                                        onClick = {
+                                            scope.launch { drawerState.close() }
+                                            rt.selectTab(tab.screenId)
+                                        },
+                                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                                    )
+                                }
+                            }
+                        },
+                    ) {
+                        Box(Modifier.fillMaxSize()) {
+                            body(Modifier.fillMaxSize())
+                            TextButton(
+                                onClick = { scope.launch { drawerState.open() } },
+                                modifier = Modifier.align(Alignment.TopEnd).testTag(TAG_MENU),
+                            ) { Text("Menu") }
                         }
                     }
                 }
-                if (native) {
-                    NativeTabBar(
-                        titles = doc.tabs.map { it.label },
-                        icons = doc.tabs.map { it.icon },
-                        selected = doc.tabs.indexOfFirst { it.screenId == rt.current.screenId },
-                        tintHex = doc.tokens["primary"].orEmpty(),
-                        onSelect = { rt.selectTab(doc.tabs[it].screenId) },
-                        modifier = Modifier.align(Alignment.BottomCenter).testTag(TAG_TABBAR),
-                    )
-                }
+            } else {
+                body(Modifier.weight(1f).fillMaxWidth())
             }
             if (showTabs && !native) {
                 NavigationBar(Modifier.testTag(TAG_TABBAR), windowInsets = WindowInsets(0, 0, 0, 0)) {

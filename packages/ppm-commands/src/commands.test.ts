@@ -312,3 +312,12 @@ describe("collections", () => {
     expect(Project.parse(old).collections).toEqual([]);
   });
 });
+
+describe("drawer navigation", () => {
+  it("switches the navigator to a drawer and back, undoably", () => {
+    const r = apply(fitly, { type: "setNavigationType", navType: "drawer" });
+    expect(r.doc.navigation.type).toBe("drawer");
+    expect(Project.safeParse(r.doc).success).toBe(true);
+    expect(apply(r.doc, r.inverse).doc.navigation.type).toBe("stack");
+  });
+});

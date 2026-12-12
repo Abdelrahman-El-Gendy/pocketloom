@@ -57,13 +57,13 @@ test("flow: graph, tabs, routes with parameters, generated navigation", async ({
   await page.getByLabel("Generated file").selectOption({ label: "fitly/Navigation.kt" });
   const code = page.getByTestId("code-view");
   await expect(code).toContainText("NavigationBarItem");
-  await expect(code).toContainText('Tab("/home", "Today")');
+  await expect(code).toContainText('Tab("/home", "Today", "home")');
 
   // Reorder tabs, then undo everything back to a stack.
   await panel.getByRole("button", { name: "Move Today down" }).click();
   await expect(code).toContainText('Tab("/stats"');
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(code).toContainText('Tab("/home", "Today")');
+  await expect(code).toContainText('Tab("/home", "Today", "home")');
 
   // A tab cannot need parameters: lint says so, and the card shows the issue.
   await page.getByTestId("flow-card-scr_stats").click();

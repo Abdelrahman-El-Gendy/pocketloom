@@ -2,6 +2,7 @@ export * from "./capabilities";
 export * from "./collections";
 export * from "./fixtures/fitly";
 export * from "./fixtures/fitlyData";
+export * from "./fixtures/fitlyDrawer";
 export * from "./fixtures/fitlyFlow";
 export * from "./fixtures/fitlyStateful";
 export * from "./ids";

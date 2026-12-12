@@ -122,4 +122,18 @@ class PpmTest {
         val junk = docWith(mapOf("spacing" to "abc", "fontFamily" to "Comic"))
         assertEquals(listOf(1.0, "system"), listOf(junk.spacing, junk.fontFamily))
     }
+
+    @Test fun drawerNavigationKeepsItsDestinationsAndStacksStayStacks() {
+        fun nav(type: String) =
+            """{"type":"snapshot","rev":1,"doc":{"name":"A","navigation":{"type":"$type","startScreen":"s1","tabs":[{"screenId":"s1","label":"One","icon":"home"},{"screenId":"s2","label":"Two"}]},
+            "screens":[{"id":"s1","name":"S1","route":"/s1","root":{"id":"r","type":"Column","name":"R","props":{},"events":{},"children":[]}},
+            {"id":"s2","name":"S2","route":"/s2","root":{"id":"r2","type":"Column","name":"R","props":{},"events":{},"children":[]}}]}}"""
+        val drawer = assertNotNull(PpmInterpreter.parseMessage(nav("drawer"))).doc
+        assertEquals("drawer", drawer.navigation)
+        assertEquals(listOf(PpmTab("s1", "One", "home"), PpmTab("s2", "Two")), drawer.tabs)
+        assertEquals("tabs", assertNotNull(PpmInterpreter.parseMessage(nav("tabs"))).doc.navigation)
+        val stack = assertNotNull(PpmInterpreter.parseMessage(nav("stack"))).doc
+        assertEquals("stack", stack.navigation)
+        assertEquals(emptyList(), stack.tabs)
+    }
 }

@@ -120,7 +120,7 @@ export function FlowPanel() {
     <div className="flow-panel" data-testid="flow-panel">
       <InspectorSection title="Navigation">
         <fieldset className="seg" aria-label="Navigation type">
-          {(["stack", "tabs"] as const).map((t) => (
+          {(["stack", "tabs", "drawer"] as const).map((t) => (
             <button
               key={t}
               type="button"
@@ -128,14 +128,16 @@ export function FlowPanel() {
               aria-pressed={nav.type === t}
               onClick={() => tryRun({ type: "setNavigationType", navType: t })}
             >
-              {t === "stack" ? "Stack" : "Tabs"}
+              {t === "stack" ? "Stack" : t === "tabs" ? "Tabs" : "Drawer"}
             </button>
           ))}
         </fieldset>
         <p className="muted">
           {nav.type === "tabs"
             ? "A bottom bar switches between the tab screens; other screens open on top of it."
-            : "Screens open on top of each other; Back returns."}
+            : nav.type === "drawer"
+              ? "A side menu switches between its screens; other screens open on top of it."
+              : "Screens open on top of each other; Back returns."}
         </p>
       </InspectorSection>
 
@@ -192,7 +194,7 @@ export function FlowPanel() {
         </div>
       </InspectorSection>
 
-      <InspectorSection title="Tab bar">
+      <InspectorSection title={nav.type === "drawer" ? "Side menu" : "Tab bar"}>
         <label className="check">
           <input
             type="checkbox"
@@ -206,7 +208,7 @@ export function FlowPanel() {
               })
             }
           />
-          Show this screen as a tab
+          {nav.type === "drawer" ? "Show this screen in the menu" : "Show this screen as a tab"}
         </label>
         {tab && (
           <>

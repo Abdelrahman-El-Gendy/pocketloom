@@ -952,3 +952,55 @@ a.btn-link {
   grid-template-columns: 1fr 1fr;
   gap: var(--s-1);
 }
+
+/* Simulator side menu (drawer navigation) */
+.sim-menu-btn {
+  position: absolute;
+  top: 52px;
+  right: var(--s-2);
+  z-index: 2;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--bd);
+  border-radius: 50%;
+  background: var(--sf);
+  color: var(--tx);
+  font: inherit;
+  cursor: pointer;
+}
+.sim-drawer-scrim {
+  display: flex;
+  justify-content: flex-start;
+  align-items: stretch;
+  overflow: hidden;
+}
+.sim-drawer {
+  display: grid;
+  align-content: start;
+  gap: var(--s-1);
+  width: 72%;
+  padding: 56px var(--s-3) var(--s-3);
+  background: var(--ppm-surface, #f3f4f6);
+  color: var(--ppm-on-surface, #111827);
+}
+.sim-drawer-item {
+  padding: var(--s-3);
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sim-drawer-item[aria-current="page"] {
+  background: color-mix(in srgb, var(--ppm-primary, #4f46e5) 16%, transparent);
+  color: var(--ppm-primary, #4f46e5);
+  font-weight: 600;
+}
+.sim-drawer-close {
+  flex: 1;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}

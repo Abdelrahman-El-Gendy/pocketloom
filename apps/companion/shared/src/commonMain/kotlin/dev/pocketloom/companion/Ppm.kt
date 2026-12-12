@@ -91,6 +91,8 @@ internal data class PpmDoc(
     val tokens: Map<String, String>,
     val state: List<PpmVar> = emptyList(),
     val tabs: List<PpmTab> = emptyList(),
+    /** `stack`, `tabs` or `drawer`. Tabs and drawer both list their destinations in [tabs]. */
+    val navigation: String = "stack",
     /** Enabled capabilities and their user-facing reasons. */
     val capabilities: Map<String, String> = emptyMap(),
     val collections: List<PpmCollection> = emptyList(),
@@ -164,9 +166,10 @@ internal object PpmInterpreter {
                 ?.mapValues { it.value.jsonPrimitive.content }
                 .orEmpty()
         val nav = o["navigation"]?.jsonObject
+        val navType = nav?.get("type")?.jsonPrimitive?.contentOrNull ?: "stack"
         val tabs =
-            if (nav?.get("type")?.jsonPrimitive?.contentOrNull == "tabs") {
-                (nav["tabs"] as? JsonArray).orEmpty().map {
+            if (navType == "tabs" || navType == "drawer") {
+                (nav?.get("tabs") as? JsonArray).orEmpty().map {
                     val t = it.jsonObject
                     val id = t.str("screenId")
                     PpmTab(id, t.str("label").ifEmpty { screens.firstOrNull { s -> s.id == id }?.name.orEmpty() }, t.str("icon"))
@@ -202,6 +205,7 @@ internal object PpmInterpreter {
             tokens = tokens,
             state = state,
             tabs = tabs,
+            navigation = navType,
             capabilities = caps,
         )
     }

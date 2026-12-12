@@ -1,4 +1,4 @@
-import { fitly, fitlyData, fitlyFlow, fitlyStateful } from "@pocketloom/ppm";
+import { fitly, fitlyData, fitlyDrawer, fitlyFlow, fitlyStateful } from "@pocketloom/ppm";
 import { describe, expect, it } from "vitest";
 import {
   answerPrompt,
@@ -8,9 +8,11 @@ import {
   currentFrame,
   DEFAULT_DEVICE,
   dispatch,
+  drawerMenu,
   liveVars,
   selectTab,
   setCamera,
+  setDrawer,
   setLocation,
   setOnline,
   setPermission,
@@ -177,5 +179,43 @@ describe("device panel", () => {
     expect(s.prompt?.capability).toBe("camera");
     s = setPermission(s, "camera", "granted");
     expect(s.prompt).toBeNull();
+  });
+});
+
+describe("drawer navigation", () => {
+  it("shows a closed menu on a destination screen, and no tab bar", () => {
+    const s = createSim(fitlyDrawer);
+    expect(tabBar(fitlyDrawer, s)).toBeNull();
+    const m = drawerMenu(fitlyDrawer, s)!;
+    expect(m.open).toBe(false);
+    expect(m.items.map((i) => i.label)).toEqual(["Home", "Stats", "Profile"]);
+    expect(m.items.filter((i) => i.active).map((i) => i.screenId)).toEqual(["scr_home"]);
+  });
+  it("tab mode and stack mode have no drawer", () => {
+    expect(drawerMenu(fitlyFlow, createSim(fitlyFlow))).toBeNull();
+    expect(drawerMenu(fitly, createSim(fitly))).toBeNull();
+  });
+  it("opens, picks a destination (which closes it and restarts the stack) and logs", () => {
+    let s = setDrawer(fitlyDrawer, createSim(fitlyDrawer), true);
+    expect(drawerMenu(fitlyDrawer, s)!.open).toBe(true);
+    s = selectTab(fitlyDrawer, s, "scr_stats");
+    expect(currentFrame(s)?.screenId).toBe("scr_stats");
+    expect(s.drawerOpen).toBe(false);
+    expect(s.log).toContain("drawer: open");
+  });
+  it("Back closes an open menu before it pops a screen", () => {
+    let s = createSim(fitlyDrawer);
+    s = dispatch(fitlyDrawer, s, START_BTN);
+    s = answerPrompt(s, true);
+    expect(canGoBack(s)).toBe(true);
+    expect(drawerMenu(fitlyDrawer, s)).toBeNull(); // pushed screens have no menu
+    expect(setDrawer(fitlyDrawer, s, true)).toBe(s);
+  });
+  it("is ignored behind a permission dialog and for repeats", () => {
+    const base = createSim(fitlyDrawer);
+    const open = setDrawer(fitlyDrawer, base, true);
+    expect(setDrawer(fitlyDrawer, open, true)).toBe(open);
+    expect(back(open).drawerOpen).toBe(false);
+    expect(currentFrame(back(open))?.screenId).toBe("scr_home");
   });
 });

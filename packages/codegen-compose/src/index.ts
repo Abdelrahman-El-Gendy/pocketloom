@@ -395,9 +395,56 @@ function iosFiles(doc: Project, pkg: string, out: VFS) {
 const tabbed = (doc: Project): boolean =>
   doc.navigation.type === "tabs" && doc.navigation.tabs.length >= 2;
 
+/** Same rule for the side menu: drawer navigation with at least two destinations. */
+const drawered = (doc: Project): boolean =>
+  doc.navigation.type === "drawer" && doc.navigation.tabs.length >= 2;
+
+/** The side menu shown while a destination screen is on top; other screens (pushed details) fill the window. */
+function drawerSource(): string[] {
+  return [
+    "@Composable",
+    "private fun DrawerScaffold(navigator: Navigator, content: @Composable () -> Unit) {",
+    "    val onDestination = tabs.any { it.route == navigator.route }",
+    "    if (!onDestination) { content(); return }",
+    "    val drawerState = rememberDrawerState(DrawerValue.Closed)",
+    "    val scope = rememberCoroutineScope()",
+    "    ModalNavigationDrawer(",
+    "        drawerState = drawerState,",
+    "        drawerContent = {",
+    "            ModalDrawerSheet {",
+    "                Spacer(Modifier.height(12.dp))",
+    "                tabs.forEach { tab ->",
+    "                    NavigationDrawerItem(",
+    "                        label = { Text(tab.label) },",
+    "                        selected = tab.route == navigator.route,",
+    "                        onClick = {",
+    "                            scope.launch { drawerState.close() }",
+    "                            navigator.selectTab(tab.route)",
+    "                        },",
+    "                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),",
+    "                    )",
+    "                }",
+    "            }",
+    "        },",
+    "    ) {",
+    "        Box(Modifier.fillMaxSize()) {",
+    "            content()",
+    '            TextButton(onClick = { scope.launch { drawerState.open() } }, modifier = Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.statusBars)) { Text("Menu") }',
+    "        }",
+    "    }",
+    "}",
+    "",
+  ];
+}
+
 /** The bottom bar shown while a tab screen is on top; other screens (pushed details) fill the window. */
 function tabsSource(doc: Project, _names: Map<string, string>): string[] {
+  if (drawered(doc)) return [...tabListSource(doc), ...drawerSource()];
   if (!tabbed(doc)) return [];
+  return [...tabListSource(doc), ...tabBarSource()];
+}
+
+function tabListSource(doc: Project): string[] {
   const routeOf = new Map(doc.screens.map((s) => [s.id, s.route]));
   const tabs = doc.navigation.tabs.filter((t) => routeOf.has(t.screenId));
   const screenOf = new Map(doc.screens.map((s) => [s.id, s]));
@@ -411,6 +458,11 @@ function tabsSource(doc: Project, _names: Map<string, string>): string[] {
     }),
     ")",
     "",
+  ];
+}
+
+function tabBarSource(): string[] {
+  return [
     "/** Set by the iOS app to draw the tab bar natively (Liquid Glass); null on Android, which uses Material. */",
     "var nativeTabBar: (@Composable (",
     "    titles: List<String>, icons: List<String>, selected: Int, tintHex: String, onSelect: (Int) -> Unit, modifier: Modifier,",
@@ -686,6 +738,30 @@ export const composeTarget: CodegenTarget = {
         `package ${pkg}`,
         "",
         "import androidx.compose.runtime.*",
+        ...(drawered(doc)
+          ? [
+              "import androidx.compose.foundation.layout.Box",
+              "import androidx.compose.foundation.layout.Spacer",
+              "import androidx.compose.foundation.layout.WindowInsets",
+              "import androidx.compose.foundation.layout.fillMaxSize",
+              "import androidx.compose.foundation.layout.height",
+              "import androidx.compose.foundation.layout.padding",
+              "import androidx.compose.foundation.layout.statusBars",
+              "import androidx.compose.foundation.layout.windowInsetsPadding",
+              "import androidx.compose.material3.DrawerValue",
+              "import androidx.compose.material3.ModalDrawerSheet",
+              "import androidx.compose.material3.ModalNavigationDrawer",
+              "import androidx.compose.material3.NavigationDrawerItem",
+              "import androidx.compose.material3.NavigationDrawerItemDefaults",
+              "import androidx.compose.material3.Text",
+              "import androidx.compose.material3.TextButton",
+              "import androidx.compose.material3.rememberDrawerState",
+              "import androidx.compose.ui.Alignment",
+              "import androidx.compose.ui.Modifier",
+              "import androidx.compose.ui.unit.dp",
+              "import kotlinx.coroutines.launch",
+            ]
+          : []),
         ...(tabbed(doc)
           ? [
               "import androidx.compose.foundation.layout.Box",
@@ -722,7 +798,9 @@ export const composeTarget: CodegenTarget = {
         "fun AppNavHost(navigator: Navigator) {",
         ...(tabbed(doc)
           ? ["    TabScaffold(navigator) { ScreenHost(navigator) }"]
-          : ["    ScreenHost(navigator)"]),
+          : drawered(doc)
+            ? ["    DrawerScaffold(navigator) { ScreenHost(navigator) }"]
+            : ["    ScreenHost(navigator)"]),
         "}",
         "",
         "@Composable",

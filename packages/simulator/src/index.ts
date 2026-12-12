@@ -47,6 +47,8 @@ export interface Sim {
   permissions: Record<string, "granted" | "denied">;
   /** A permission dialog waiting for the user (the app is blocked until it is answered). */
   prompt: Prompt | null;
+  /** The side menu is showing (drawer navigation only). */
+  drawerOpen: boolean;
   device: Device;
   log: string[];
 }
@@ -61,6 +63,7 @@ export function createSim(doc: Project, device: Device = DEFAULT_DEVICE): Sim {
     stack: start ? [{ screenId: start.id, args: {} }] : [],
     permissions: {},
     prompt: null,
+    drawerOpen: false,
     device: { ...device },
     log: [],
   };
@@ -188,9 +191,11 @@ export function dispatch(
   return next;
 }
 
-/** The system Back gesture: pops one screen; no-op at the first screen or behind a dialog. */
+/** The system Back gesture: closes the side menu if it is open, else pops one screen; no-op at the first screen or behind a dialog. */
 export function back(sim: Sim): Sim {
-  if (sim.prompt || !canGoBack(sim)) return sim;
+  if (sim.prompt) return sim;
+  if (sim.drawerOpen) return say({ ...sim, drawerOpen: false }, "drawer: closed");
+  if (!canGoBack(sim)) return sim;
   return say({ ...sim, stack: sim.stack.slice(0, -1) }, "← back");
 }
 
@@ -210,7 +215,7 @@ export function answerPrompt(sim: Sim, allow: boolean): Sim {
 /** Switching tab restarts the back stack at that tab, as the generated app does. */
 export function selectTab(doc: Project, sim: Sim, screenId: string): Sim {
   if (sim.prompt || !doc.screens.some((s) => s.id === screenId)) return sim;
-  return { ...sim, stack: [{ screenId, args: {} }] };
+  return { ...sim, drawerOpen: false, stack: [{ screenId, args: {} }] };
 }
 
 /** Tabs show only in tab mode with at least two entries, while a tab screen is on top (same rule as codegen). */
@@ -227,6 +232,31 @@ export function tabBar(
     label: t.label || doc.screens.find((s) => s.id === t.screenId)?.name || "",
     active: t.screenId === top,
   }));
+}
+
+/** The side menu, in drawer mode with at least two destinations, while one of them is on top. */
+export function drawerMenu(
+  doc: Project,
+  sim: Sim,
+): { items: { screenId: string; label: string; active: boolean }[]; open: boolean } | null {
+  const nav = doc.navigation;
+  if (nav.type !== "drawer" || nav.tabs.length < 2) return null;
+  const top = currentFrame(sim)?.screenId;
+  if (!nav.tabs.some((t) => t.screenId === top)) return null;
+  return {
+    open: sim.drawerOpen,
+    items: nav.tabs.map((t) => ({
+      screenId: t.screenId,
+      label: t.label || doc.screens.find((s) => s.id === t.screenId)?.name || "",
+      active: t.screenId === top,
+    })),
+  };
+}
+
+/** Opens or closes the side menu. Ignored behind a permission dialog or when there is no drawer. */
+export function setDrawer(doc: Project, sim: Sim, open: boolean): Sim {
+  if (sim.prompt || sim.drawerOpen === open || !drawerMenu(doc, sim)) return sim;
+  return say({ ...sim, drawerOpen: open }, open ? "drawer: open" : "drawer: closed");
 }
 
 /** Goes online or offline. The app keeps running; its log records the change. */

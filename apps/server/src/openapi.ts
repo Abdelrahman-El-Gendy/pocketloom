@@ -2,9 +2,9 @@ import { writeFileSync } from "node:fs";
 import { Redis } from "ioredis";
 import { buildApp } from "./app";
 import { createDb } from "./db/client";
-import { parseEnv } from "./env";
+import { loadDotEnv, parseEnv } from "./env";
 
-process.loadEnvFile?.(new URL("../.env", import.meta.url).pathname);
+loadDotEnv(new URL("../.env", import.meta.url).pathname);
 const env = parseEnv();
 const redis = new Redis(env.REDIS_URL, { lazyConnect: true });
 const app = await buildApp({ env, db: createDb(env.DATABASE_URL).db, redis });

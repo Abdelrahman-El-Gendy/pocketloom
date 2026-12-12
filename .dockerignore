@@ -1,0 +1,15 @@
+.git
+.github
+**/node_modules
+**/dist
+**/coverage
+**/.turbo
+.sample
+.env
+**/.env
+apps/companion
+apps/web
+docs
+tooling
+**/test-results
+**/playwright-report

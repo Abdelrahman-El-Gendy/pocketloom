@@ -1,0 +1,45 @@
+name: Release
+# Pushing a version tag (for example `git tag v0.1.0 && git push origin v0.1.0`) publishes a GitHub Release with the
+# web editor build and the companion app's Android debug APK. The API image is tagged by publish.yml.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: The tag must be on main
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$TAG is not on main"; exit 1; }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: pnpm install --frozen-lockfile
+      - name: Build the web editor
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+        run: |
+          pnpm --filter @pocketloom/web build
+          (cd apps/web/dist && zip -qr "$GITHUB_WORKSPACE/pocketloom-web-$TAG.zip" .)
+      - name: Build the companion app (Android, debug-signed)
+        working-directory: apps/companion
+        run: |
+          ./gradlew :androidApp:assembleDebug
+          cp androidApp/build/outputs/apk/debug/androidApp-debug.apk "$GITHUB_WORKSPACE/pocketloom-companion-$TAG-debug.apk"
+      - name: Publish the release
+        run: |
+          gh release create "$TAG" --generate-notes --title "$TAG" \
+            "pocketloom-web-$TAG.zip" "pocketloom-companion-$TAG-debug.apk"

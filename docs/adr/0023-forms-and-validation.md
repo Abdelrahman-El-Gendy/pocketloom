@@ -21,10 +21,13 @@ Status: Accepted
 
 **Consequences.** Only `TextField` is a form field. `Switch` and checkboxes, multi-step forms, async or server-side validation, autofill and password-manager hints, and persisting a half-filled form are out of scope. Every field value travels as a string: the number checks parse it, and the body does not send numbers or booleans. Existing documents are unchanged: the new props are optional.
 
+**Review fixes (PR #13).** The email check is `^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$` everywhere (TS, generated Kotlin, companion): the first version let `.` match both a label and the separator, which CodeQL flagged as polynomial backtracking. A cross-field `rule` runs on an empty optional field in every runtime (simulator, companion, generated app); only the built-in validators skip an empty value. Generated code treats a field as a form member only when it survived `usableForms`; any other field is drawn as a plain field.
+
 **Known gaps.**
 
 - A disabled submit button gives no reason: an untouched required field shows no message until the person types in it, so someone who opens the form sees a greyed button and no text. The brief asks for "submit disabled until valid", so that stays; a "complete the form" hint, or a tappable button that reveals every error, is the likely follow-up (the simulator and companion already reveal all errors when `submit` is called with an invalid form).
 - JavaScript and the JVM or Kotlin/Native disagree on some regex classes (`\s` and `.` with Unicode, `\d` on non-ASCII digits); the number check parses defensively, but a pattern using those classes can pass in one place and fail in another.
 - A field that is not `keyboard: password` but holds something sensitive is shown in clear in the simulator log.
 - The companion keeps one text per form key, while generated apps keep it per screen ViewModel, so leaving and returning to a screen can reset the generated app's form and not the preview's.
+- `patternProblem` does not reject `&&` or a nested `[` inside a character class, which Java reads as intersection or union; number text in error messages formats very large values (1e21 and up) differently in JS and the companion. The generated app imports `AppState` and `fmt` even when no rule uses them (warnings only).
 - Nested forms are not supported: the inner form owns its fields, the outer one does not see them.

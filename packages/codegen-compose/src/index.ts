@@ -55,7 +55,7 @@ interface Ctx {
   vmFields: string[];
   used: Set<string>;
   /** Keys of the forms on the screen being generated (their state lives in its ViewModel). */
-  forms?: Set<string>;
+  forms?: Map<string, Set<string>>;
   /** Inside a `Form`: its key and the Kotlin lambda its submit button runs. */
   form?: { key: string; submit: string } | undefined;
 }
@@ -219,7 +219,7 @@ function node(n: PpmNode, ind: string, ctx: Ctx, isRoot = false): string[] {
     }
     case "TextField": {
       const field = asStr(p.field);
-      if (field && ctx.form && ctx.forms?.has(ctx.form.key)) {
+      if (field && ctx.form && ctx.forms?.get(ctx.form.key)?.has(n.id)) {
         const m = `vm.form_${ctx.form.key}_${field}`;
         const kb = { email: "Email", number: "Number", password: "Password" }[asStr(p.keyboard)];
         return [
@@ -276,7 +276,7 @@ const IMPORTS = [
   "androidx.compose.foundation.lazy.items",
 ];
 
-const EMAIL_RE = "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$";
+const EMAIL_RE = "^[^\\s@]+@[^\\s@.]+(\\.[^\\s@.]+)+$";
 
 /**
  * The ViewModel members of one form: per field its text, a touched flag (set on the first edit), the first
@@ -305,8 +305,11 @@ function formMembers(form: ReturnType<typeof usableForms>[number], screenDoc: Pr
       `    val ${m}_problem: String?`,
       "        get() {",
       `            val v = ${m}`,
-      `            if (v.isEmpty()) return ${p.required === true ? fail("Required") : "null"}`,
+      ...(p.required === true
+        ? [`            if (v.isEmpty()) return ${fail("Required")}`]
+        : ["            if (v.isNotEmpty()) {"]),
     );
+    const checkStart = out.length;
     if (p.email === true)
       out.push(
         `            if (!Regex(${kotlinString(EMAIL_RE)}).matches(v)) return ${fail("Enter a valid email address")}`,
@@ -341,6 +344,11 @@ function formMembers(form: ReturnType<typeof usableForms>[number], screenDoc: Pr
       out.push(
         `            if (!runCatching { Regex(${kotlinString(pat)}).matches(v) }.getOrDefault(true)) return ${fail("Does not match the expected format")}`,
       );
+    // An empty optional field skips the checks above but still meets the rule, as in the simulator.
+    if (p.required !== true) {
+      for (let j = checkStart; j < out.length; j++) out[j] = `    ${out[j]}`;
+      out.push("            }");
+    }
     const rule = asStr(p.rule).trim();
     if (rule) {
       const c = compile(rule, doc, "boolean", "rule");
@@ -377,7 +385,7 @@ function screenFiles(doc: Project, s: Screen, name: string, ctx0: Ctx, out: VFS,
     doc: { ...ctx0.doc, state: [...ctx0.doc.state, ...formState] },
     vmFields: [],
     used: new Set(),
-    forms: new Set(forms.map((f) => f.key)),
+    forms: new Map(forms.map((f) => [f.key, new Set(f.fields.map((x) => x.nodeId))])),
   };
   const body = node(s.root, "        ", ctx, true);
   const pkg = doc.appId;

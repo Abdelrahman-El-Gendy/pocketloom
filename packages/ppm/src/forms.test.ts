@@ -46,6 +46,12 @@ describe("validateValue", () => {
     expect(validateValue({ email: true }, "a@b.co")).toBeNull();
     for (const bad of ["a", "a@b", "a b@c.de", "@b.co"])
       expect(validateValue({ email: true }, bad)).toMatch(/email/);
+    expect(validateValue({ email: true }, "a@b..co")).toMatch(/email/);
+  });
+  it("email matching stays fast on hostile input", () => {
+    const t = Date.now();
+    validateValue({ email: true }, `a@${"!.".repeat(50000)}\n`);
+    expect(Date.now() - t).toBeLessThan(500);
   });
   it("length limits count characters", () => {
     expect(validateValue({ minLength: "3" }, "ab")).toBe("At least 3 characters");

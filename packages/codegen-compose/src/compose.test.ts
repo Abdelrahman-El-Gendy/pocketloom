@@ -863,6 +863,28 @@ describe("forms: hostile and unusual documents", () => {
     expect(vm).toContain("v.length < 3");
     expect(vm).toContain("v.length > 9");
   });
+  it("a field with an unusable name is drawn as a plain field, never as a form member", () => {
+    const d = structuredClone(fitlyForm);
+    formNode(d).children[0]!.props.field = "a b";
+    formNode(d).children[1]!.props.field = "valid";
+    formNode(d).children[2]!.props.field = "valid";
+    const screen = [...generate(composeTarget, d)].find(([k]) =>
+      k.endsWith("ProfileScreen.kt"),
+    )![1];
+    expect(screen).not.toContain("form_signup_a b");
+    expect(screen).not.toContain("vm.form_signup_valid =");
+    expect(screen).not.toContain("vm.form_signup_valid_touched");
+  });
+  it("an empty optional field still meets its rule, as in the simulator", () => {
+    const d = structuredClone(fitlyForm);
+    formNode(d).children[2]!.props.required = false;
+    const vm = vmOf(d);
+    const start = vm.indexOf("val form_signup_confirm_problem");
+    const block = vm.slice(start, vm.indexOf("form_signup_confirm_error", start));
+    expect(block).toContain("if (v.isNotEmpty()) {");
+    expect(block.indexOf("}")).toBeLessThan(block.indexOf("Passwords do not match"));
+    expect(block).not.toContain('if (v.isEmpty()) return "Required"');
+  });
   it("leaves out forms and fields whose names would not be valid Kotlin", () => {
     const d = structuredClone(fitlyForm);
     formNode(d).children[0]!.props.field = "my field";

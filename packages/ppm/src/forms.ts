@@ -84,7 +84,8 @@ export function usableForms(doc: Pick<Project, "screens">): FormInfo[] {
   }
   return out;
 }
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// No "." inside a domain label, so the label/dot split is unambiguous and matching stays linear (CodeQL js/polynomial-redos).
+const EMAIL = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
 const NUMBER = /^-?\d+(\.\d+)?$/;
 
 /** A validator limit typed as text in the inspector: a number, or null when blank or not a number. */

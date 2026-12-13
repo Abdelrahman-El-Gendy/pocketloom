@@ -2,7 +2,7 @@
 
 Source of truth for _what_ each phase is: `docs/DESIGN.md` §13. This file turns the remaining roadmap into **session briefs**. Each brief is small enough to finish in one fresh Claude Code session.
 
-**How to use it.** Open a new session and type `/phase-workflow S2.3` (or the id you want). The session reads only its own brief, plans, waits for your approval, then builds. When it finishes it ticks the row below and commits. Never run two phases in one session: the context from the first one crowds out the second.
+**How to use it.** Type `/phase-workflow S2.3` (or the id you want). The session reads only its own brief, plans, waits for your approval, then builds. When it finishes it ticks the row below and commits.
 
 ## Rules every session follows
 

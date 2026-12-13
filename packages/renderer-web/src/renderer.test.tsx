@@ -1,5 +1,5 @@
-import { fitly, fitlyRest, fitlyStateful } from "@pocketloom/ppm";
-import { cleanup, render, screen } from "@testing-library/react";
+import { fitly, fitlyForm, fitlyRest, fitlyStateful } from "@pocketloom/ppm";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ScreenView } from "./index";
 
@@ -180,5 +180,54 @@ describe("lists with a REST data source", () => {
     const { container } = show({ dataStatus: { members: status } });
     expect(screen.getByText(text)).toBeTruthy();
     expect(container.textContent).not.toContain("Leanne");
+  });
+});
+
+describe("forms", () => {
+  const profile = fitlyForm.screens.find((s) => s.id === "scr_profile")!;
+  const field = (value: string, error = "", shown = false) => ({ value, error, shown });
+  const show = (forms: NonNullable<Parameters<typeof ScreenView>[0]["ctx"]["forms"]>) =>
+    render(<ScreenView screen={profile} doc={fitlyForm} ctx={{ onEvent: () => {}, forms }} />);
+  const base = (over: Record<string, ReturnType<typeof field>> = {}, valid = false) => ({
+    fields: {
+      "signup.email": field(""),
+      "signup.password": field(""),
+      "signup.confirm": field(""),
+      ...over,
+    },
+    valid: { signup: valid },
+    onField: () => {},
+  });
+
+  it("types into the field the simulator owns and reports it", () => {
+    const seen: string[][] = [];
+    show({ ...base({ "signup.email": field("a") }), onField: (...a) => seen.push(a) });
+    const email = screen.getByLabelText("Email") as HTMLInputElement;
+    expect(email.value).toBe("a");
+    fireEvent.change(email, { target: { value: "ab" } });
+    expect(seen).toEqual([["signup", "email", "ab"]]);
+  });
+  it("shows an error only when the simulator says it is shown, and marks the field invalid", () => {
+    show(base({ "signup.email": field("x", "Enter a valid email address", true) }));
+    expect(screen.getByTestId("field-error")).toHaveTextContent("Enter a valid email address");
+    expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
+    cleanup();
+    show(base({ "signup.email": field("x", "Enter a valid email address", false) }));
+    expect(screen.queryByTestId("field-error")).toBeNull();
+  });
+  it("disables the submit button until the form is valid", () => {
+    show(base());
+    expect(screen.getByRole("button", { name: "Sign up" })).toBeDisabled();
+    cleanup();
+    show(base({}, true));
+    expect(screen.getByRole("button", { name: "Sign up" })).toBeEnabled();
+  });
+  it("password fields hide their text; the canvas (no run mode) stays read-only", () => {
+    show(base());
+    expect(screen.getByLabelText("Password")).toHaveAttribute("type", "password");
+    cleanup();
+    render(<ScreenView screen={profile} doc={fitlyForm} ctx={{}} />);
+    expect(screen.getByLabelText("Email")).toHaveAttribute("readonly");
+    expect(screen.getByRole("button", { name: "Sign up" })).toBeEnabled();
   });
 });

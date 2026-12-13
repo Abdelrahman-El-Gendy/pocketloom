@@ -27,6 +27,8 @@ export const Action = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("fetch"),
     source: z.string(),
+    /** Key of a `Form` whose field values are sent as the JSON body (POST sources only). */
+    form: z.string().optional(),
     onSuccess: z.array(FollowUp).optional(),
     onError: z.array(FollowUp).optional(),
   }),
@@ -44,6 +46,7 @@ export const NodeType = z.enum([
   "TextField",
   "Card",
   "List",
+  "Form",
   "TopAppBar",
   "BottomNav",
   "Switch",

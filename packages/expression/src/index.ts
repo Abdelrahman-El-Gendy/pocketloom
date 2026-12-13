@@ -64,9 +64,10 @@ function lex(src: string): Tok[] {
       const route = name.startsWith("$route.") && name.length > 7;
       const item = name.startsWith("$item.") && name.length > 6;
       const data = /^\$data\.[A-Za-z_][A-Za-z0-9_]*\.(loading|error|count)$/.test(name);
-      if (!route && !item && !data && (!name.startsWith("$state.") || name.length <= 7))
+      const form = /^\$form\.[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*(\.error)?$/.test(name);
+      if (!route && !item && !data && !form && (!name.startsWith("$state.") || name.length <= 7))
         throw new ExprError(
-          "Expected $state.<name>, $route.<param>, $item.<field> or $data.<source>.loading|error|count",
+          "Expected $state.<name>, $route.<param>, $item.<field>, $data.<source>.loading|error|count or $form.<form>.<field>|valid",
           pos,
         );
       // Route parameters and list-item fields share the state node under a "route." / "item."
@@ -79,7 +80,9 @@ function lex(src: string): Tok[] {
             ? `item.${name.slice(6)}`
             : data
               ? `data.${name.slice(6)}`
-              : name.slice(7),
+              : form
+                ? `form.${name.slice(6)}`
+                : name.slice(7),
         pos,
       });
       i = j;
@@ -418,6 +421,23 @@ export const dataVars = (
   { name: `data.${name}.count`, type: "number", initial: state.count },
 ];
 export const isDataVar = (name: string): boolean => name.startsWith("data.");
+
+/**
+ * What a form offers to expressions: `$form.<key>.<field>` (the text typed), `$form.<key>.<field>.error`
+ * (the message shown under it, empty when none) and `$form.<key>.valid` (every field passes).
+ */
+export const formVars = (
+  key: string,
+  fields: readonly { name: string; value: string; error: string }[],
+  valid: boolean,
+): StateVar[] => [
+  { name: `form.${key}.valid`, type: "boolean", initial: valid },
+  ...fields.flatMap((f): StateVar[] => [
+    { name: `form.${key}.${f.name}`, type: "string", initial: f.value },
+    { name: `form.${key}.${f.name}.error`, type: "string", initial: f.error },
+  ]),
+];
+export const isFormVar = (name: string): boolean => name.startsWith("form.");
 export const isItemVar = (name: string): boolean => name.startsWith("item.");
 
 export const typesOf = (vars: readonly StateVar[]): Record<string, Type> =>

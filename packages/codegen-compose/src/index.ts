@@ -7,19 +7,28 @@ import {
   type VFS,
 } from "@pocketloom/codegen-core";
 import { getSpec } from "@pocketloom/component-specs";
-import { dataVars, isItemVar, itemVars, routeParams, routeVars } from "@pocketloom/expression";
+import {
+  dataVars,
+  formVars,
+  isItemVar,
+  itemVars,
+  routeParams,
+  routeVars,
+} from "@pocketloom/expression";
 import {
   type Action,
   capabilityInfo,
   type DataSource,
   dataSourceUrl,
   hostProblem,
+  limitOf,
   PLACEHOLDER_IN_VALUE,
   type PpmNode,
   type Project,
   resolveTheme,
   type Screen,
   schemeProblem,
+  usableForms,
 } from "@pocketloom/ppm";
 import { compile, stringProp } from "./kotlinExpr";
 
@@ -45,6 +54,10 @@ interface Ctx {
   routeOf: Map<string, string>;
   vmFields: string[];
   used: Set<string>;
+  /** Keys of the forms on the screen being generated (their state lives in its ViewModel). */
+  forms?: Set<string>;
+  /** Inside a `Form`: its key and the Kotlin lambda its submit button runs. */
+  form?: { key: string; submit: string } | undefined;
 }
 
 function action(a: Action, ctx: Ctx): string {
@@ -73,7 +86,11 @@ function action(a: Action, ctx: Ctx): string {
     case "fetch": {
       const src = ctx.doc.dataSources.find((d) => d.name === a.source);
       if (!src) return "// fetch: unknown data source";
-      return `Data.fetch${pascal(src.name)}(${lambda(a.onSuccess, ctx)}, ${lambda(a.onError, ctx)})`;
+      const body =
+        src.method === "POST" && a.form && ctx.forms?.has(a.form)
+          ? `, vm.form_${a.form}_body()`
+          : "";
+      return `Data.fetch${pascal(src.name)}(${lambda(a.onSuccess, ctx)}, ${lambda(a.onError, ctx)}${body})`;
     }
     case "requestPermission":
       return `Permissions.request(${kotlinString(a.capability.replace(/[^a-z]/g, ""))})`;
@@ -104,6 +121,18 @@ function node(n: PpmNode, ind: string, ctx: Ctx, isRoot = false): string[] {
     `Modifier${isRoot ? `.fillMaxSize()${rootInsets}` : ""}${extra}${pad ? `.padding(${pad}.dp)` : ""}`;
   const gap = sp(asNum(p.gap, 8));
   switch (n.type) {
+    case "Form": {
+      const key = asStr(p.key);
+      const inner: Ctx = {
+        ...ctx,
+        form: key ? { key, submit: lambda(n.events.onSubmit, ctx) } : undefined,
+      };
+      return [
+        `${ind}Column(modifier = ${mod()}, verticalArrangement = Arrangement.spacedBy(${gap}.dp)) {`,
+        ...n.children.flatMap((c) => node(c, i2, inner)),
+        `${ind}}`,
+      ];
+    }
     case "Column":
     case "Row":
       return [
@@ -180,11 +209,36 @@ function node(n: PpmNode, ind: string, ctx: Ctx, isRoot = false): string[] {
           : p.variant === "text"
             ? "TextButton"
             : "Button";
+      if (p.submit === true && ctx.form && ctx.forms?.has(ctx.form.key))
+        return [
+          `${ind}${comp}(onClick = ${ctx.form.submit}, enabled = vm.form_${ctx.form.key}_valid) { Text(${stringProp(p.label, ctx.doc)}) }`,
+        ];
       return [
         `${ind}${comp}(onClick = ${lambda(n.events.onClick, ctx)}) { Text(${stringProp(p.label, ctx.doc)}) }`,
       ];
     }
     case "TextField": {
+      const field = asStr(p.field);
+      if (field && ctx.form && ctx.forms?.has(ctx.form.key)) {
+        const m = `vm.form_${ctx.form.key}_${field}`;
+        const kb = { email: "Email", number: "Number", password: "Password" }[asStr(p.keyboard)];
+        return [
+          `${ind}OutlinedTextField(`,
+          `${i2}value = ${m},`,
+          `${i2}onValueChange = { ${m} = it; ${m}_touched = true },`,
+          `${i2}placeholder = { Text(${stringProp(p.placeholder, ctx.doc)}) },`,
+          `${i2}singleLine = true,`,
+          `${i2}isError = ${m}_touched && ${m}_problem != null,`,
+          `${i2}supportingText = { if (${m}_touched) ${m}_problem?.let { Text(it) } },`,
+          ...(kb
+            ? [`${i2}keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.${kb}),`]
+            : []),
+          ...(kb === "Password"
+            ? [`${i2}visualTransformation = PasswordVisualTransformation(),`]
+            : []),
+          `${ind})`,
+        ];
+      }
       const f = uniqueName(camel(n.name), ctx.used);
       ctx.vmFields.push(`    var ${f} by mutableStateOf(${kotlinString(asStr(p.value))})`);
       return [
@@ -222,10 +276,118 @@ const IMPORTS = [
   "androidx.compose.foundation.lazy.items",
 ];
 
+const EMAIL_RE = "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$";
+
+/**
+ * The ViewModel members of one form: per field its text, a touched flag (set on the first edit), the first
+ * failing validator as `_problem` (null when fine) and the text shown under the field as `_error`; per form
+ * `valid` and the JSON body a fetch sends. The failure texts are the ones `validateValue` in the ppm package
+ * defines, written out as straight-line code. A rule that does not compile is skipped (lint reports it).
+ */
+function formMembers(form: ReturnType<typeof usableForms>[number], screenDoc: Project): string[] {
+  // A rule runs inside the ViewModel, which cannot see route arguments, list rows or data sources.
+  const doc: Project = {
+    ...screenDoc,
+    state: screenDoc.state.filter((v) => !/^(route|item|data)\./.test(v.name)),
+  };
+  const k = form.key;
+  const out: string[] = [];
+  const names = form.fields.map((f) => f.name);
+  form.fields.forEach((f, i) => {
+    if (names.indexOf(f.name) !== i) return; // a repeated field name keeps its first field
+    const m = `form_${k}_${f.name}`;
+    const p = f.props;
+    const custom = asStr(p.message);
+    const fail = (text: string) => kotlinString(custom || text);
+    out.push(
+      `    var ${m} by mutableStateOf(${kotlinString(asStr(p.value))})`,
+      `    var ${m}_touched by mutableStateOf(false)`,
+      `    val ${m}_problem: String?`,
+      "        get() {",
+      `            val v = ${m}`,
+      `            if (v.isEmpty()) return ${p.required === true ? fail("Required") : "null"}`,
+    );
+    if (p.email === true)
+      out.push(
+        `            if (!Regex(${kotlinString(EMAIL_RE)}).matches(v)) return ${fail("Enter a valid email address")}`,
+      );
+    const lo = limitOf(p.min);
+    const hi = limitOf(p.max);
+    if (lo !== null || hi !== null) {
+      out.push(
+        `            val n = v.toDoubleOrNull()?.takeIf { Regex(${kotlinString("-?\\d+(\\.\\d+)?")}).matches(v) } ?: return ${fail("Enter a number")}`,
+      );
+      if (lo !== null)
+        out.push(
+          `            if (n < ${kotlinDouble(lo)}) return ${fail(`Must be at least ${lo}`)}`,
+        );
+      if (hi !== null)
+        out.push(
+          `            if (n > ${kotlinDouble(hi)}) return ${fail(`Must be at most ${hi}`)}`,
+        );
+    }
+    const min = limitOf(p.minLength);
+    if (min !== null)
+      out.push(
+        `            if (v.length < ${Math.ceil(min)}) return ${fail(`At least ${min} characters`)}`,
+      );
+    const max = limitOf(p.maxLength);
+    if (max !== null)
+      out.push(
+        `            if (v.length > ${Math.floor(max)}) return ${fail(`At most ${max} characters`)}`,
+      );
+    const pat = asStr(p.pattern);
+    if (pat)
+      out.push(
+        `            if (!runCatching { Regex(${kotlinString(pat)}).matches(v) }.getOrDefault(true)) return ${fail("Does not match the expected format")}`,
+      );
+    const rule = asStr(p.rule).trim();
+    if (rule) {
+      const c = compile(rule, doc, "boolean", "rule");
+      if (c.ok)
+        out.push(
+          `            if (!${c.expr.code}) return ${kotlinString(asStr(p.ruleMessage).trim() || "Does not meet the rule")}`,
+        );
+    }
+    out.push(
+      "            return null",
+      "        }",
+      `    val ${m}_error: String get() = if (${m}_touched) ${m}_problem ?: "" else ""`,
+    );
+  });
+  const uniq = names.filter((n, i) => names.indexOf(n) === i);
+  out.push(
+    `    val form_${k}_valid: Boolean get() = ${uniq.length ? uniq.map((n) => `form_${k}_${n}_problem == null`).join(" && ") : "true"}`,
+    `    fun form_${k}_body(): Map<String, String> = mapOf(${uniq.map((n) => `${kotlinString(n)} to form_${k}_${n}`).join(", ")})`,
+  );
+  return out;
+}
+
 function screenFiles(doc: Project, s: Screen, name: string, ctx0: Ctx, out: VFS, base: string) {
-  const ctx: Ctx = { ...ctx0, vmFields: [], used: new Set() };
+  const forms = usableForms(doc).filter((f) => f.screenId === s.id);
+  const formState = forms.flatMap((f) =>
+    formVars(
+      f.key,
+      f.fields.map((x) => ({ name: x.name, value: "", error: "" })),
+      true,
+    ),
+  );
+  const ctx: Ctx = {
+    ...ctx0,
+    doc: { ...ctx0.doc, state: [...ctx0.doc.state, ...formState] },
+    vmFields: [],
+    used: new Set(),
+    forms: new Set(forms.map((f) => f.key)),
+  };
   const body = node(s.root, "        ", ctx, true);
   const pkg = doc.appId;
+  const hasForm = forms.length > 0;
+  const hasKeyboard = forms.some((f) =>
+    f.fields.some((x) => ["email", "number", "password"].includes(asStr(x.props.keyboard))),
+  );
+  const hasPassword = forms.some((f) =>
+    f.fields.some((x) => asStr(x.props.keyboard) === "password"),
+  );
   out.set(
     `${base}/viewmodel/${name}ViewModel.kt`,
     [
@@ -234,9 +396,11 @@ function screenFiles(doc: Project, s: Screen, name: string, ctx0: Ctx, out: VFS,
       "import androidx.compose.runtime.getValue",
       "import androidx.compose.runtime.mutableStateOf",
       "import androidx.compose.runtime.setValue",
+      ...(hasForm ? [`import ${pkg}.AppState`, `import ${pkg}.fmt`] : []),
       "",
       `class ${name}ViewModel {`,
       ...ctx.vmFields,
+      ...forms.flatMap((f) => formMembers(f, ctx.doc)),
       "}",
     ].join("\n"),
   );
@@ -246,6 +410,15 @@ function screenFiles(doc: Project, s: Screen, name: string, ctx0: Ctx, out: VFS,
       `package ${pkg}.screens`,
       "",
       ...IMPORTS.map((i) => `import ${i}`),
+      ...(hasKeyboard
+        ? [
+            "import androidx.compose.foundation.text.KeyboardOptions",
+            "import androidx.compose.ui.text.input.KeyboardType",
+          ]
+        : []),
+      ...(hasPassword
+        ? ["import androidx.compose.ui.text.input.PasswordVisualTransformation"]
+        : []),
       `import ${pkg}.AppState`,
       ...(doc.collections.length ? [`import ${pkg}.MockData`] : []),
       ...(doc.dataSources.length ? [`import ${pkg}.Data`, `import ${pkg}.UiState`] : []),
@@ -344,24 +517,37 @@ function dataSourcesSource(doc: Project, pkg: string): string {
       });
     const fields = d.fields.filter((f) => IDENT_OK.test(f.name));
     const path = d.itemsPath ? d.itemsPath.split(".") : [];
+    const post = d.method === "POST";
     return [
       `data class ${P}Row(`,
       ...fields.map((f) => `    val ${f.name}: ${kotlinType(f.type)},`),
       ")",
       "",
-      `private suspend fun request${P}(): List<${P}Row> {`,
+      `private suspend fun request${P}(${post ? "body: Map<String, String>? = null" : ""}): List<${P}Row> {`,
       `    val response = client.request(${kotlinString(dataSourceUrl(d))}) {`,
-      `        method = HttpMethod.${d.method === "POST" ? "Post" : "Get"}`,
+      `        method = HttpMethod.${post ? "Post" : "Get"}`,
       ...hdr,
+      ...(post
+        ? [
+            "        if (body != null) {",
+            "            contentType(ContentType.Application.Json)",
+            "            setBody(buildJsonObject { body.forEach { (k, v) -> put(k, v) } }.toString())",
+            "        }",
+          ]
+        : []),
       "    }",
       '    if (!response.status.isSuccess()) error("HTTP " + response.status.value)',
       "    val text = response.bodyAsText()",
+      "    if (text.isBlank()) return emptyList()",
       `    ${path.length ? "var" : "val"} el: JsonElement = Json.parseToJsonElement(text)`,
       ...path.map(
         (k) =>
           `    el = el.jsonObject[${kotlinString(k)}] ?: error(${kotlinString(`No ${k} in the response`)})`,
       ),
-      "    return el.jsonArray.map { row ->",
+      // With no items path, a single JSON object (a typical POST reply) is one row.
+      path.length
+        ? "    return el.jsonArray.map { row ->"
+        : "    return (el as? JsonArray ?: JsonArray(listOf(el))).map { row ->",
       "        val o = row as? JsonObject ?: JsonObject(emptyMap())",
       `        ${P}Row(${fields.map((f) => `${f.name} = ${parse(f.type, f.name)}`).join(", ")})`,
       "    }",
@@ -369,6 +555,7 @@ function dataSourcesSource(doc: Project, pkg: string): string {
       "",
     ];
   };
+  const anyPost = doc.dataSources.some((d) => d.method === "POST");
   return [
     `package ${pkg}`,
     "",
@@ -379,6 +566,13 @@ function dataSourcesSource(doc: Project, pkg: string): string {
     "import io.ktor.client.request.header",
     "import io.ktor.client.request.request",
     "import io.ktor.client.statement.bodyAsText",
+    ...(anyPost
+      ? [
+          "import io.ktor.client.request.setBody",
+          "import io.ktor.http.ContentType",
+          "import io.ktor.http.contentType",
+        ]
+      : []),
     "import io.ktor.http.HttpMethod",
     "import io.ktor.http.isSuccess",
     "import kotlinx.coroutines.CancellationException",
@@ -387,6 +581,7 @@ function dataSourcesSource(doc: Project, pkg: string): string {
     "import kotlinx.coroutines.SupervisorJob",
     "import kotlinx.coroutines.launch",
     "import kotlinx.serialization.json.Json",
+    "import kotlinx.serialization.json.JsonArray",
     "import kotlinx.serialization.json.JsonElement",
     "import kotlinx.serialization.json.booleanOrNull",
     "import kotlinx.serialization.json.contentOrNull",
@@ -395,6 +590,12 @@ function dataSourcesSource(doc: Project, pkg: string): string {
     "import kotlinx.serialization.json.JsonPrimitive",
     "import kotlinx.serialization.json.jsonArray",
     "import kotlinx.serialization.json.jsonObject",
+    ...(anyPost
+      ? [
+          "import kotlinx.serialization.json.buildJsonObject",
+          "import kotlinx.serialization.json.put",
+        ]
+      : []),
     "",
     "/** What a list bound to a data source shows: a spinner, the failure, or the rows (possibly none). */",
     "sealed interface UiState<out T> {",
@@ -411,12 +612,13 @@ function dataSourcesSource(doc: Project, pkg: string): string {
     "    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)",
     ...doc.dataSources.flatMap((d) => {
       const P = pascal(d.name);
+      const post = d.method === "POST";
       return [
         `    var ${d.name} by mutableStateOf<UiState<${P}Row>>(UiState.Loading)`,
-        `    suspend fun load${P}(): Boolean {`,
+        `    suspend fun load${P}(${post ? "body: Map<String, String>? = null" : ""}): Boolean {`,
         `        ${d.name} = UiState.Loading`,
         "        return try {",
-        `            ${d.name} = UiState.Success(request${P}())`,
+        `            ${d.name} = UiState.Success(request${P}(${post ? "body" : ""}))`,
         "            true",
         "        } catch (e: CancellationException) {",
         "            throw e",
@@ -425,8 +627,8 @@ function dataSourcesSource(doc: Project, pkg: string): string {
         "            false",
         "        }",
         "    }",
-        `    fun fetch${P}(onSuccess: () -> Unit, onError: () -> Unit) {`,
-        `        scope.launch { if (load${P}()) onSuccess() else onError() }`,
+        `    fun fetch${P}(onSuccess: () -> Unit, onError: () -> Unit${post ? ", body: Map<String, String>? = null" : ""}) {`,
+        `        scope.launch { if (load${P}(${post ? "body" : ""})) onSuccess() else onError() }`,
         "    }",
       ];
     }),

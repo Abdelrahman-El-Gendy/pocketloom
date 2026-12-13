@@ -33,6 +33,8 @@ internal sealed interface PpmAction {
         val source: String,
         val onSuccess: List<PpmAction>,
         val onError: List<PpmAction>,
+        /** Key of a Form whose fields are sent as the request body (not sent in preview). */
+        val form: String = "",
     ) : PpmAction
 
     data object GoBack : PpmAction
@@ -116,6 +118,9 @@ internal data class PpmDoc(
     /** REST data sources, as their sample rows; a `List` reads them like collections. */
     val dataSources: List<PpmCollection> = emptyList(),
 ) {
+    /** The forms in the document; computed once per document. */
+    val formDefs: List<FormDef> by lazy { formsOf(this) }
+
     fun screen(id: String): PpmScreen? = screens.firstOrNull { it.id == id }
 
     /** Theme scale tokens, clamped to the same ranges as the editor (`resolveTheme` in `@pocketloom/ppm`). */
@@ -302,6 +307,7 @@ internal object PpmInterpreter {
                     o.str("source"),
                     (o["onSuccess"] as? JsonArray).orEmpty().map(::parseAction),
                     (o["onError"] as? JsonArray).orEmpty().map(::parseAction),
+                    o.str("form"),
                 )
             else -> PpmAction.Unsupported(t)
         }

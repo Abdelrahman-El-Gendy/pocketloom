@@ -2,6 +2,7 @@ import {
   fitly,
   fitlyDrawer,
   fitlyFlow,
+  fitlyForm,
   fitlyGuard,
   fitlyLinks,
   fitlyModal,
@@ -429,5 +430,129 @@ describe("REST data sources", () => {
     const d = structuredClone(fitlyRest);
     d.dataSources[0]!.headers = { Authorization: "Bearer abc" };
     expect(rules(d)).toContain("invalid-data-source");
+  });
+});
+
+describe("forms", () => {
+  const form = (d: typeof fitlyForm) =>
+    d.screens.find((s) => s.id === "scr_profile")!.root.children.at(-1)!;
+  const field = (d: typeof fitlyForm, name: string) =>
+    form(d).children.find((c) => c.name === name)!;
+  const formRules = (d: typeof fitlyForm) =>
+    lint(d)
+      .map((i) => i.rule)
+      .filter((r) => /form|field|submit/.test(r));
+
+  it("the signup fixture is clean", () =>
+    expect(lint(fitlyForm).filter((i) => i.severity === "error")).toEqual([]));
+  it("a form with no key or a repeated key", () => {
+    const d = structuredClone(fitlyForm);
+    form(d).props.key = "";
+    expect(formRules(d)).toContain("invalid-form-name");
+    const e = structuredClone(fitlyForm);
+    e.screens[0]!.root.children.push({ ...structuredClone(form(e)), id: "nd_dup" });
+    expect(formRules(e)).toContain("duplicate-form");
+  });
+  it("a form nobody can submit, and a submit that does nothing", () => {
+    const d = structuredClone(fitlyForm);
+    form(d).children = form(d).children.filter((c) => c.type !== "Button");
+    expect(formRules(d)).toContain("form-no-submit");
+    const e = structuredClone(fitlyForm);
+    form(e).events = {};
+    expect(formRules(e)).toContain("form-submit-does-nothing");
+  });
+  it("a submit button outside any form", () => {
+    const d = structuredClone(fitlyForm);
+    d.screens[0]!.root.children.push({
+      id: "nd_lone",
+      type: "Button",
+      name: "Lone",
+      props: { label: "x", submit: true },
+      events: {},
+      children: [],
+    });
+    expect(formRules(d)).toContain("submit-outside-form");
+  });
+  it("validators with no form or no field name are ignored, so they are flagged", () => {
+    const d = structuredClone(fitlyForm);
+    d.screens[0]!.root.children.push({
+      id: "nd_loose",
+      type: "TextField",
+      name: "Loose",
+      props: { required: true },
+      events: {},
+      children: [],
+    });
+    expect(formRules(d)).toContain("field-outside-form");
+    const e = structuredClone(fitlyForm);
+    delete field(e, "Email").props.field;
+    expect(formRules(e)).toContain("field-no-name");
+  });
+  it("bad field names and duplicates", () => {
+    const d = structuredClone(fitlyForm);
+    field(d, "Email").props.field = "valid";
+    field(d, "Password").props.field = "9x";
+    expect(formRules(d).filter((r) => r === "invalid-field-name")).toHaveLength(2);
+    const e = structuredClone(fitlyForm);
+    field(e, "Password").props.field = "email";
+    expect(formRules(e)).toContain("duplicate-field");
+  });
+  it("bad validator settings and a rule that cannot be checked", () => {
+    const d = structuredClone(fitlyForm);
+    field(d, "Password").props.minLength = "lots";
+    expect(formRules(d)).toContain("field-settings");
+    const e = structuredClone(fitlyForm);
+    field(e, "Confirm").props.rule = "$form.signup.nope == 1";
+    expect(formRules(e)).toContain("field-rule");
+    const f = structuredClone(fitlyForm);
+    field(f, "Confirm").props.rule = "$form.signup.password";
+    expect(lint(f).find((i) => i.rule === "field-rule")?.message).toMatch(/not true or false/);
+  });
+  it("a rule may read variables and this screen's forms only; names that join up clash", () => {
+    const d = structuredClone(fitlyForm);
+    field(d, "Confirm").props.rule = "$route.id == 1";
+    expect(formRules(d)).toContain("field-rule");
+    const e = structuredClone(fitlyForm);
+    form(e).props.key = "a";
+    field(e, "Email").props.field = "b_c";
+    const second = structuredClone(form(e));
+    second.id = "nd_second";
+    second.props.key = "a_b";
+    second.children.forEach((c, i) => {
+      c.id = `nd_second_${i}`;
+    });
+    second.children[0]!.props.field = "c";
+    e.screens.find((s) => s.id === "scr_profile")!.root.children.push(second);
+    expect(lint(e).map((i) => i.rule)).toContain("generated-name-clash");
+  });
+  it("a fetch can only send a form on its own screen", () => {
+    const d = structuredClone(fitlyForm);
+    d.screens[0]!.root.children.push({
+      id: "nd_other",
+      type: "Button",
+      name: "Other",
+      props: { label: "x" },
+      events: { onClick: [{ type: "fetch", source: "signup", form: "signup", onError: [] }] },
+      children: [],
+    });
+    expect(formRules(d)).toContain("form-other-screen");
+  });
+  it("checks $form in bindings and the form a fetch sends", () => {
+    const d = structuredClone(fitlyForm);
+    d.screens[0]!.root.children.push({
+      id: "nd_t",
+      type: "Text",
+      name: "T",
+      props: { text: "=$form.signup.email.error" },
+      events: {},
+      children: [],
+    });
+    expect(lint(d).filter((i) => i.rule === "binding-error")).toEqual([]);
+    const e = structuredClone(fitlyForm);
+    form(e).events.onSubmit = [{ type: "fetch", source: "signup", form: "nope", onError: [] }];
+    expect(formRules(e)).toContain("unknown-form");
+    const g = structuredClone(fitlyForm);
+    form(g).events.onSubmit = [{ type: "fetch", source: "members", form: "signup", onError: [] }];
+    expect(formRules(g)).toContain("form-body-needs-post");
   });
 });

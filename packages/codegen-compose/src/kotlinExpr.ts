@@ -4,6 +4,7 @@ import {
   type Expr,
   isBinding,
   isDataVar,
+  isFormVar,
   isItemVar,
   isRouteVar,
   literalText,
@@ -29,8 +30,21 @@ export const asString = (e: KExpr): string =>
 
 const FIELD = (name: string) => `AppState.${name}`;
 
+/**
+ * Where `$form.*` reads come from. "screen": the screen's ViewModel (`vm.form_<key>_<field>`). "rule": inside the
+ * ViewModel itself while a validation rule is built, where a field's shown error reads as "" and the form as valid.
+ */
+export type FormMode = "screen" | "rule";
+
+/** The ViewModel member that holds a form variable (`form.<key>.<field>[.error]` or `form.<key>.valid`). */
+export function formMember(name: string): string {
+  const [, key, field, err] = name.split(".");
+  if (field === "valid") return `form_${key}_valid`;
+  return `form_${key}_${field}${err === "error" ? "_error" : ""}`;
+}
+
 /** Translates a parsed, type-checked expression to Kotlin. State numbers are Doubles. */
-export function toKotlin(e: Expr, types: Record<string, KType>): KExpr {
+export function toKotlin(e: Expr, types: Record<string, KType>, forms: FormMode = "screen"): KExpr {
   switch (e.k) {
     case "num":
       return { code: double(e.v), type: "number" };
@@ -52,21 +66,31 @@ export function toKotlin(e: Expr, types: Record<string, KType>): KExpr {
             ? { code: `(${st} is UiState.Error)`, type: "boolean" }
             : { code: `((${st} as? UiState.Success)?.rows?.size ?: 0).toDouble()`, type: "number" };
       }
+      if (isFormVar(e.name)) {
+        const type = types[e.name] ?? "string";
+        if (forms === "rule")
+          return e.name.endsWith(".valid")
+            ? { code: "true", type: "boolean" }
+            : e.name.endsWith(".error")
+              ? { code: '""', type: "string" }
+              : { code: formMember(e.name), type };
+        return { code: `vm.${formMember(e.name)}`, type };
+      }
       if (isRouteVar(e.name))
         return { code: `navigator.arg(${kotlinString(e.name.slice(6))})`, type: "string" };
       return { code: FIELD(e.name), type: types[e.name] ?? "string" };
     case "tpl": {
       const parts = e.parts.map((p) =>
-        typeof p === "string" ? kotlinString(p) : asString(toKotlin(p, types)),
+        typeof p === "string" ? kotlinString(p) : asString(toKotlin(p, types, forms)),
       );
       return { code: parts.length ? `(${parts.join(" + ")})` : '""', type: "string" };
     }
     case "un": {
-      const inner = toKotlin(e.e, types);
+      const inner = toKotlin(e.e, types, forms);
       return { code: `(${e.op}${inner.code})`, type: e.op === "!" ? "boolean" : "number" };
     }
     case "call": {
-      const a = e.args.map((x) => toKotlin(x, types));
+      const a = e.args.map((x) => toKotlin(x, types, forms));
       const s0 = a[0] ? asString(a[0]) : '""';
       switch (e.fn) {
         case "upper":
@@ -84,8 +108,8 @@ export function toKotlin(e: Expr, types: Record<string, KType>): KExpr {
       }
     }
     case "bin": {
-      const l = toKotlin(e.l, types);
-      const r = toKotlin(e.r, types);
+      const l = toKotlin(e.l, types, forms);
+      const r = toKotlin(e.r, types, forms);
       if (e.op === "+" && (l.type === "string" || r.type === "string"))
         return { code: `(${asString(l)} + ${asString(r)})`, type: "string" };
       const bool = ["&&", "||", "==", "!=", "<", ">", "<=", ">="].includes(e.op);
@@ -101,12 +125,17 @@ export interface Compiled {
 const FALLBACK: Record<KType, string> = { string: '""', number: "0.0", boolean: "false" };
 
 /** Compiles `src` and coerces it to `want` (null = keep as is). Invalid input yields a typed zero value, never broken Kotlin. */
-export function compile(src: string, doc: Pick<Project, "state">, want: KType | null): Compiled {
+export function compile(
+  src: string,
+  doc: Pick<Project, "state">,
+  want: KType | null,
+  forms: FormMode = "screen",
+): Compiled {
   const types = typesOf(doc.state) as Record<string, KType>;
   try {
     const parsed = parse(src);
     typeCheck(parsed, types);
-    const k = toKotlin(parsed, types);
+    const k = toKotlin(parsed, types, forms);
     if (want && k.type !== want) return { ok: false, expr: { code: FALLBACK[want], type: want } };
     return { ok: true, expr: k };
   } catch {

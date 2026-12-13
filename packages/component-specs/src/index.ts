@@ -96,6 +96,8 @@ export const specs: Record<NodeType, ComponentSpec> = {
         options: ["filled", "outlined", "text"],
         default: "filled",
       },
+      // Inside a Form: runs the form's submit actions and stays disabled until every field is valid.
+      { key: "submit", label: "Submits the form", control: "boolean" },
     ],
     events: ["onClick"],
     a11y: { role: "button", labelProp: "label" },
@@ -108,6 +110,27 @@ export const specs: Record<NodeType, ComponentSpec> = {
     props: [
       { key: "placeholder", label: "Placeholder", control: "text" },
       { key: "value", label: "Value", control: "text", default: "" },
+      // Inside a Form: the name the value is read by, `$form.<form>.<field>`. Blank = not part of the form.
+      { key: "field", label: "Field name", control: "text" },
+      {
+        key: "keyboard",
+        label: "Keyboard",
+        control: "select",
+        options: ["text", "email", "number", "password"],
+        default: "text",
+      },
+      // Validators. A blank limit is off; the first failing one shows its text under the field.
+      { key: "required", label: "Required", control: "boolean" },
+      { key: "email", label: "Must be an email", control: "boolean" },
+      { key: "minLength", label: "Min length", control: "text" },
+      { key: "maxLength", label: "Max length", control: "text" },
+      { key: "min", label: "Min number", control: "text" },
+      { key: "max", label: "Max number", control: "text" },
+      { key: "pattern", label: "Pattern (whole value)", control: "text" },
+      { key: "message", label: "Error text", control: "text" },
+      // Cross-field rule: an expression, true when valid, e.g. $form.signup.password == $form.signup.confirm
+      { key: "rule", label: "Rule", control: "text" },
+      { key: "ruleMessage", label: "Rule error text", control: "text" },
     ],
     events: ["onChange"],
     a11y: { role: "textbox", labelProp: "placeholder" },
@@ -121,6 +144,20 @@ export const specs: Record<NodeType, ComponentSpec> = {
     events: ["onClick"],
     a11y: { role: "group" },
     compose: { fn: "Card", imports: ["androidx.compose.material3.Card"] },
+  }),
+  Form: mk({
+    type: "Form",
+    label: "Form",
+    container: true,
+    props: [
+      spacing,
+      { key: "gap", label: "Gap", control: "number", default: 8 },
+      // Names the form's values: `$form.<key>.<field>`, `$form.<key>.valid`. Unique in the project.
+      { key: "key", label: "Form name", control: "text" },
+    ],
+    events: ["onSubmit"],
+    a11y: { role: "form" },
+    compose: { fn: "Column", imports: ["androidx.compose.foundation.layout.Column"] },
   }),
   List: mk({
     type: "List",
@@ -190,7 +227,7 @@ export const paletteGroups: { title: string; types: NodeType[] }[] = [
   { title: "Layout", types: ["Column", "Row", "Box", "Spacer", "Divider"] },
   { title: "Content", types: ["Text", "Image", "Icon"] },
   { title: "Inputs", types: ["Button", "TextField", "Switch"] },
-  { title: "Containers", types: ["Card", "List"] },
+  { title: "Containers", types: ["Card", "List", "Form"] },
   { title: "Navigation", types: ["TopAppBar", "BottomNav"] },
 ];
 

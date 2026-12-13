@@ -1,7 +1,8 @@
 import { createNode } from "@pocketloom/component-specs";
-import { dataVars, itemVars, routeVars, type StateVar } from "@pocketloom/expression";
+import { dataVars, formVars, itemVars, routeVars, type StateVar } from "@pocketloom/expression";
 import {
   fitly,
+  formsOf,
   listScope,
   migrate,
   type NodeType,
@@ -170,6 +171,13 @@ export function useScopeVars(): StateVar[] {
       ...routeVars(found.screen.route),
       ...doc.dataSources.flatMap((d) =>
         dataVars(d.name, { loading: false, error: false, count: 0 }),
+      ),
+      ...formsOf(doc).flatMap((f) =>
+        formVars(
+          f.key,
+          f.fields.map((x) => ({ name: x.name, value: "", error: "" })),
+          false,
+        ),
       ),
       ...(row ? itemVars(row.fields, row.rows[0]) : []),
     ];

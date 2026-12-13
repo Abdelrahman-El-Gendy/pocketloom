@@ -2,6 +2,7 @@ import {
   bindingSource,
   check,
   dataVars,
+  formVars,
   isBinding,
   itemVars,
   RESERVED_NAMES,
@@ -16,6 +17,11 @@ import {
   capabilityInfo,
   collectionProblem,
   dataSourceProblem,
+  enclosingForm,
+  FORM_RESERVED_FIELD,
+  fieldSettingsProblem,
+  formNameProblem,
+  formsOf,
   type PpmNode,
   type Project,
   routeShape,
@@ -117,6 +123,7 @@ function lintState(doc: Project, issues: Issue[]) {
       ...doc.dataSources.flatMap((d) =>
         dataVars(d.name, { loading: false, error: false, count: 0 }),
       ),
+      ...formScope(doc),
     ];
     walkScoped(s.root, scope, rowSets(doc), (n, scope) => {
       const at = { screenId: s.id, nodeId: n.id };
@@ -141,6 +148,33 @@ function lintState(doc: Project, issues: Issue[]) {
                 rule: "unknown-data-source",
                 severity: "error",
                 message: `${n.name}.${ev} fetches ${a.source || "(none)"}, which is not a data source`,
+                ...at,
+              });
+            else if (a.form !== undefined && !formsOf(doc).some((f) => f.key === a.form))
+              issues.push({
+                rule: "unknown-form",
+                severity: "error",
+                message: `${n.name}.${ev} sends the fields of ${a.form || "(none)"}, which is not a form`,
+                ...at,
+              });
+            else if (
+              a.form !== undefined &&
+              formsOf(doc).find((f) => f.key === a.form)?.screenId !== s.id
+            )
+              issues.push({
+                rule: "form-other-screen",
+                severity: "error",
+                message: `${n.name}.${ev} sends the fields of ${a.form}, which is on another screen; the generated app can only read forms on the same screen`,
+                ...at,
+              });
+            else if (
+              a.form !== undefined &&
+              doc.dataSources.find((d) => d.name === a.source)?.method !== "POST"
+            )
+              issues.push({
+                rule: "form-body-needs-post",
+                severity: "warning",
+                message: `${n.name}.${ev} sends form ${a.form} but ${a.source} is not a POST source, so the body is ignored`,
                 ...at,
               });
             else if (!a.onError?.length)
@@ -244,6 +278,174 @@ function setsVariable(n: PpmNode, name: string): boolean {
   for (const acts of Object.values(n.events))
     if (acts.some((a) => a.type === "setState" && a.variable === name)) return true;
   return n.children.some((c) => setsVariable(c, name));
+}
+
+/** Every form's values as pseudo variables, so `$form.<key>.<field>` can be checked anywhere. */
+const formScope = (doc: Project) =>
+  formsOf(doc).flatMap((f) =>
+    formVars(
+      f.key,
+      f.fields.map((x) => ({ name: x.name, value: "", error: "" })),
+      false,
+    ),
+  );
+
+/** Forms: unique keys and field names, sane validator settings, a checkable rule, and a submit button. */
+function lintForms(doc: Project, issues: Issue[]) {
+  const forms = formsOf(doc);
+  const seen = new Set<string>();
+  for (const s of doc.screens) {
+    const ruleScope = [
+      ...doc.state,
+      ...formsOf({ screens: [s] }).flatMap((f) =>
+        formVars(
+          f.key,
+          f.fields.map((x) => ({ name: x.name, value: "", error: "" })),
+          false,
+        ),
+      ),
+    ];
+    walk(s.root, (n) => {
+      const at = { screenId: s.id, nodeId: n.id };
+      if (n.type === "Form") {
+        const key = typeof n.props.key === "string" ? n.props.key : "";
+        const problem = key ? formNameProblem(key) : "Give the form a name.";
+        if (problem)
+          issues.push({
+            rule: "invalid-form-name",
+            severity: "error",
+            message: `${n.name}: ${problem}`,
+            ...at,
+          });
+        else if (seen.has(key))
+          issues.push({
+            rule: "duplicate-form",
+            severity: "error",
+            message: `${n.name}: another form is already called ${key}`,
+            ...at,
+          });
+        seen.add(key);
+        let submit = false;
+        walk(n, (c) => {
+          if (c.type === "Button" && c.props.submit === true) submit = true;
+        });
+        if (!submit)
+          issues.push({
+            rule: "form-no-submit",
+            severity: "warning",
+            message: `${n.name} has no button that submits it`,
+            ...at,
+          });
+        else if (!(n.events.onSubmit ?? []).length)
+          issues.push({
+            rule: "form-submit-does-nothing",
+            severity: "warning",
+            message: `${n.name} is submitted but runs no action`,
+            ...at,
+          });
+      }
+      if (n.type === "Button" && n.props.submit === true && !enclosingForm(doc, n.id))
+        issues.push({
+          rule: "submit-outside-form",
+          severity: "error",
+          message: `${n.name} submits a form but is not inside one`,
+          ...at,
+        });
+      if (n.type !== "TextField") return;
+      const field = typeof n.props.field === "string" ? n.props.field : "";
+      const inForm = enclosingForm(doc, n.id);
+      const hasValidators = [
+        "required",
+        "email",
+        "minLength",
+        "maxLength",
+        "min",
+        "max",
+        "pattern",
+        "rule",
+      ].some((k) => n.props[k] !== undefined && n.props[k] !== "" && n.props[k] !== false);
+      if ((field || hasValidators) && !inForm)
+        issues.push({
+          rule: "field-outside-form",
+          severity: "warning",
+          message: `${n.name} has a field name or validators but is not inside a form`,
+          ...at,
+        });
+      if (!inForm) return;
+      if (!field) {
+        if (hasValidators)
+          issues.push({
+            rule: "field-no-name",
+            severity: "warning",
+            message: `${n.name} has validators but no field name, so they are ignored`,
+            ...at,
+          });
+        return;
+      }
+      const name =
+        formNameProblem(field) ??
+        (field === FORM_RESERVED_FIELD ? `"${field}" is reserved.` : null);
+      if (name) {
+        issues.push({
+          rule: "invalid-field-name",
+          severity: "error",
+          message: `${n.name}: ${name}`,
+          ...at,
+        });
+        return;
+      }
+      const f = forms.find((x) => x.key === inForm);
+      if (
+        f &&
+        f.fields.filter((x) => x.name === field).length > 1 &&
+        f.fields.find((x) => x.name === field)?.nodeId !== n.id
+      )
+        issues.push({
+          rule: "duplicate-field",
+          severity: "error",
+          message: `${n.name}: ${inForm} already has a field called ${field}`,
+          ...at,
+        });
+      const clash = forms.find(
+        (o) =>
+          o.key !== inForm && o.fields.some((x) => `${o.key}_${x.name}` === `${inForm}_${field}`),
+      );
+      if (clash)
+        issues.push({
+          rule: "generated-name-clash",
+          severity: "error",
+          message: `${n.name}: ${inForm}.${field} and ${clash.key} produce the same generated name; rename one`,
+          ...at,
+        });
+      const bad = fieldSettingsProblem(n.props);
+      if (bad)
+        issues.push({
+          rule: "field-settings",
+          severity: "error",
+          message: `${n.name}: ${bad}`,
+          ...at,
+        });
+      const rule = typeof n.props.rule === "string" ? n.props.rule.trim() : "";
+      if (rule) {
+        // A rule runs inside the screen's ViewModel: it can read variables and this screen's forms only.
+        const r = check(rule, ruleScope);
+        if (!r.ok)
+          issues.push({
+            rule: "field-rule",
+            severity: "error",
+            message: `${n.name} rule: ${r.message}`,
+            ...at,
+          });
+        else if (r.type !== "boolean" && r.type !== "any")
+          issues.push({
+            rule: "field-rule",
+            severity: "error",
+            message: `${n.name} rule is a ${r.type}, not true or false`,
+            ...at,
+          });
+      }
+    });
+  }
 }
 
 /** Mock data: valid collections, and every List pointing at one that exists, with a template to repeat. */
@@ -406,6 +608,7 @@ export function lint(doc: Project): Issue[] {
   lintGuards(doc, issues);
   lintLinks(doc, issues);
   lintCollections(doc, issues);
+  lintForms(doc, issues);
   const ids = new Set(doc.screens.map((s) => s.id));
   const out = new Map<string, Set<string>>();
   const exits = new Set<string>(); // screens that can leave (navigate or goBack)

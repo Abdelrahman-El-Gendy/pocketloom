@@ -2,6 +2,7 @@ import {
   check,
   dataVars,
   evaluate,
+  formVars,
   initialEnv,
   parse,
   routeVars,
@@ -11,9 +12,13 @@ import {
 import {
   type Action,
   type Capability,
+  enclosingForm,
+  type FormInfo,
+  formsOf,
   matchLink,
   type PpmNode,
   type Project,
+  validateValue,
 } from "@pocketloom/ppm";
 
 type Value = string | number | boolean;
@@ -59,6 +64,8 @@ export interface Sim {
   device: Device;
   /** Editor test switch per data source: pretend its request is still running, failed, or returned nothing. */
   dataForce: Record<string, DataForce>;
+  /** Form fields the person has typed in (`<form>.<field>`): only those show their error text. Values live in `vars` as `form.<form>.<field>`. */
+  touched: Record<string, true>;
   log: string[];
 }
 
@@ -104,6 +111,7 @@ export function createSim(doc: Project, device: Device = DEFAULT_DEVICE): Sim {
     drawerOpen: false,
     device: { ...device },
     dataForce: {},
+    touched: {},
     log: [],
   };
   if (!start) return sim;
@@ -197,7 +205,137 @@ export function liveVars(
       count: st.rows.length,
     });
   });
-  return [...state, ...route, ...data];
+  const form = formsOf(doc).flatMap((f) => {
+    const st = formStatus(doc, sim, f.key, [...state, ...route, ...data]);
+    return formVars(
+      f.key,
+      st.fields.map((x) => ({ name: x.name, value: x.value, error: x.shown ? x.error : "" })),
+      st.valid,
+    );
+  });
+  return [...state, ...route, ...data, ...form];
+}
+
+export interface FieldStatus {
+  name: string;
+  nodeId: string;
+  value: string;
+  /** What is wrong with the value right now, or "". */
+  error: string;
+  /** Whether the error is on screen: only after the person has typed in the field. */
+  shown: boolean;
+}
+
+/**
+ * Where a form stands: each field's typed text, its first failing validator (the built-in ones, then the
+ * cross-field `rule`) and whether the whole form can be submitted. `base` is the non-form variables a rule may read.
+ */
+export function formStatus(
+  doc: Project,
+  sim: Sim,
+  key: string,
+  base?: readonly StateVar[],
+): { fields: FieldStatus[]; valid: boolean } {
+  const form = formsOf(doc).find((f) => f.key === key);
+  if (!form) return { fields: [], valid: false };
+  const textOf = (f: FormInfo["fields"][number]) => {
+    const v = sim.vars[`form.${key}.${f.name}`];
+    return typeof v === "string" ? v : String(f.props.value ?? "");
+  };
+  const baseVars =
+    base ??
+    (() => {
+      const frame = currentFrame(sim);
+      const screen = doc.screens.find((s) => s.id === frame?.screenId);
+      return [
+        ...doc.state.map((v) => ({ ...v, initial: sim.vars[v.name] ?? zeroOf(v.type) })),
+        ...(screen
+          ? routeVars(screen.route).map((v) => ({
+              ...v,
+              initial: frame?.args[v.name.slice(6)] ?? "",
+            }))
+          : []),
+      ];
+    })();
+  // Rules read every form's typed text; error texts are blank and forms count as valid while a rule is checked.
+  const raw = formsOf(doc).flatMap((f) =>
+    formVars(
+      f.key,
+      f.fields.map((x) => ({
+        name: x.name,
+        value: sim.vars[`form.${f.key}.${x.name}`]?.toString() ?? String(x.props.value ?? ""),
+        error: "",
+      })),
+      true,
+    ),
+  );
+  const fields = form.fields.map((f): FieldStatus => {
+    const value = textOf(f);
+    let error = validateValue(f.props, value) ?? "";
+    const rule = typeof f.props.rule === "string" ? f.props.rule.trim() : "";
+    if (!error && rule) {
+      const r = evalExpr(rule, [...baseVars, ...raw]);
+      if (r.ok && r.value === false)
+        error = String(f.props.ruleMessage || "").trim() || "Does not meet the rule";
+    }
+    return {
+      name: f.name,
+      nodeId: f.nodeId,
+      value,
+      error,
+      shown: sim.touched[`${key}.${f.name}`] === true,
+    };
+  });
+  return { fields, valid: fields.every((f) => f.error === "") };
+}
+
+const isSecret = (doc: Project, key: string, field: string): boolean =>
+  formsOf(doc)
+    .find((f) => f.key === key)
+    ?.fields.find((f) => f.name === field)?.props.keyboard === "password";
+
+/** Types into a form field: stores the text and marks the field touched, so its error can show. */
+export function setField(doc: Project, sim: Sim, key: string, field: string, value: string): Sim {
+  if (sim.prompt) return sim;
+  const f = formsOf(doc)
+    .find((x) => x.key === key)
+    ?.fields.find((x) => x.name === field);
+  if (!f) return sim;
+  return say(
+    {
+      ...sim,
+      vars: { ...sim.vars, [`form.${key}.${field}`]: value },
+      touched: { ...sim.touched, [`${key}.${field}`]: true },
+    },
+    `${key}.${field} = ${isSecret(doc, key, field) ? "•••" : JSON.stringify(value)}`,
+  );
+}
+
+/**
+ * Submits a form. While any field is invalid nothing runs and every error is shown; otherwise the form's
+ * `onSubmit` actions run in order.
+ */
+export function submitForm(doc: Project, sim: Sim, key: string): Sim {
+  if (sim.prompt) return sim;
+  const form = formsOf(doc).find((f) => f.key === key);
+  if (!form) return sim;
+  const st = formStatus(doc, sim, key);
+  if (!st.valid) {
+    const touched = { ...sim.touched };
+    for (const f of form.fields) touched[`${key}.${f.name}`] = true;
+    const bad = st.fields.filter((f) => f.error).length;
+    return say(
+      { ...sim, touched },
+      `${key}: not submitted, ${bad} field${bad === 1 ? "" : "s"} invalid`,
+    );
+  }
+  const node = findNode(doc, form.nodeId);
+  let next = say(sim, `${key}: submitted`);
+  for (const a of node?.events.onSubmit ?? []) {
+    if (next.prompt) break;
+    next = run(doc, next, a, `${node?.name ?? key}.onSubmit`);
+  }
+  return next;
 }
 
 /** Values of the list row an event came from, keyed by field name. */
@@ -278,9 +416,18 @@ function run(doc: Project, sim: Sim, a: Action, where: string, item: ItemValues 
       const src = doc.dataSources.find((d) => d.name === a.source);
       if (!src) return say(sim, `${where}: fetch of unknown data source ${a.source || "(none)"}`);
       const st = dataState(doc, sim, src.name);
+      let body = "";
+      if (a.form) {
+        const fs = formStatus(doc, sim, a.form);
+        if (!fs.fields.length) return say(sim, `${where}: fetch sends unknown form ${a.form}`);
+        const obj = Object.fromEntries(
+          fs.fields.map((f) => [f.name, isSecret(doc, a.form as string, f.name) ? "•••" : f.value]),
+        );
+        body = ` body ${JSON.stringify(obj)}`;
+      }
       let next = say(
         sim,
-        `fetch ${src.method} ${src.baseUrl}${src.path}: ${st.status === "ready" ? `${st.rows.length} rows` : st.status}`,
+        `fetch ${src.method} ${src.baseUrl}${src.path}${body}: ${st.status === "ready" ? `${st.rows.length} rows` : st.status}`,
       );
       // A request that never finishes runs neither follow-up.
       if (st.status === "loading") return next;
@@ -309,6 +456,10 @@ export function dispatch(
   if (sim.prompt) return sim;
   const node = findNode(doc, nodeId);
   if (!node) return sim;
+  if (node.type === "Button" && node.props.submit === true && event === "onClick") {
+    const key = enclosingForm(doc, nodeId);
+    if (key) return submitForm(doc, sim, key);
+  }
   let next = sim;
   for (const a of node.events[event] ?? []) {
     // A permission dialog blocks the rest: the remaining actions run after it is answered.

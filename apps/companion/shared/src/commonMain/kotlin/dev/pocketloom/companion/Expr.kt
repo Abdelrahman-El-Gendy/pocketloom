@@ -125,9 +125,10 @@ internal object Expr {
                         name.startsWith("\$route.") && name.length > 7 -> out.add(Tok(T.STATE, "route." + name.substring(7)))
                         name.startsWith("\$state.") && name.length > 7 -> out.add(Tok(T.STATE, name.substring(7)))
                         name.startsWith("\$item.") && name.length > 6 -> out.add(Tok(T.STATE, "item." + name.substring(6)))
+                        FORM_REF.matches(name) -> out.add(Tok(T.STATE, "form." + name.substring(6)))
                         DATA_REF.matches(name) -> out.add(Tok(T.STATE, "data." + name.substring(6)))
                         else -> throw ExprError(
-                            "Expected \$state.<name>, \$route.<param>, \$item.<field> or \$data.<source>.loading|error|count",
+                            "Expected \$state.<name>, \$route.<param>, \$item.<field>, \$data.<source>.loading|error|count or \$form.<form>.<field>|valid",
                         )
                     }
                     i = j
@@ -157,6 +158,8 @@ internal object Expr {
     }
 
     private val DATA_REF = Regex("""\${'$'}data\.[A-Za-z_][A-Za-z0-9_]*\.(loading|error|count)""")
+
+    private val FORM_REF = Regex("""\${'$'}form\.[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*(\.error)?""")
 
     private val PREC =
         mapOf(

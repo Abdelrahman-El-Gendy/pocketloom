@@ -34,6 +34,7 @@ import {
   check,
   dataVars,
   displayText,
+  formVars,
   initialEnv,
   isBinding,
   isItemVar,
@@ -151,5 +152,29 @@ describe("$data variables", () => {
   it("rejects an unknown property or source", () => {
     expect(() => parse("$data.users.rows")).toThrow(ExprError);
     expect(check("$data.other.count", vars).ok).toBe(false);
+  });
+});
+
+describe("$form variables", () => {
+  const vars = formVars(
+    "signup",
+    [
+      { name: "email", value: "a@b.co", error: "" },
+      { name: "age", value: "30", error: "Too young" },
+    ],
+    false,
+  );
+  it("reads values, errors and validity", () => {
+    expect(check("$form.signup.email", vars)).toMatchObject({ ok: true, type: "string" });
+    expect(check("$form.signup.age.error", vars)).toMatchObject({ ok: true, type: "string" });
+    expect(check("$form.signup.valid", vars)).toMatchObject({ ok: true, type: "boolean" });
+    expect(check("$form.signup.email == $form.signup.age", vars).ok).toBe(true);
+    expect(ev("$form.signup.age.error", { "form.signup.age.error": "x" })).toBe("x");
+  });
+  it("rejects a missing field, an unknown form and a malformed name", () => {
+    expect(check("$form.signup.nope", vars).ok).toBe(false);
+    expect(check("$form.other.email", vars).ok).toBe(false);
+    expect(() => parse("$form.signup")).toThrow(ExprError);
+    expect(() => parse("$form.signup.email.value")).toThrow(ExprError);
   });
 });

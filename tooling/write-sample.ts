@@ -7,6 +7,7 @@ import {
   fitlyData,
   fitlyDrawer,
   fitlyFlow,
+  fitlyForm,
   fitlyGuard,
   fitlyLinks,
   fitlyModal,
@@ -22,6 +23,7 @@ const FIXTURES = [
   ["SAMPLE_DRAWER", fitlyDrawer],
   ["SAMPLE_DATA", fitlyData],
   ["SAMPLE_REST", fitlyRest],
+  ["SAMPLE_FORM", fitlyForm],
   ["SAMPLE_FLOW", fitlyFlow],
   ["SAMPLE_STATE", fitlyStateful],
 ] as const;

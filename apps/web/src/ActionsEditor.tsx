@@ -1,5 +1,5 @@
 import { check, routeParams } from "@pocketloom/expression";
-import type { Action, Project } from "@pocketloom/ppm";
+import { type Action, formsOf, type Project } from "@pocketloom/ppm";
 import { useEffect, useState } from "react";
 import { useEditor, useScopeVars } from "./store";
 
@@ -203,6 +203,27 @@ function ActionRow({
                 </option>
               ))}
             </select>
+            {formsOf(doc).length > 0 && (
+              <select
+                className="pl-input"
+                aria-label={`${label} form to send`}
+                value={action.form ?? ""}
+                onChange={(e) => {
+                  const { form: _drop, ...rest } = action;
+                  onChange(e.target.value ? { ...rest, form: e.target.value } : rest);
+                }}
+              >
+                <option value="">Send no form fields</option>
+                {action.form !== undefined && !formsOf(doc).some((f) => f.key === action.form) && (
+                  <option value={action.form}>{action.form} (missing)</option>
+                )}
+                {formsOf(doc).map((f) => (
+                  <option key={f.key} value={f.key}>
+                    Send fields of {f.key}
+                  </option>
+                ))}
+              </select>
+            )}
             {(["onSuccess", "onError"] as const).map((k) => (
               <FollowUps
                 key={k}

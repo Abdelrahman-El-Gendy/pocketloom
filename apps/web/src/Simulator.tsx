@@ -1,4 +1,4 @@
-import { DEFAULT_LINK_HOST, matchLink } from "@pocketloom/ppm";
+import { DEFAULT_LINK_HOST, formsOf, matchLink } from "@pocketloom/ppm";
 import { ScreenBody, ScreenView, themeVars } from "@pocketloom/renderer-web";
 import {
   answerPrompt,
@@ -10,6 +10,7 @@ import {
   dataState,
   dispatch,
   drawerMenu,
+  formStatus,
   layers,
   liveVars,
   openLink,
@@ -17,6 +18,7 @@ import {
   selectTab,
   setDataForce,
   setDrawer,
+  setField,
   tabBar,
 } from "@pocketloom/simulator";
 import { useEffect, useMemo, useState } from "react";
@@ -50,6 +52,23 @@ export function Simulator() {
   );
   const onEvent = (id: string, event: string, item?: Parameters<typeof dispatch>[4]) =>
     setSim((s) => dispatch(doc, s, id, event, item));
+  // What every form field shows right now, and whether each form may be submitted.
+  const forms = useMemo(() => {
+    const fields: Record<string, { value: string; error: string; shown: boolean }> = {};
+    const valid: Record<string, boolean> = {};
+    for (const f of formsOf(doc)) {
+      const st = formStatus(doc, sim, f.key);
+      valid[f.key] = st.valid;
+      for (const x of st.fields)
+        fields[`${f.key}.${x.name}`] = { value: x.value, error: x.error, shown: x.shown };
+    }
+    return {
+      fields,
+      valid,
+      onField: (form: string, field: string, value: string) =>
+        setSim((s) => setField(doc, s, form, field, value)),
+    };
+  }, [doc, sim]);
   const tabs = tabBar(doc, sim);
   const menu = drawerMenu(doc, sim);
   if (!screen) return <p className="muted">This project has no screens.</p>;
@@ -137,6 +156,7 @@ export function Simulator() {
               vars,
               dataStatus,
               onEvent,
+              forms,
             }}
             {...(footer ? { footer } : {})}
           />
@@ -153,7 +173,7 @@ export function Simulator() {
                 <ScreenBody
                   screen={sheet}
                   doc={doc}
-                  ctx={{ mode, vars: sheetVars, dataStatus, onEvent }}
+                  ctx={{ mode, vars: sheetVars, dataStatus, onEvent, forms }}
                 />
               </section>
             </div>

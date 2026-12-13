@@ -5,13 +5,16 @@ import {
   fitlyData,
   fitlyDrawer,
   fitlyFlow,
+  fitlyForm,
   fitlyGuard,
   fitlyLinks,
   fitlyModal,
   fitlyRest,
   fitlyStateful,
+  type PropValue,
   RESERVED,
   THEME_PRESETS,
+  validateValue,
 } from "@pocketloom/ppm";
 import { describe, expect, it } from "vitest";
 import { composeTarget } from "./index";
@@ -638,5 +641,273 @@ describe("REST data sources", () => {
       "androidMain.dependencies { implementation(libs.ktor.client.okhttp) }",
     );
     expect(gradle).toContain("iosMain.dependencies { implementation(libs.ktor.client.darwin) }");
+  });
+});
+
+describe("forms and validation", () => {
+  const out = () => generate(composeTarget, fitlyForm);
+  const f = (name: string, m = out()) => [...m].find(([k]) => k.endsWith(name))![1];
+
+  it("is deterministic", () => expect([...out()]).toEqual([...out()]));
+
+  it("renders the form fields, keyboards, errors and a submit button tied to validity", () => {
+    const s = f("ProfileScreen.kt");
+    expect(s).toContain("value = vm.form_signup_email,");
+    expect(s).toContain(
+      "onValueChange = { vm.form_signup_email = it; vm.form_signup_email_touched = true }",
+    );
+    expect(s).toContain(
+      "isError = vm.form_signup_email_touched && vm.form_signup_email_problem != null",
+    );
+    expect(s).toContain(
+      "supportingText = { if (vm.form_signup_email_touched) vm.form_signup_email_problem?.let { Text(it) } }",
+    );
+    expect(s).toContain("keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)");
+    expect(s).toContain("visualTransformation = PasswordVisualTransformation()");
+    expect(s).toContain("import androidx.compose.foundation.text.KeyboardOptions");
+    // The submit button runs the form's onSubmit (not its own onClick) and is enabled only when valid.
+    expect(s).toContain("enabled = vm.form_signup_valid");
+    expect(s).toContain('Data.fetchSignup({ AppState.lastFetch = ("signed up") }');
+    expect(s).toContain("vm.form_signup_body()");
+  });
+
+  it("keeps the form state and validators in the ViewModel", () => {
+    const vm = f("ProfileViewModel.kt");
+    expect(vm).toContain('var form_signup_email by mutableStateOf("")');
+    expect(vm).toContain('return "Required"');
+    expect(vm).toContain('return "Enter a valid email address"');
+    expect(vm).toContain('return "At least 8 characters"');
+    expect(vm).toContain(
+      'if (!(form_signup_confirm == form_signup_password)) return "Passwords do not match"',
+    );
+    expect(vm).toContain(
+      "val form_signup_valid: Boolean get() = form_signup_email_problem == null",
+    );
+    expect(vm).toContain('"email" to form_signup_email');
+    // The shown error is blank until the person has typed in the field.
+    expect(vm).toContain('if (form_signup_email_touched) form_signup_email_problem ?: "" else ""');
+  });
+
+  it("translates $form expressions to ViewModel members", () => {
+    const d = structuredClone(fitlyForm);
+    const screen = d.screens.find((x) => x.id === "scr_profile")!;
+    const status = screen.root.children.find((c) => c.id === "nd_signup")!.children.at(-1)!;
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: expression template, not a JS template
+    status.props.text = "=`${$form.signup.email.error}|${$form.signup.email}`";
+    screen.root.children.push({
+      id: "nd_ok",
+      type: "Button",
+      name: "Ok",
+      props: { label: "x", variant: "filled" },
+      events: {},
+      children: [],
+    });
+    const s = f("ProfileScreen.kt", generate(composeTarget, d));
+    expect(s).toContain("vm.form_signup_email_error");
+    expect(s).toContain("vm.form_signup_email)");
+  });
+
+  it("matches validateValue for every validator combination", () => {
+    const table: { props: Record<string, PropValue>; bad: string }[] = [
+      { props: { required: true }, bad: "" },
+      { props: { required: true, message: "Fill me in" }, bad: "" },
+      { props: { email: true }, bad: "nope" },
+      { props: { email: true, message: "Bad mail" }, bad: "a@b" },
+      { props: { min: "5" }, bad: "abc" },
+      { props: { min: "5" }, bad: "2" },
+      { props: { max: "10" }, bad: "11" },
+      { props: { min: "1.5", max: "2.5" }, bad: "1" },
+      { props: { min: "1.5", max: "2.5" }, bad: "3" },
+      { props: { minLength: "3" }, bad: "ab" },
+      { props: { maxLength: "3" }, bad: "abcd" },
+      { props: { pattern: "[A-Z]+\\d" }, bad: "abc" },
+      { props: { pattern: "[A-Z]+", message: "Caps only" }, bad: "abc" },
+      { props: { required: true, email: true, minLength: "3" }, bad: "" },
+      { props: { email: true, minLength: "30" }, bad: "a@b.co" },
+    ];
+    for (const { props, bad } of table) {
+      const d = structuredClone(fitlyForm);
+      const email = d.screens
+        .find((x) => x.id === "scr_profile")!
+        .root.children.find((c) => c.id === "nd_signup")!
+        .children.find((c) => c.id === "nd_signup_email")!;
+      email.props = { placeholder: "e", value: "", field: "email", ...props };
+      const vm = f("ProfileViewModel.kt", generate(composeTarget, d));
+      const text = validateValue(email.props, bad);
+      expect(text, JSON.stringify(props)).not.toBeNull();
+      expect(vm, JSON.stringify(props)).toContain(`return ${JSON.stringify(text)}`);
+    }
+  });
+
+  it("emits the number-range, length and pattern checks in order, after required and email", () => {
+    const d = structuredClone(fitlyForm);
+    const email = d.screens
+      .find((x) => x.id === "scr_profile")!
+      .root.children.find((c) => c.id === "nd_signup")!
+      .children.find((c) => c.id === "nd_signup_email")!;
+    email.props = {
+      field: "email",
+      required: true,
+      email: true,
+      min: "1",
+      max: "9",
+      minLength: "1",
+      maxLength: "9",
+      pattern: "\\d+",
+    };
+    const vm = f("ProfileViewModel.kt", generate(composeTarget, d));
+    const at = (t: string) => vm.indexOf(t);
+    const order = [
+      "Required",
+      "valid email",
+      "Enter a number",
+      "at least 1",
+      "at most 9",
+      "At least 1 ",
+      "At most 9 ",
+      "expected format",
+    ].map(at);
+    expect(order.every((n) => n > 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(vm).toContain("v.toDoubleOrNull()?.takeIf");
+    expect(vm).toContain('Regex("\\\\d+").matches(v)');
+  });
+
+  it("skips a rule that does not compile instead of emitting broken code", () => {
+    const d = structuredClone(fitlyForm);
+    const confirm = d.screens
+      .find((x) => x.id === "scr_profile")!
+      .root.children.find((c) => c.id === "nd_signup")!
+      .children.find((c) => c.id === "nd_signup_confirm")!;
+    confirm.props.rule = "$form.signup.nope ==";
+    const vm = f("ProfileViewModel.kt", generate(composeTarget, d));
+    expect(vm).not.toContain("Passwords do not match");
+    expect(vm).toContain("form_signup_confirm_problem");
+  });
+
+  it("sends the form as a JSON body and reads replies leniently", () => {
+    const data = f("Data.kt");
+    expect(data).toContain("body: Map<String, String>? = null");
+    expect(data).toContain("contentType(ContentType.Application.Json)");
+    expect(data).toContain(
+      "setBody(buildJsonObject { body.forEach { (k, v) -> put(k, v) } }.toString())",
+    );
+    expect(data).toContain("import io.ktor.client.request.setBody");
+    expect(data).toContain("import kotlinx.serialization.json.buildJsonObject");
+    expect(data).toContain(
+      "fun fetchSignup(onSuccess: () -> Unit, onError: () -> Unit, body: Map<String, String>? = null)",
+    );
+    expect(data).toContain("loadSignup(body)");
+    expect(data).toContain("if (text.isBlank()) return emptyList()");
+    expect(data).toContain("(el as? JsonArray ?: JsonArray(listOf(el))).map { row ->");
+    // The existing status check and cancellation handling stay.
+    expect(data).toContain("response.status.isSuccess()");
+    expect(data).toContain("catch (e: CancellationException)");
+  });
+
+  it("leaves GET sources without a body parameter", () => {
+    const data = f("Data.kt");
+    expect(data).toContain("private suspend fun requestMembers(): List<MembersRow>");
+    expect(data).toContain("fun fetchMembers(onSuccess: () -> Unit, onError: () -> Unit)");
+    expect(data).not.toContain("requestMembers(body");
+    expect(data).not.toContain("loadMembers(body");
+  });
+
+  it("leaves a plain TextField outside a form as it was", () => {
+    const d = structuredClone(fitlyForm);
+    // The same field, but with no `field` name, outside any form.
+    d.screens
+      .find((x) => x.id === "scr_profile")!
+      .root.children.push({
+        id: "nd_plain",
+        type: "TextField",
+        name: "Nickname",
+        props: { placeholder: "Nick", value: "", keyboard: "email", required: true },
+        events: {},
+        children: [],
+      });
+    const s = f("ProfileScreen.kt", generate(composeTarget, d));
+    expect(s).toContain(
+      'OutlinedTextField(value = vm.nickname, onValueChange = { vm.nickname = it }, placeholder = { Text("Nick") })',
+    );
+    expect(f("ProfileViewModel.kt", generate(composeTarget, d))).toContain(
+      'var nickname by mutableStateOf("")',
+    );
+    // A project with no forms emits no form code at all.
+    for (const [, c] of generate(composeTarget, fitly)) {
+      expect(c).not.toContain("_problem");
+      expect(c).not.toContain("KeyboardOptions");
+    }
+  });
+
+  it("holds no secrets and no Pocketloom dependency", () => {
+    for (const [k, c] of out()) {
+      if (k.endsWith(".kt") && !k.endsWith("BuildSecrets.kt")) expect(c).not.toMatch(/pocketloom/i);
+      expect(c).not.toContain("{{");
+    }
+    expect(f("BuildSecrets.kt")).toContain('const val MEMBERS_KEY: String = ""');
+  });
+});
+
+describe("forms: hostile and unusual documents", () => {
+  const profile = (d: typeof fitlyForm) => d.screens.find((s) => s.id === "scr_profile")!;
+  const formNode = (d: typeof fitlyForm) => profile(d).root.children.at(-1)!;
+  const vmOf = (d: typeof fitlyForm) =>
+    [...generate(composeTarget, d)].find(([k]) => k.endsWith("ProfileViewModel.kt"))![1];
+
+  it("a fractional length limit means the same as in the simulator", () => {
+    const d = structuredClone(fitlyForm);
+    formNode(d).children[1]!.props.minLength = "2.5";
+    formNode(d).children[1]!.props.maxLength = "9.5";
+    const vm = vmOf(d);
+    expect(vm).toContain("v.length < 3");
+    expect(vm).toContain("v.length > 9");
+  });
+  it("leaves out forms and fields whose names would not be valid Kotlin", () => {
+    const d = structuredClone(fitlyForm);
+    formNode(d).children[0]!.props.field = "my field";
+    formNode(d).children[1]!.props.field = "valid";
+    formNode(d).children[2]!.props.field = "ok_error";
+    const vm = vmOf(d);
+    expect(vm).not.toContain("my field");
+    expect(vm).not.toContain("form_signup_valid_");
+    expect(vm).not.toContain("ok_error");
+    const e = structuredClone(fitlyForm);
+    formNode(e).props.key = "a-b";
+    expect(vmOf(e)).not.toContain("a-b");
+    expect(vmOf(e)).not.toContain("form_");
+  });
+  it("two forms with one key, or names that would join into one member, emit each member once", () => {
+    const d = structuredClone(fitlyForm);
+    profile(d).root.children.push(structuredClone(formNode(d)));
+    const vm = vmOf(d);
+    expect(vm.match(/var form_signup_email by/g)).toHaveLength(1);
+    // key `a` + field `b_c` and key `a_b` + field `c` are both a_b_c.
+    const e = structuredClone(fitlyForm);
+    formNode(e).props.key = "a";
+    formNode(e).children[0]!.props.field = "b_c";
+    const second = structuredClone(formNode(e));
+    second.id = "nd_second";
+    second.props.key = "a_b";
+    second.children.forEach((c, i) => {
+      c.id = `nd_second_${i}`;
+    });
+    second.children[0]!.props.field = "c";
+    profile(e).root.children.push(second);
+    expect(vmOf(e).match(/var form_a_b_c by/g)).toHaveLength(1);
+  });
+  it("a pattern Kotlin cannot compile never crashes the app", () => {
+    const d = structuredClone(fitlyForm);
+    formNode(d).children[0]!.props.pattern = "[a-";
+    expect(vmOf(d)).toContain("runCatching { Regex(");
+    expect(vmOf(d)).toContain(".getOrDefault(true)");
+  });
+  it("quotes hostile text in patterns and messages", () => {
+    const d = structuredClone(fitlyForm);
+    formNode(d).children[0]!.props.pattern = '"; println("x"); "';
+    formNode(d).children[0]!.props.message = '$x "quoted" \\';
+    const vm = vmOf(d);
+    expect(vm).not.toContain('println("x")');
+    expect(vm).toContain('\\$x \\"quoted\\"');
   });
 });

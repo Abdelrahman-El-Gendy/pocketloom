@@ -46,6 +46,12 @@ internal class AppRuntime(
     /** Forced states from the Permission states screen. They win over [answered] and never prompt (except Not asked). */
     private val overrides = mutableStateMapOf<String, PermState>()
 
+    /** Text typed into form fields, keyed `<form>.<field>`; a field not in here still holds its `value` prop. */
+    private val formText = mutableStateMapOf<String, String>()
+
+    /** Form fields the person has typed in (or tried to submit past): only those show their error. */
+    private val touched = mutableStateMapOf<String, Boolean>()
+
     /** A short message for the toast the shell shows (for example a denied capability). */
     var notice by mutableStateOf<String?>(null)
 
@@ -100,7 +106,121 @@ internal class AppRuntime(
     val canGoBack: Boolean get() = stack.size > 1
 
     /** What expressions on the current screen can read. */
-    fun env(): Map<String, Any> = vars.toMap() + current.args.mapKeys { "route.${it.key}" } + dataEnv()
+    fun env(): Map<String, Any> = baseEnv() + formEnv()
+
+    private fun baseEnv(): Map<String, Any> = vars.toMap() + current.args.mapKeys { "route.${it.key}" } + dataEnv()
+
+    /** The text a field holds now: what was typed, else its initial `value` prop. */
+    fun fieldText(
+        form: String,
+        field: FormField,
+    ): String = formText["$form.${field.name}"] ?: field.node.string("value")
+
+    /** `$form.<key>.<field>`, `.error` (blank until touched) and `$form.<key>.valid` for every form of the document. */
+    private fun formEnv(): Map<String, Any> {
+        val forms = doc.formDefs
+        val raw = rawFormEnv(forms)
+        val base = baseEnv() + raw
+        val out = mutableMapOf<String, Any>()
+        for (f in forms) {
+            val st = formStatus(f, base)
+            out["form.${f.key}.valid"] = st.all { it.error.isEmpty() }
+            for (x in st) {
+                out["form.${f.key}.${x.name}"] = x.value
+                out["form.${f.key}.${x.name}.error"] = if (x.shown) x.error else ""
+            }
+        }
+        return out
+    }
+
+    /** What a cross-field rule reads: every form's typed text, blank errors, and forms counted as valid. */
+    private fun rawFormEnv(forms: List<FormDef>): Map<String, Any> {
+        val out = mutableMapOf<String, Any>()
+        for (f in forms) {
+            out["form.${f.key}.valid"] = true
+            for (x in f.fields) {
+                out["form.${f.key}.${x.name}"] = fieldText(f.key, x)
+                out["form.${f.key}.${x.name}.error"] = ""
+            }
+        }
+        return out
+    }
+
+    /** One field's standing: its text, first failing validator (built-ins, then the `rule`) and whether to show it. */
+    class FieldStatus(
+        val name: String,
+        val value: String,
+        val error: String,
+        val shown: Boolean,
+    )
+
+    private fun formStatus(
+        form: FormDef,
+        base: Map<String, Any>,
+    ): List<FieldStatus> =
+        form.fields.map { f ->
+            val value = fieldText(form.key, f)
+            var error = validateValue(f.node.props, value).orEmpty()
+            val rule = f.node.string("rule").trim()
+            if (error.isEmpty() && rule.isNotEmpty() && Expr.evaluate(rule, base) == false) {
+                error =
+                    f.node
+                        .string("ruleMessage")
+                        .trim()
+                        .ifEmpty { "Does not meet the rule" }
+            }
+            FieldStatus(f.name, value, error, touched["${form.key}.${f.name}"] == true)
+        }
+
+    private fun formDef(key: String): FormDef? = doc.formDefs.firstOrNull { it.key == key }
+
+    /** Whether every field of form [key] passes, ignoring whether it was touched. */
+    fun formValid(key: String): Boolean {
+        val forms = doc.formDefs
+        val f = forms.firstOrNull { it.key == key } ?: return false
+        return formStatus(f, baseEnv() + rawFormEnv(forms)).all { it.error.isEmpty() }
+    }
+
+    /** The error to show under [field] of form [form]: blank until the person has typed in it. */
+    fun fieldError(
+        form: String,
+        field: FormField,
+    ): String {
+        val f = formDef(form) ?: return ""
+        val forms = doc.formDefs
+        return formStatus(f, baseEnv() + rawFormEnv(forms))
+            .firstOrNull { it.name == field.name }
+            ?.takeIf { it.shown }
+            ?.error
+            .orEmpty()
+    }
+
+    private fun isSecret(field: FormField?) = field?.node?.string("keyboard") == "password"
+
+    /** Types into a form field: stores the text and marks it touched. Passwords are never logged. */
+    fun setField(
+        form: String,
+        field: FormField,
+        text: String,
+    ) {
+        if (prompt != null) return
+        formText["$form.${field.name}"] = text
+        touched["$form.${field.name}"] = true
+        log.info("Form", "$form.${field.name} = ${if (isSecret(field)) "•••" else Expr.show(text)}")
+    }
+
+    /** Submits form [key]: while any field is invalid nothing runs and every error shows; else its `onSubmit` runs. */
+    fun submit(key: String) {
+        if (prompt != null) return
+        val f = formDef(key) ?: return
+        if (!formValid(key)) {
+            f.fields.forEach { touched["$key.${it.name}"] = true }
+            log.warn("Form", "$key: not submitted, a field is invalid")
+            return
+        }
+        log.info("Form", "$key: submitted")
+        run(f.node.events["onSubmit"])
+    }
 
     /** `$data.<source>.loading|error|count`: preview sources answer at once with their sample rows. */
     private fun dataEnv(): Map<String, Any> =
@@ -145,6 +265,8 @@ internal class AppRuntime(
     fun reset() {
         prompt = null
         vars.clear()
+        formText.clear()
+        touched.clear()
         doc.state.forEach { vars[it.name] = it.initial }
         stack.clear()
         stack.add(arrive(doc.startScreenId, emptyMap()))
@@ -223,7 +345,14 @@ internal class AppRuntime(
                         log.warn("Data", "fetch of unknown data source ${a.source}")
                         continue
                     }
-                    log.info("Data", "fetch ${src.name}: ${src.rows.size} sample rows (preview does not call the network)")
+                    val body =
+                        formDef(a.form)
+                            ?.let { f ->
+                                f.fields.joinToString(prefix = " body {", postfix = "}") {
+                                    "${it.name}: ${if (isSecret(it)) "•••" else "\"" + fieldText(f.key, it) + "\""}"
+                                }
+                            }.orEmpty()
+                    log.info("Data", "fetch ${src.name}$body: ${src.rows.size} sample rows (preview does not call the network)")
                     run(a.onSuccess, item)
                 }
                 is PpmAction.Unsupported -> Unit

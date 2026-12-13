@@ -52,6 +52,17 @@ export interface RenderCtx {
    * not `ready` shows that state instead of rows; absent (the editor canvas) it shows the sample rows.
    */
   dataStatus?: Readonly<Record<string, "loading" | "error" | "empty" | "ready">>;
+  /**
+   * Run mode: the typed text, error and validity of every form field (the simulator sets it). Fields are
+   * keyed `<form>.<field>`. Absent (the editor canvas), inputs are read-only and nothing is validated.
+   */
+  forms?: {
+    fields: Readonly<Record<string, { value: string; error: string; shown: boolean }>>;
+    valid: Readonly<Record<string, boolean>>;
+    onField: (form: string, field: string, value: string) => void;
+  };
+  /** Set while drawing the children of a `Form`: its key. */
+  formKey?: string;
   /** Where a drag would land: highlights the container and shows an insertion line. */
   drop?: { parentId: string; index: number } | null;
 }
@@ -163,7 +174,8 @@ const NodeView = memo(function NodeView({
     onClick: (e: { stopPropagation: () => void }) => {
       if (ctx.onEvent) {
         // Run mode: only nodes with actions react; others let the tap reach a parent that does.
-        if (node.events.onClick?.length) {
+        // A submit button always reacts: the simulator decides whether the form may be submitted.
+        if (node.events.onClick?.length || (node.type === "Button" && p.submit === true)) {
           e.stopPropagation();
           ctx.onEvent(node.id, "onClick", ctx.item);
         }
@@ -224,6 +236,18 @@ const NodeView = memo(function NodeView({
           {kids}
         </div>
       );
+    case "Form": {
+      const key = s(p.key);
+      const inner: RenderCtx = key ? { ...ctx, formKey: key } : ctx;
+      return (
+        <div
+          {...common}
+          style={{ ...base, display: "flex", flexDirection: "column", gap: sp(n(p.gap, 8)) }}
+        >
+          {withLine(node.children.map((c) => <NodeView key={c.id} node={c} ctx={inner} />))}
+        </div>
+      );
+    }
     case "List":
       return (
         <ul
@@ -255,10 +279,17 @@ const NodeView = memo(function NodeView({
       );
     case "Button": {
       const v = s(p.variant, "filled");
+      // Run mode: a submit button stays disabled until every field of its form is valid.
+      const blocked =
+        p.submit === true &&
+        ctx.onEvent !== undefined &&
+        ctx.formKey !== undefined &&
+        ctx.forms?.valid[ctx.formKey] === false;
       return (
         <button
           type="button"
           {...common}
+          disabled={blocked}
           style={{
             ...base,
             border: v === "outlined" ? "1px solid var(--ppm-primary,#4f46e5)" : "none",
@@ -267,7 +298,8 @@ const NodeView = memo(function NodeView({
             padding: "10px 18px",
             borderRadius: `var(--ppm-radius-set, ${radius}px)`,
             font: "inherit",
-            cursor: "pointer",
+            cursor: blocked ? "not-allowed" : "pointer",
+            opacity: blocked ? 0.45 : undefined,
             alignSelf: "flex-start",
           }}
         >
@@ -275,23 +307,59 @@ const NodeView = memo(function NodeView({
         </button>
       );
     }
-    case "TextField":
-      return (
+    case "TextField": {
+      const field = s(p.field);
+      const live = ctx.onEvent !== undefined && ctx.forms !== undefined && ctx.formKey && field;
+      const st = live ? ctx.forms?.fields[`${ctx.formKey}.${field}`] : undefined;
+      const shownError = st?.shown && st.error ? st.error : "";
+      const kb = s(p.keyboard, "text");
+      const errId = `${node.id}-error`;
+      const input = (
         <input
           {...common}
-          readOnly
+          // The canvas only shows the field; a running phone lets people type.
+          {...(live && st
+            ? {
+                value: st.value,
+                onChange: (e: { target: { value: string } }) =>
+                  ctx.forms?.onField(ctx.formKey as string, field, e.target.value),
+              }
+            : { readOnly: ctx.onEvent === undefined, defaultValue: s(p.value) })}
+          type={kb === "password" ? "password" : kb === "email" ? "email" : "text"}
+          inputMode={kb === "number" ? "decimal" : undefined}
           placeholder={txt(p.placeholder)}
-          defaultValue={s(p.value)}
           aria-label={txt(p.placeholder, node.name)}
+          aria-invalid={shownError ? true : undefined}
+          aria-describedby={shownError ? errId : undefined}
           style={{
             ...base,
             padding: 10,
             borderRadius: "var(--ppm-radius-set, 8px)",
-            border: "1px solid var(--ppm-outline, #9ca3af)",
+            border: `1px solid ${shownError ? "var(--ppm-error, #b91c1c)" : "var(--ppm-outline, #9ca3af)"}`,
             font: "inherit",
           }}
         />
       );
+      if (!live) return input;
+      return (
+        <div style={{ display: "flex", flexDirection: "column", gap: sp(4) }}>
+          {input}
+          {shownError && (
+            <span
+              id={errId}
+              role="alert"
+              data-testid="field-error"
+              style={{
+                color: "var(--ppm-error, #b91c1c)",
+                fontSize: `calc(12px * var(--ppm-text-scale, 1))`,
+              }}
+            >
+              {shownError}
+            </span>
+          )}
+        </div>
+      );
+    }
     case "Switch":
       return (
         <input
@@ -452,6 +520,7 @@ export function ScreenBody({ screen, doc, ctx }: ScreenProps) {
         ...(doc.dataSources ? { dataSources: doc.dataSources } : {}),
       }),
     ...(ctx.dataStatus ? { dataStatus: ctx.dataStatus } : {}),
+    ...(ctx.forms ? { forms: ctx.forms } : {}),
     vars: ctx.vars ?? [...(doc.state ?? []), ...routeVars(screen.route)],
   };
   return (

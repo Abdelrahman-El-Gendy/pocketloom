@@ -3,6 +3,7 @@ import {
   fitlyData,
   fitlyDrawer,
   fitlyFlow,
+  fitlyForm,
   fitlyGuard,
   fitlyLinks,
   fitlyModal,
@@ -20,6 +21,7 @@ import {
   dataState,
   dispatch,
   drawerMenu,
+  formStatus,
   layers,
   liveVars,
   openLink,
@@ -28,9 +30,11 @@ import {
   setCamera,
   setDataForce,
   setDrawer,
+  setField,
   setLocation,
   setOnline,
   setPermission,
+  submitForm,
   tabBar,
 } from "./index";
 
@@ -404,5 +408,67 @@ describe("REST data sources", () => {
     d.dataSources = [];
     const sim = dispatch(d, createSim(d), reload);
     expect(sim.log.at(-1)).toContain("unknown data source");
+  });
+});
+
+describe("forms", () => {
+  const sim0 = () => {
+    const s = createSim(fitlyForm);
+    return selectTab(fitlyForm, s, "scr_profile");
+  };
+  const type = (s: ReturnType<typeof createSim>, f: string, v: string) =>
+    setField(fitlyForm, s, "signup", f, v);
+  const fill = (s: ReturnType<typeof createSim>) =>
+    type(
+      type(type(s, "email", "ana@example.com"), "password", "hunter22!"),
+      "confirm",
+      "hunter22!",
+    );
+  const readVar = (s: ReturnType<typeof createSim>, name: string) =>
+    liveVars(fitlyForm, s).find((v) => v.name === name)?.initial;
+
+  it("starts invalid with no errors showing", () => {
+    const st = formStatus(fitlyForm, sim0(), "signup");
+    expect(st.valid).toBe(false);
+    expect(st.fields.map((f) => f.shown)).toEqual([false, false, false]);
+    expect(readVar(sim0(), "form.signup.email.error")).toBe("");
+    expect(readVar(sim0(), "form.signup.valid")).toBe(false);
+  });
+  it("shows an error only after the person types, and clears it when fixed", () => {
+    let s = type(sim0(), "email", "nope");
+    expect(readVar(s, "form.signup.email.error")).toMatch(/email/);
+    expect(readVar(s, "form.signup.password.error")).toBe("");
+    s = type(s, "email", "ana@example.com");
+    expect(readVar(s, "form.signup.email.error")).toBe("");
+    expect(readVar(s, "form.signup.email")).toBe("ana@example.com");
+  });
+  it("checks the cross-field rule", () => {
+    const s = type(type(sim0(), "password", "hunter22!"), "confirm", "different");
+    expect(readVar(s, "form.signup.confirm.error")).toBe("Passwords do not match");
+    expect(formStatus(fitlyForm, fill(sim0()), "signup").valid).toBe(true);
+  });
+  it("blocks submit while invalid, revealing every error", () => {
+    const button = dispatch(fitlyForm, sim0(), "nd_signup_submit");
+    expect(button.log.at(-1)).toMatch(/not submitted, 3 fields invalid/);
+    expect(button.touched).toMatchObject({ "signup.email": true, "signup.confirm": true });
+    expect(readVar(button, "form.signup.email.error")).toBe("Required");
+    expect(readVar(button, "state.lastFetch")).toBeUndefined();
+  });
+  it("submits when valid: sends the fields as the body and runs the follow-up", () => {
+    const s = dispatch(fitlyForm, fill(sim0()), "nd_signup_submit");
+    const log = s.log.join("\n");
+    expect(log).toContain("signup: submitted");
+    expect(log).toContain('body {"email":"ana@example.com","password":"•••","confirm":"•••"}');
+    expect(s.vars.lastFetch).toBe("signed up");
+  });
+  it("the follow-up for a failed request runs while offline", () => {
+    const off = setOnline(fill(sim0()), false);
+    expect(submitForm(fitlyForm, off, "signup").vars.lastFetch).toBe("signup failed");
+  });
+  it("never logs a password and ignores unknown forms and fields", () => {
+    const s = type(sim0(), "password", "secret-value");
+    expect(s.log.join("\n")).not.toContain("secret-value");
+    expect(setField(fitlyForm, s, "signup", "nope", "x")).toBe(s);
+    expect(submitForm(fitlyForm, s, "nope")).toBe(s);
   });
 });

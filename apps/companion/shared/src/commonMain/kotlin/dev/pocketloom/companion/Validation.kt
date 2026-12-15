@@ -5,7 +5,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 
-private val EMAIL = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+private val EMAIL = Regex("^[^\\s@]+@[^\\s@.]+(\\.[^\\s@.]+)+$")
 
 internal fun isValidEmail(email: String): Boolean = EMAIL.matches(email.trim())
 
@@ -19,7 +19,7 @@ internal fun emailError(email: String): String? =
 
 // Form field validators. Mirrors `validateValue` in `packages/ppm/src/forms.ts`: same order, same texts.
 
-private val FORM_EMAIL = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+private val FORM_EMAIL = Regex("^[^\\s@]+@[^\\s@.]+(\\.[^\\s@.]+)+$")
 private val FORM_NUMBER = Regex("^-?\\d+(\\.\\d+)?$")
 
 private fun JsonPrimitive?.isTrue() = this != null && !isString && booleanOrNull == true

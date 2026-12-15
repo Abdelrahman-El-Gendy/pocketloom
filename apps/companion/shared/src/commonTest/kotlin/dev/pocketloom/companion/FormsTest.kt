@@ -38,6 +38,7 @@ class FormsTest {
                 Case(p("email" to true), "a@b", "Enter a valid email address"),
                 Case(p("email" to true), "a b@c.de", "Enter a valid email address"),
                 Case(p("email" to true), "@b.co", "Enter a valid email address"),
+                Case(p("email" to true), "a@b..co", "Enter a valid email address"),
                 Case(p("minLength" to "3"), "ab", "At least 3 characters"),
                 Case(p("maxLength" to 3), "abcd", "At most 3 characters"),
                 Case(p("minLength" to "3", "maxLength" to "3"), "abc", null),

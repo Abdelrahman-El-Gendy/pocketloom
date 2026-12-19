@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@pocketloom/ppm": "workspace:*",
-    "fastify": "5.12.9",
+    "fastify": "5.12.10",
     "@fastify/cookie": "latest",
     "@fastify/cors": "latest",
     "@fastify/rate-limit": "latest",

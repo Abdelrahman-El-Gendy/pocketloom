@@ -3,7 +3,7 @@
 #   docker build -f apps/server/Dockerfile -t pocketloom-server .
 # It needs DATABASE_URL, REDIS_URL, SESSION_SECRET and CORS_ORIGINS at run time (see apps/server/.env.example).
 # Database migrations run when the server starts.
-FROM node:26.15.0-slim
+FROM node:26.15.1-slim
 
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
